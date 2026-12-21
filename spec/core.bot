@@ -1,0 +1,19 @@
+# Core
+- [./src/core/index.tsx][1]
+- load @Core once and reuse across page navigation and updates
+@Core
+- [./src/hmr/server.ts][11]
+- Source resides under src/core/.
+- Use esbuild build() with bundling enabled, ESM format and code splitting disabled to emit a single fixed JavaScript bundle, core.js.
+- Bundle the app shell, routing, shared components, hooks, runtime, React and all supported npm dependencies.
+- Explicitly export the shared APIs that pages may consume, including React, React DOM and the JSX runtime functions.
+- Serve core.js at a stable browser-resolvable URL for the lifetime of the core build; use a core build version in its URL for long-lived browser caching.
+- Resolve supported core and npm imports to corresponding named exports from core.js, including default, namespace and generated JSX-runtime imports. Reject imports for APIs that core does not export.
+- When supported dependencies export conflicting names, use an explicit export alias mapping.
+- All page imports of React, its JSX runtime and React DOM resolve to the same module instances used by core.
+- Keep core independent of page source modules. The router identifies pages by module URL or a lazy loader.
+- Reuse core output across page edits and navigation. Adding an npm dependency requires a new core build.
+- %assumptions
+  - The npm dependency and public core export sets are configured when core is built.
+  - A versioned URL for core.js remains stable until the core bundle is rebuilt.
+  - Core changes require an explicit rebuild and browser reload.

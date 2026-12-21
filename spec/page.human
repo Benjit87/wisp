@@ -1,0 +1,12 @@
+# Pages
+- import core.human
+- load each @Page on demand through @Router using native ES modules
+- @Core supplies shared APIs and runtime dependencies
+@Page
+- source under src/pages/<name>/ with index.tsx as entry point
+- may contain local components, hooks, styles and utilities
+- may import core and its own local modules only
+- use the same React instance as core
+@Router
+- explicit route registry
+- dynamically import the registered page on navigation

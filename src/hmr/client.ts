@@ -1,0 +1,40 @@
+import Refresh from 'react-refresh/runtime';
+import type { ComponentType } from 'react';
+
+export interface PageUpdate {
+  page: string;
+  url?: string;
+  error?: string;
+}
+
+export async function loadPage(url: string) {
+  const module = await import(url);
+  const Component = module.default as ComponentType;
+  if (!Refresh.isLikelyComponentType(Component)) throw new Error('Page entry must export a React component');
+  const family = Refresh.getFamilyByType(Component);
+  Refresh.performReactRefresh();
+  return { Component, family };
+}
+
+export function connectHMR(onUpdate: (update: PageUpdate) => Promise<void>) {
+  let socket: WebSocket;
+  let closed = false;
+  let retry: ReturnType<typeof setTimeout>;
+  let queue = Promise.resolve();
+  const connect = () => {
+    socket = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/__hmr`);
+    socket.onmessage = message => {
+      const update = JSON.parse(message.data) as PageUpdate;
+      queue = queue.then(() => onUpdate(update)).catch(console.error);
+    };
+    socket.onclose = () => {
+      if (!closed) retry = setTimeout(connect, 500);
+    };
+  };
+  connect();
+  return () => {
+    closed = true;
+    clearTimeout(retry);
+    socket.close();
+  };
+}

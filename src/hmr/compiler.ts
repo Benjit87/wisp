@@ -1,0 +1,221 @@
+import { readFile, realpath, stat } from 'node:fs/promises';
+import path from 'node:path';
+import { transform } from 'esbuild';
+import { parseSync, transformAsync } from '@babel/core';
+import { aliases, coreExports } from './shared';
+import refreshPlugin from 'react-refresh/babel';
+import { init, parse } from 'es-module-lexer';
+import MagicString from 'magic-string';
+import remapping, { type SourceMapInput } from '@jridgewell/remapping';
+
+const root = path.resolve('src/pages');
+const extensions = ['.tsx', '.ts', '.jsx', '.js', '.css'];
+export const sharedModules = new Map<string, string>([
+  ['react', 'react'],
+  ['react-dom', 'react-dom'],
+  ['react-dom/client', 'react-dom-client'],
+  ['react/jsx-runtime', 'jsx-runtime'],
+  ['react/jsx-dev-runtime', 'jsx-dev-runtime'],
+  ['@core', 'core'],
+]);
+
+interface SourceModule {
+  file: string;
+  source: string;
+  code: string;
+  map?: SourceMapInput;
+  imports: { start: number; end: number; dynamic: boolean; target: string; names: string[]; star: boolean }[];
+  exports: string[];
+}
+
+interface PublishedModule extends SourceModule {
+  url: string;
+}
+
+interface PageRevision {
+  entry: string;
+  modules: Map<string, PublishedModule>;
+}
+
+function moduleURL(file: string, revision: number) {
+  return '/__modules/' + path.relative(root, file).split(path.sep).map(encodeURIComponent).join('/') + '?v=' + revision;
+}
+
+function diagnostic(file: string, cause: unknown) {
+  const error = cause as { errors?: { text: string; location?: { line: number; column: number } }[]; message?: string };
+  const first = error.errors?.[0];
+  return new Error(first ? `${path.relative(process.cwd(), file)}:${first.location?.line ?? 1}:${first.location?.column ?? 0}: ${first.text}` : `${path.relative(process.cwd(), file)}: ${error.message ?? String(cause)}`);
+}
+
+async function resolveLocal(owner: string, importer: string, specifier: string) {
+  const candidate = path.resolve(path.dirname(importer), specifier);
+  for (const file of [candidate, ...extensions.map(ext => candidate + ext), ...extensions.map(ext => path.join(candidate, 'index' + ext))]) {
+    try {
+      if (!(await stat(file)).isFile()) continue;
+    } catch { continue; }
+    const resolved = await realpath(file);
+    if (!resolved.startsWith(owner + path.sep)) throw new Error('Page imports must remain inside their owning page');
+    if (!extensions.includes(path.extname(resolved))) throw new Error('Unsupported module type: ' + specifier);
+    return resolved;
+  }
+  throw new Error('Cannot resolve ' + specifier);
+}
+
+export class ModuleCompiler {
+  private readonly pages = new Map<string, PageRevision>();
+  private readonly outputs = new Map<string, string>();
+  private readonly sourceCache = new Map<string, SourceModule>();
+  private revision = 0;
+
+  getEntry(page: string) { return this.pages.get(page)?.entry; }
+  getOutput(url: string) { return this.outputs.get(url); }
+
+  private async transformModule(owner: string, file: string): Promise<SourceModule> {
+    const source = await readFile(file, 'utf8');
+    const cached = this.sourceCache.get(file);
+    // Resolve imports again on each stage so additions and deletions are observed.
+    let code = cached?.source === source ? cached.code : undefined;
+    let map = cached?.source === source ? cached.map : undefined;
+    try {
+      if (code === undefined) {
+        if (file.endsWith('.css')) {
+          const result = await transform(source, { loader: 'css', sourcefile: file });
+          code = `const id = ${JSON.stringify(path.relative(root, file))};
+let style = [...document.querySelectorAll('style[data-wisp]')].find(node => node.dataset.wisp === id);
+if (!style) { style = document.createElement('style'); style.dataset.wisp = id; document.head.append(style); }
+style.textContent = ${JSON.stringify(result.code)};
+export default style;`;
+        } else {
+          const result = await transform(source, {
+            loader: path.extname(file).slice(1) as 'ts' | 'tsx' | 'js' | 'jsx',
+            format: 'esm', jsx: 'automatic', sourcemap: 'inline', sourcefile: file,
+          });
+          const relative = path.relative(root, file);
+          const refreshed = await transformAsync(result.code, {
+            filename: file, plugins: [[refreshPlugin, { skipEnvCheck: true }]],
+            babelrc: false, configFile: false, sourceMaps: true,
+          });
+          code = `import { Refresh as __wispRefresh } from "@core";
+const $RefreshReg$ = (type, id) => __wispRefresh.register(type, ${JSON.stringify(relative + ':')} + id);
+const $RefreshSig$ = __wispRefresh.createSignatureFunctionForTransform;
+${refreshed?.code ?? result.code}`;
+          if (refreshed?.map) map = JSON.stringify({ ...refreshed.map, mappings: ';;;' + refreshed.map.mappings });
+        }
+      }
+      await init;
+      const [imports, exports] = parse(code);
+      const syntax = parseSync(code, { sourceType: 'module', babelrc: false, configFile: false })!.program.body;
+      const resolved: SourceModule['imports'] = [];
+      for (const imported of imports) {
+        if (imported.d === -2) continue;
+        const specifier = imported.n;
+        if (!specifier) throw new Error('Dynamic imports must use a literal module specifier');
+        const shared = sharedModules.get(specifier);
+        const target = shared ? '/__shared/' + shared + '.js'
+          : specifier.startsWith('.') ? await resolveLocal(owner, file, specifier)
+          : (() => { throw new Error('Unsupported shared import: ' + specifier); })();
+        const statement = syntax.find(node => node.start === imported.ss);
+        const names: string[] = [];
+        if (statement?.type === 'ImportDeclaration') {
+          for (const binding of statement.specifiers) {
+            if (binding.type === 'ImportDefaultSpecifier') names.push('default');
+            if (binding.type === 'ImportSpecifier') names.push(binding.imported.type === 'Identifier' ? binding.imported.name : binding.imported.value);
+          }
+        }
+        if (statement?.type === 'ExportNamedDeclaration') {
+          for (const binding of statement.specifiers) {
+            if (binding.type === 'ExportSpecifier') names.push(binding.local.name);
+          }
+        }
+        resolved.push({ start: imported.s, end: imported.e, dynamic: imported.d >= 0, target, names, star: statement?.type === 'ExportAllDeclaration' });
+      }
+      const module = { file, source, code, map, imports: resolved, exports: exports.map(item => item.n) };
+      this.sourceCache.set(file, module);
+      return module;
+    } catch (cause) { throw diagnostic(file, cause); }
+  }
+
+  async compile(page: string): Promise<string | undefined> {
+    if (!/^[a-zA-Z0-9_-]+$/.test(page)) throw new Error('Unknown page');
+    const owner = await realpath(path.join(root, page));
+    if (!owner.startsWith(root + path.sep)) throw new Error('Invalid page directory');
+    const entry = await realpath(path.join(owner, 'index.tsx'));
+    if (!entry.startsWith(owner + path.sep)) throw new Error('Invalid page entry');
+    const modules = new Map<string, SourceModule>();
+    const visit = async (file: string) => {
+      if (modules.has(file)) return;
+      const module = await this.transformModule(owner, file);
+      modules.set(file, module);
+      for (const imported of module.imports) {
+        if (!imported.target.startsWith('/__shared/')) await visit(imported.target);
+      }
+    };
+    await visit(entry);
+
+    const hasExport = (target: string, name: string, visited = new Set<string>()): boolean => {
+      if (target.startsWith('/__shared/')) {
+        const shared = path.basename(target, '.js');
+        if (shared === 'core') return coreExports.includes(name);
+        const alias = aliases[shared];
+        return alias.names.includes(name) || (name === 'default' && !!alias.defaultExport);
+      }
+      if (visited.has(target)) return false;
+      visited.add(target);
+      const module = modules.get(target)!;
+      return module.exports.includes(name) || (name !== 'default' && module.imports.some(imported => imported.star && hasExport(imported.target, name, visited)));
+    };
+    for (const module of modules.values()) {
+      for (const imported of module.imports) {
+        for (const name of imported.names) {
+          if (!hasExport(imported.target, name)) throw diagnostic(module.file, new Error('Module does not export ' + name + ': ' + imported.target));
+        }
+      }
+    }
+    if (!hasExport(entry, 'default')) throw diagnostic(entry, new Error('Page must have a default export'));
+
+    const previous = this.pages.get(page);
+    const changed = new Set<string>();
+    for (const [file, module] of modules) {
+      const old = previous?.modules.get(file);
+      if (!old || old.source !== module.source || JSON.stringify(old.imports) !== JSON.stringify(module.imports)) changed.add(file);
+    }
+    if (!changed.size && previous) return undefined;
+
+    // Native ESM instances retain their original imports: reissue importers of changed modules.
+    let propagated = true;
+    while (propagated) {
+      propagated = false;
+      for (const [file, module] of modules) {
+        if (!changed.has(file) && module.imports.some(imported => changed.has(imported.target))) {
+          changed.add(file);
+          propagated = true;
+        }
+      }
+    }
+    const revision = ++this.revision;
+    const published = new Map<string, PublishedModule>();
+    for (const [file, module] of modules) {
+      published.set(file, { ...module, url: changed.has(file) ? moduleURL(file, revision) : previous!.modules.get(file)!.url });
+    }
+    const staged = new Map<string, string>();
+    for (const file of changed) {
+      const module = published.get(file)!;
+      const output = new MagicString(module.code);
+      for (const imported of module.imports) {
+        const url = published.get(imported.target)?.url ?? imported.target;
+        output.overwrite(imported.start, imported.end, imported.dynamic ? JSON.stringify(url) : url);
+      }
+      let code = output.toString();
+      if (module.map) {
+        const rewriteMap = output.generateMap({ source: module.file, hires: true });
+        const map = remapping([JSON.parse(rewriteMap.toString()), module.map], () => null);
+        code += '\n//# sourceMappingURL=data:application/json;base64,' + Buffer.from(map.toString()).toString('base64');
+      }
+      staged.set(module.url, code);
+    }
+    for (const [url, code] of staged) this.outputs.set(url, code);
+    const entryUrl = published.get(entry)!.url;
+    this.pages.set(page, { entry: entryUrl, modules: published });
+    return entryUrl;
+  }
+}

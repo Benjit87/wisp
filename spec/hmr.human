@@ -1,0 +1,16 @@
+# Hot module replacement
+- import core.human
+- import page.human
+- @ModuleServer transforms each @Page module independently and @HotReload updates the running page
+- keep @Core loaded across page updates
+@ModuleServer
+- watch page source files on disk
+- use esbuild transform() for each page ES module independently with no page bundling
+- serve browser-loadable ES modules and resolve imports to shared core or page-local modules
+- cache transformed modules and invalidate affected modules when source changes
+- notify connected browsers of page updates
+@HotReload
+- use React Fast Refresh for compatible state preservation
+- update affected modules of the active page without rebuilding core or refreshing the browser
+- compilation failure -> keep the last working page + display error overlay with file, line and message
+- successful fix -> clear error overlay + apply update

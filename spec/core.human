@@ -1,0 +1,10 @@
+# Core
+- load @Core once and reuse across page navigation and updates
+@Core
+- source under src/core/
+- includes React, npm dependencies, shared components, hooks, runtime, app shell and routing
+- use esbuild build() to bundle core into a single fixed ES module core.js
+- build once and cache across pages and page updates
+- explicitly export shared APIs and npm dependencies including React and JSX runtime
+- never import pages
+- adding a new npm dependency requires rebuilding core
