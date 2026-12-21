@@ -1,16 +1,13 @@
-# Pages
-- [./src/core/router.tsx][4]
+# Pages [./src/core/router.tsx][4]
 - import core.human
 - load each @Page on demand through @Router using native ES modules
 - @Core supplies shared APIs and runtime dependencies
-@Page
-- [./src/pages/home/index.tsx][1]
+@Page [./src/pages/home/index.tsx][1]
 - Each page resides under src/pages/<name>/ and exposes its React page component through index.tsx.
 - Page folders may contain local components, hooks, utilities and styles.
 - Permit source imports within the owning page, from core and from npm dependencies exposed by core.
 - Reject imports into another page folder, including indirect path traversal and re-exports.
-@Router
-- [./src/core/router.tsx][4]
+@Router [./src/core/router.tsx][4]
 - Maintain an explicit route registry mapping route paths to page entry module URLs.
 - Dynamically import the registered entry when a route is opened and render its exported React component.
 - Resolve navigation to the current successful revision of the destination page.

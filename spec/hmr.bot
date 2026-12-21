@@ -1,48 +1,38 @@
-# Hot module replacement
-- [./src/hmr/server.ts][40]
+# Hot module replacement [./src/hmr/server.ts][39]
 - import core.human
 - import page.human
 - @ModuleServer transforms each @Page module independently and @HotReload updates the running page
 - keep @Core loaded across page updates
-@ModuleServer
-- [./src/hmr/compiler.ts][64]
-- %watch
-  - [./src/hmr/server.ts][98]
+@ModuleServer [./src/hmr/compiler.ts][63]
+- %watch [./src/hmr/server.ts][97]
   - Watch page folders for source file additions, edits and removals.
   - Group related filesystem events and identify the owning pages and changed source paths.
-- %transform
-  - [./src/hmr/compiler.ts][73]
+- %transform [./src/hmr/compiler.ts][74]
   - Use esbuild transform() to compile each requested JS, JSX, TS or TSX module independently into browser-compatible ESM with source maps.
   - Keep each page source module as a separate browser module; skip page bundling.
   - Preserve module imports and rewrite specifiers to valid browser URLs for page-local files, core modules and shared npm dependencies.
   - Support page-local CSS imports through a browser module that installs the corresponding stylesheet and participates in hot reload.
-- %cache
-  - [./src/hmr/compiler.ts][138]
+- %cache [./src/hmr/compiler.ts][139]
   - Cache transformed output by resolved file identity and source revision.
   - Record module imports and their reverse dependencies.
   - Invalidate changed source modules and only the dependent modules whose transformed output or refresh behavior needs updating.
   - Stage and validate the complete affected update before making that revision available to browsers.
-- %notify
-  - [./src/hmr/server.ts][40]
+- %notify [./src/hmr/server.ts][39]
   - Send connected browsers update notifications containing affected module identities and revision URLs after a successful transform.
   - Send structured compilation diagnostics when an update cannot be prepared.
   - Keep page revisions consistent across requests for an update and retain the last successful revision.
-@HotReload
-- [./src/hmr/client.ts][10]
-- %initialize
-  - [./src/core/refresh.ts][3]
+@HotReload [./src/hmr/client.ts][10]
+- %initialize [./src/core/refresh.ts][3]
   - Initialize the React Refresh runtime in core before loading any page.
   - Instrument page modules with React Refresh component registration and signature tracking as part of transformation.
-- %update
-  - [./src/core/router.tsx][23]
+- %update [./src/core/router.tsx][23]
   - Receive module update notifications and dynamically import revisioned URLs to bypass the native browser module cache.
   - Propagate updates through dependent page modules until reaching a compatible React Refresh boundary.
   - Apply a React Refresh after all modules in the update have been evaluated.
   - Preserve compatible component state and remount components when their signatures are incompatible.
   - If a change cannot be accepted at a refresh boundary, remount the affected page without reloading the browser or core.
   - Apply stylesheet updates without reloading the page.
-- %recover
-  - [./src/core/router.tsx][25]
+- %recover [./src/core/router.tsx][25]
   - On compilation failure retain the currently rendered successful page revision.
   - Display an error overlay showing the affected file, line and diagnostic message.
   - When a subsequent revision succeeds, clear the relevant overlay and apply the update.

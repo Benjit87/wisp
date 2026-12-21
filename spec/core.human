@@ -3,7 +3,10 @@
 @Core
 - source under src/core/
 - includes React, npm dependencies, shared components, hooks, runtime, app shell and routing
-- use esbuild build() to bundle core into a single fixed ES module core.js
+- npm run build uses esbuild build() to generate a single JavaScript ES module core.js ahead of time
+- serve the generated core.js file directly from build output
+- serve core.js via a stable URL for the lifetime of the core build
+- frontend imports core.js via its URL and keeps the same module instance across page navigation and hot reloads
 - build once and cache across pages and page updates
 - explicitly export shared APIs and npm dependencies including React and JSX runtime
 - never import pages

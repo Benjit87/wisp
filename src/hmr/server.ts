@@ -1,19 +1,18 @@
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
-import { readdir } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { build } from 'esbuild';
 import chokidar from 'chokidar';
 import { WebSocketServer, WebSocket } from 'ws';
 import { ModuleCompiler } from './compiler';
 import { aliases } from './shared';
 
-const core = await build({
-  entryPoints: ['src/core/index.tsx'], bundle: true, splitting: false,
-  format: 'esm', platform: 'browser', write: false, sourcemap: 'inline',
-  define: { 'process.env.NODE_ENV': '"development"' },
+const coreCode = await readFile('dist/core.js', 'utf8').catch(cause => {
+  if (cause.code === 'ENOENT') {
+    throw new Error('Core bundle is missing. Run npm run build before starting the server.');
+  }
+  throw cause;
 });
-const coreCode = core.outputFiles[0].text;
 const coreURL = '/core.js?v=' + createHash('sha256').update(coreCode).digest('hex').slice(0, 16);
 
 

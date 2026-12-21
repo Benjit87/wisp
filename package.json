@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "node scripts/build-core.mjs",
     "dev": "node --import tsx src/hmr/server.ts",
+    "test": "node --import tsx --test src/hmr/compiler.test.ts",
     "check": "tsc --noEmit"
   },
   "dependencies": {

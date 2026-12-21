@@ -8,7 +8,6 @@ import { init, parse } from 'es-module-lexer';
 import MagicString from 'magic-string';
 import remapping, { type SourceMapInput } from '@jridgewell/remapping';
 
-const root = path.resolve('src/pages');
 const extensions = ['.tsx', '.ts', '.jsx', '.js', '.css'];
 export const sharedModules = new Map<string, string>([
   ['react', 'react'],
@@ -37,7 +36,7 @@ interface PageRevision {
   modules: Map<string, PublishedModule>;
 }
 
-function moduleURL(file: string, revision: number) {
+function moduleURL(root: string, file: string, revision: number) {
   return '/__modules/' + path.relative(root, file).split(path.sep).map(encodeURIComponent).join('/') + '?v=' + revision;
 }
 
@@ -62,6 +61,8 @@ async function resolveLocal(owner: string, importer: string, specifier: string) 
 }
 
 export class ModuleCompiler {
+  constructor(private readonly root = path.resolve('src/pages')) {}
+
   private readonly pages = new Map<string, PageRevision>();
   private readonly outputs = new Map<string, string>();
   private readonly sourceCache = new Map<string, SourceModule>();
@@ -80,7 +81,7 @@ export class ModuleCompiler {
       if (code === undefined) {
         if (file.endsWith('.css')) {
           const result = await transform(source, { loader: 'css', sourcefile: file });
-          code = `const id = ${JSON.stringify(path.relative(root, file))};
+          code = `const id = ${JSON.stringify(path.relative(this.root, file))};
 let style = [...document.querySelectorAll('style[data-wisp]')].find(node => node.dataset.wisp === id);
 if (!style) { style = document.createElement('style'); style.dataset.wisp = id; document.head.append(style); }
 style.textContent = ${JSON.stringify(result.code)};
@@ -90,7 +91,7 @@ export default style;`;
             loader: path.extname(file).slice(1) as 'ts' | 'tsx' | 'js' | 'jsx',
             format: 'esm', jsx: 'automatic', sourcemap: 'inline', sourcefile: file,
           });
-          const relative = path.relative(root, file);
+          const relative = path.relative(this.root, file);
           const refreshed = await transformAsync(result.code, {
             filename: file, plugins: [[refreshPlugin, { skipEnvCheck: true }]],
             babelrc: false, configFile: false, sourceMaps: true,
@@ -137,8 +138,8 @@ ${refreshed?.code ?? result.code}`;
 
   async compile(page: string): Promise<string | undefined> {
     if (!/^[a-zA-Z0-9_-]+$/.test(page)) throw new Error('Unknown page');
-    const owner = await realpath(path.join(root, page));
-    if (!owner.startsWith(root + path.sep)) throw new Error('Invalid page directory');
+    const owner = await realpath(path.join(this.root, page));
+    if (!owner.startsWith(this.root + path.sep)) throw new Error('Invalid page directory');
     const entry = await realpath(path.join(owner, 'index.tsx'));
     if (!entry.startsWith(owner + path.sep)) throw new Error('Invalid page entry');
     const modules = new Map<string, SourceModule>();
@@ -195,7 +196,7 @@ ${refreshed?.code ?? result.code}`;
     const revision = ++this.revision;
     const published = new Map<string, PublishedModule>();
     for (const [file, module] of modules) {
-      published.set(file, { ...module, url: changed.has(file) ? moduleURL(file, revision) : previous!.modules.get(file)!.url });
+      published.set(file, { ...module, url: changed.has(file) ? moduleURL(this.root, file, revision) : previous!.modules.get(file)!.url });
     }
     const staged = new Map<string, string>();
     for (const file of changed) {
