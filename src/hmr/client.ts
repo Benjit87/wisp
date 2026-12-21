@@ -16,15 +16,16 @@ export async function loadPage(url: string) {
   return { Component, family };
 }
 
-export function connectHMR(onUpdate: (update: PageUpdate) => Promise<void>) {
+export function connectHMR(onUpdate: (update: PageUpdate) => Promise<void>, endpoint = '/__hmr') {
   let socket: WebSocket;
   let closed = false;
   let retry: ReturnType<typeof setTimeout>;
   let queue = Promise.resolve();
   const connect = () => {
-    socket = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/__hmr`);
+    socket = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}${endpoint}`);
     socket.onmessage = message => {
       const update = JSON.parse(message.data) as PageUpdate;
+      if (!update.page) return;
       queue = queue.then(() => onUpdate(update)).catch(console.error);
     };
     socket.onclose = () => {

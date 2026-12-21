@@ -1,6 +1,6 @@
 # Core [./src/core/index.tsx][1]
 - load @Core once and reuse across page navigation and updates
-@Core [./scripts/build-core.mjs][3] [./src/hmr/server.ts][10]
+@Core [./scripts/build-core.mjs][4] [./src/hmr/server.ts][11]
 - Source resides under src/core/.
 - Run npm run build ahead of server startup to invoke esbuild build() with bundling enabled, ESM format and code splitting disabled. Write a single JavaScript bundle to dist/core.js.
 - The development server reads the existing dist/core.js artifact and serves its contents without running the core build. If the artifact is missing, report that npm run build is required.

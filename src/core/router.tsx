@@ -12,7 +12,9 @@ export function App() {
   const [path, setPath] = useState(location.pathname);
   const [page, setPage] = useState<{ Component: PageComponent; family: unknown; revision: number }>();
   const [error, setError] = useState<string>();
-  const pageName = routes[path as keyof typeof routes];
+  const workspace = path.startsWith('/workspace-preview');
+  const route = workspace ? path.slice('/workspace-preview'.length) || '/' : path;
+  const pageName = routes[route as keyof typeof routes];
   const active = useRef(pageName);
   active.current = pageName;
   const generation = useRef(0);
@@ -38,19 +40,19 @@ export function App() {
       } catch (cause) {
         if (request === generation.current) setError(String(cause));
       }
-    });
+    }, workspace ? '/__workspace-hmr' : '/__hmr');
     return () => {
       window.removeEventListener('popstate', onPopState);
       disconnect();
     };
-  }, []);
+  }, [workspace]);
 
   useEffect(() => {
     const request = ++generation.current;
     setPage(undefined);
     setError(undefined);
     if (!pageName) return;
-    fetch('/__page/' + pageName)
+    fetch((workspace ? '/__workspace-page/' : '/__page/') + pageName)
       .then(async response => {
         const result = await response.json();
         if (!response.ok) throw new Error(result.error);
@@ -63,7 +65,7 @@ export function App() {
       .catch(cause => {
         if (request === generation.current) setError(String(cause));
       });
-  }, [pageName]);
+  }, [pageName, workspace]);
 
   const navigate = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
@@ -74,8 +76,8 @@ export function App() {
 
   return <>
     <nav>
-      <a href="/" onClick={navigate}>Home</a>{' | '}
-      <a href="/settings" onClick={navigate}>Settings</a>
+      <a href={workspace ? "/workspace-preview/" : "/"} onClick={navigate}>Home</a>{' | '}
+      <a href={workspace ? "/workspace-preview/settings" : "/settings"} onClick={navigate}>Settings</a>
     </nav>
     <main>{page ? <page.Component key={page.revision} /> : pageName ? <p>Loading page…</p> : <p>Page not found</p>}</main>
     {error && <pre role="alert" style={{ position: 'fixed', inset: 'auto 0 0', margin: 0, padding: 20, color: '#fff', background: '#901d25', whiteSpace: 'pre-wrap' }}>{error}</pre>}

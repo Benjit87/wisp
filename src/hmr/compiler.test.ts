@@ -73,3 +73,33 @@ test('ModuleCompiler compiles a page and publishes consistent hot reload revisio
   assert.equal(await compiler.compile('home'), '/__modules/home/index.tsx?v=3');
   assert.match(compiler.getOutput('/__modules/home/CounterLabel.tsx?v=3')!, /Count:/);
 });
+
+test('browser source provider publishes atomic changes in isolated compiler workspaces', async () => {
+  const { BrowserSourceProvider } = await import('./source-provider');
+  const first = new BrowserSourceProvider();
+  const second = new BrowserSourceProvider();
+  const observed: string[] = [];
+  first.watch(changes => observed.push(...changes.map(change => change.path)));
+  const source = (label: string) => ({
+    'home/index.tsx': "import { Label } from './Label'; export default function Home() { return <Label />; }",
+    'home/Label.tsx': 'export function Label() { return <p>' + label + '</p>; }',
+  });
+  first.snapshot(source('First'), 1);
+  second.snapshot(source('Second'), 1);
+  const firstCompiler = new ModuleCompiler(first, '/__workspace-modules/first/', 'first/');
+  const secondCompiler = new ModuleCompiler(second, '/__workspace-modules/second/', 'second/');
+  const firstEntry = await firstCompiler.compile('home');
+  const secondEntry = await secondCompiler.compile('home');
+  assert.match(firstEntry!, /first\/home/);
+  assert.match(secondEntry!, /second\/home/);
+  assert.equal(firstCompiler.getOutput(secondEntry!), undefined);
+  assert.match(firstCompiler.getOutput('/__workspace-modules/first/home/Label.tsx?v=1')!, /First/);
+  assert.match(secondCompiler.getOutput('/__workspace-modules/second/home/Label.tsx?v=1')!, /Second/);
+  assert.throws(() => first.apply([{ path: 'home/Label.tsx', type: 'delete' }], 3), /synchronization lost/);
+  assert.equal(await first.exists('home/Label.tsx'), true);
+  first.apply([{ path: 'home/Label.tsx', type: 'update', content: source('Edited')['home/Label.tsx'] }], 2);
+  assert.equal(await firstCompiler.compile('home'), '/__workspace-modules/first/home/index.tsx?v=2');
+  assert.match(firstCompiler.getOutput('/__workspace-modules/first/home/Label.tsx?v=2')!, /Edited/);
+  assert.equal(await secondCompiler.compile('home'), undefined);
+  assert.deepEqual(observed, ['home/index.tsx', 'home/Label.tsx', 'home/Label.tsx']);
+});

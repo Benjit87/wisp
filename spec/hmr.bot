@@ -1,11 +1,37 @@
-# Hot module replacement [./src/hmr/server.ts][39]
+# Hot module replacement [./src/hmr/server.ts][42]
 - import core.human
 - import page.human
 - @ModuleServer transforms each @Page module independently and @HotReload updates the running page
 - keep @Core loaded across page updates
-@ModuleServer [./src/hmr/compiler.ts][63]
-- %watch [./src/hmr/server.ts][97]
-  - Watch page folders for source file additions, edits and removals.
+@SourceProvider [./src/hmr/source-provider.ts][6]
+- Define a common source interface for workspace-relative paths, independent of storage location.
+- Normalize paths consistently and reject paths that escape the selected workspace. Preserve page-local import boundaries.
+- %readFile [./src/hmr/source-provider.ts][7]
+  - Return the source text at the requested path or a file-not-found error.
+- %listFiles [./src/hmr/source-provider.ts][8]
+  - Return source paths under the requested workspace directory.
+- %exists [./src/hmr/source-provider.ts][9]
+  - Report whether the requested source file exists.
+- %watch [./src/hmr/source-provider.ts][10]
+  - Subscribe to source creations, updates and deletions. Emit the affected paths after the changes are readable through the provider.
+  - Return an unsubscribe function and release associated resources when the workspace closes.
+@FileSystemSourceProvider [./src/hmr/source-provider.ts][20]
+- Implement @SourceProvider with backend filesystem reads and directory traversal rooted in the configured source directory.
+- Use chokidar to report file changes. Apply source ownership checks when resolving real paths, including symlink targets.
+@BrowserSourceProvider [./src/hmr/source-provider.ts][63]
+- Implement @SourceProvider with a backend in-memory source map for a single browser workspace.
+- On connection or resynchronization, replace the workspace source map with the complete IndexedDB snapshot supplied by the frontend.
+- After synchronization, accept ordered batches of created, updated and deleted source paths, with complete source text for created and updated files.
+- Apply a complete batch before emitting its change events so dependency resolution observes a consistent source revision.
+- Reject stale or out-of-sequence batches and request a full source snapshot when synchronization is lost.
+- Scope source maps and synchronization messages to the owning browser workspace. Keep filesystem storage and other browser workspaces independent.
+@ModuleServer [./src/hmr/compiler.ts][60]
+- Select a provider per workspace: @FileSystemSourceProvider for filesystem workspaces and @BrowserSourceProvider for browser workspaces.
+- Use @SourceProvider for all page source reads, directory listings and import resolution. Subscribe to provider change events through the same interface.
+- Maintain one compiler and revision cache per workspace. Include workspace identity in served module URLs and update notifications. Only the owning workspace can retrieve its compiled module revisions or receive its updates.
+- Reuse the same compilation and HMR pipeline for both providers and share the prebuilt core bundle across workspaces.
+- %watch [./src/hmr/server.ts][151] [./src/hmr/workspaces.ts][17]
+  - Subscribe to provider events for page source additions, edits and removals.
   - Group related filesystem events and identify the owning pages and changed source paths.
 - %transform [./src/hmr/compiler.ts][74]
   - Use esbuild transform() to compile each requested JS, JSX, TS or TSX module independently into browser-compatible ESM with source maps.
@@ -17,7 +43,7 @@
   - Record module imports and their reverse dependencies.
   - Invalidate changed source modules and only the dependent modules whose transformed output or refresh behavior needs updating.
   - Stage and validate the complete affected update before making that revision available to browsers.
-- %notify [./src/hmr/server.ts][39]
+- %notify [./src/hmr/server.ts][42] [./src/hmr/workspaces.ts][26]
   - Send connected browsers update notifications containing affected module identities and revision URLs after a successful transform.
   - Send structured compilation diagnostics when an update cannot be prepared.
   - Keep page revisions consistent across requests for an update and retain the last successful revision.
@@ -25,14 +51,14 @@
 - %initialize [./src/core/refresh.ts][3]
   - Initialize the React Refresh runtime in core before loading any page.
   - Instrument page modules with React Refresh component registration and signature tracking as part of transformation.
-- %update [./src/core/router.tsx][23]
+- %update [./src/core/router.tsx][25]
   - Receive module update notifications and dynamically import revisioned URLs to bypass the native browser module cache.
   - Propagate updates through dependent page modules until reaching a compatible React Refresh boundary.
   - Apply a React Refresh after all modules in the update have been evaluated.
   - Preserve compatible component state and remount components when their signatures are incompatible.
   - If a change cannot be accepted at a refresh boundary, remount the affected page without reloading the browser or core.
   - Apply stylesheet updates without reloading the page.
-- %recover [./src/core/router.tsx][25]
+- %recover [./src/core/router.tsx][27]
   - On compilation failure retain the currently rendered successful page revision.
   - Display an error overlay showing the affected file, line and diagnostic message.
   - When a subsequent revision succeeds, clear the relevant overlay and apply the update.
@@ -40,3 +66,5 @@
   - Page-local styles are plain CSS.
   - A persistent WebSocket carries update and diagnostic notifications.
   - Source file deletion that breaks a page import is handled as a compilation failure.
+  - Use the existing WebSocket connection for browser source snapshots, deltas and acknowledgments, scoped to a workspace.
+  - Browser workspaces use a server-assigned identity bound to their session; their in-memory backend state can be recreated from IndexedDB after restart.

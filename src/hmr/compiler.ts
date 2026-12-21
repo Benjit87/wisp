@@ -1,4 +1,4 @@
-import { readFile, realpath, stat } from 'node:fs/promises';
+import { FileSystemSourceProvider, type SourceProvider } from './source-provider';
 import path from 'node:path';
 import { transform } from 'esbuild';
 import { parseSync, transformAsync } from '@babel/core';
@@ -36,32 +36,32 @@ interface PageRevision {
   modules: Map<string, PublishedModule>;
 }
 
-function moduleURL(root: string, file: string, revision: number) {
-  return '/__modules/' + path.relative(root, file).split(path.sep).map(encodeURIComponent).join('/') + '?v=' + revision;
+function moduleURL(prefix: string, file: string, revision: number) {
+  return prefix + file.split('/').map(encodeURIComponent).join('/') + '?v=' + revision;
 }
 
 function diagnostic(file: string, cause: unknown) {
   const error = cause as { errors?: { text: string; location?: { line: number; column: number } }[]; message?: string };
   const first = error.errors?.[0];
-  return new Error(first ? `${path.relative(process.cwd(), file)}:${first.location?.line ?? 1}:${first.location?.column ?? 0}: ${first.text}` : `${path.relative(process.cwd(), file)}: ${error.message ?? String(cause)}`);
+  return new Error(first ? `${file}:${first.location?.line ?? 1}:${first.location?.column ?? 0}: ${first.text}` : `${file}: ${error.message ?? String(cause)}`);
 }
 
-async function resolveLocal(owner: string, importer: string, specifier: string) {
-  const candidate = path.resolve(path.dirname(importer), specifier);
-  for (const file of [candidate, ...extensions.map(ext => candidate + ext), ...extensions.map(ext => path.join(candidate, 'index' + ext))]) {
-    try {
-      if (!(await stat(file)).isFile()) continue;
-    } catch { continue; }
-    const resolved = await realpath(file);
-    if (!resolved.startsWith(owner + path.sep)) throw new Error('Page imports must remain inside their owning page');
-    if (!extensions.includes(path.extname(resolved))) throw new Error('Unsupported module type: ' + specifier);
-    return resolved;
+async function resolveLocal(provider: SourceProvider, owner: string, importer: string, specifier: string) {
+  const candidate = path.posix.normalize(path.posix.join(path.posix.dirname(importer), specifier));
+  if (!candidate.startsWith(owner + '/')) throw new Error('Page imports must remain inside their owning page');
+  for (const file of [candidate, ...extensions.map(ext => candidate + ext), ...extensions.map(ext => path.posix.join(candidate, 'index' + ext))]) {
+    if (!(await provider.exists(file))) continue;
+    if (!extensions.includes(path.posix.extname(file))) throw new Error('Unsupported module type: ' + specifier);
+    return file;
   }
   throw new Error('Cannot resolve ' + specifier);
 }
 
 export class ModuleCompiler {
-  constructor(private readonly root = path.resolve('src/pages')) {}
+  private readonly provider: SourceProvider;
+  constructor(provider: SourceProvider | string = new FileSystemSourceProvider(), private readonly prefix = '/__modules/', private readonly identity = '') {
+    this.provider = typeof provider === 'string' ? new FileSystemSourceProvider(provider) : provider;
+  }
 
   private readonly pages = new Map<string, PageRevision>();
   private readonly outputs = new Map<string, string>();
@@ -72,7 +72,7 @@ export class ModuleCompiler {
   getOutput(url: string) { return this.outputs.get(url); }
 
   private async transformModule(owner: string, file: string): Promise<SourceModule> {
-    const source = await readFile(file, 'utf8');
+    const source = await this.provider.readFile(file);
     const cached = this.sourceCache.get(file);
     // Resolve imports again on each stage so additions and deletions are observed.
     let code = cached?.source === source ? cached.code : undefined;
@@ -81,7 +81,7 @@ export class ModuleCompiler {
       if (code === undefined) {
         if (file.endsWith('.css')) {
           const result = await transform(source, { loader: 'css', sourcefile: file });
-          code = `const id = ${JSON.stringify(path.relative(this.root, file))};
+          code = `const id = ${JSON.stringify(this.identity + file)};
 let style = [...document.querySelectorAll('style[data-wisp]')].find(node => node.dataset.wisp === id);
 if (!style) { style = document.createElement('style'); style.dataset.wisp = id; document.head.append(style); }
 style.textContent = ${JSON.stringify(result.code)};
@@ -91,7 +91,7 @@ export default style;`;
             loader: path.extname(file).slice(1) as 'ts' | 'tsx' | 'js' | 'jsx',
             format: 'esm', jsx: 'automatic', sourcemap: 'inline', sourcefile: file,
           });
-          const relative = path.relative(this.root, file);
+          const relative = this.identity + file;
           const refreshed = await transformAsync(result.code, {
             filename: file, plugins: [[refreshPlugin, { skipEnvCheck: true }]],
             babelrc: false, configFile: false, sourceMaps: true,
@@ -113,7 +113,7 @@ ${refreshed?.code ?? result.code}`;
         if (!specifier) throw new Error('Dynamic imports must use a literal module specifier');
         const shared = sharedModules.get(specifier);
         const target = shared ? '/__shared/' + shared + '.js'
-          : specifier.startsWith('.') ? await resolveLocal(owner, file, specifier)
+          : specifier.startsWith('.') ? await resolveLocal(this.provider, owner, file, specifier)
           : (() => { throw new Error('Unsupported shared import: ' + specifier); })();
         const statement = syntax.find(node => node.start === imported.ss);
         const names: string[] = [];
@@ -138,10 +138,9 @@ ${refreshed?.code ?? result.code}`;
 
   async compile(page: string): Promise<string | undefined> {
     if (!/^[a-zA-Z0-9_-]+$/.test(page)) throw new Error('Unknown page');
-    const owner = await realpath(path.join(this.root, page));
-    if (!owner.startsWith(this.root + path.sep)) throw new Error('Invalid page directory');
-    const entry = await realpath(path.join(owner, 'index.tsx'));
-    if (!entry.startsWith(owner + path.sep)) throw new Error('Invalid page entry');
+    const owner = page;
+    const entry = owner + '/index.tsx';
+    if (!(await this.provider.exists(entry))) throw new Error('Missing page entry: ' + entry);
     const modules = new Map<string, SourceModule>();
     const visit = async (file: string) => {
       if (modules.has(file)) return;
@@ -196,7 +195,7 @@ ${refreshed?.code ?? result.code}`;
     const revision = ++this.revision;
     const published = new Map<string, PublishedModule>();
     for (const [file, module] of modules) {
-      published.set(file, { ...module, url: changed.has(file) ? moduleURL(this.root, file, revision) : previous!.modules.get(file)!.url });
+      published.set(file, { ...module, url: changed.has(file) ? moduleURL(this.prefix, file, revision) : previous!.modules.get(file)!.url });
     }
     const staged = new Map<string, string>();
     for (const file of changed) {

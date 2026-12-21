@@ -2,7 +2,8 @@ import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import chokidar from 'chokidar';
+import { FileSystemSourceProvider } from './source-provider';
+import { BrowserWorkspace, workspaceFor, workspaces } from './workspaces';
 import { WebSocketServer, WebSocket } from 'ws';
 import { ModuleCompiler } from './compiler';
 import { aliases } from './shared';
@@ -27,12 +28,14 @@ function sharedCode(name: string) {
   ].join('\n');
 }
 
-const compiler = new ModuleCompiler();
+const filesystem = new FileSystemSourceProvider();
+const compiler = new ModuleCompiler(filesystem);
 const errors = new Map<string, string>();
 const pending = new Map<string, Promise<void>>();
 const wss = new WebSocketServer({ noServer: true });
+const filesystemClients = new Set<WebSocket>();
 const broadcast = (message: object) => {
-  for (const client of wss.clients) {
+  for (const client of filesystemClients) {
     if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify(message));
   }
 };
@@ -62,6 +65,43 @@ const server = createServer(async (request, response) => {
     response.writeHead(status, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-store' });
     response.end(content);
   };
+  if (url.pathname === '/editor') {
+    let workspace = workspaceFor(request);
+    if (!workspace) {
+      workspace = new BrowserWorkspace();
+      workspaces.set(workspace.id, workspace);
+      response.setHeader('Set-Cookie', 'wisp-workspace=' + workspace.id + '; Path=/; HttpOnly; SameSite=Strict');
+    }
+    return send(200, '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wisp Editor</title><link rel="stylesheet" href="/editor-assets/editor.css"></head><body><div id="editor-root"></div><script type="module" src="/editor-assets/editor.js"></script></body></html>', 'text/html');
+  }
+  if (url.pathname.startsWith('/editor-assets/')) {
+    const asset = url.pathname.slice('/editor-assets/'.length);
+    if (!/^[a-zA-Z0-9_./-]+$/.test(asset) || asset.split('/').includes('..')) return send(404, 'Not found');
+    try {
+      const contents = await readFile(path.join('dist/editor', asset));
+      response.writeHead(200, { 'Content-Type': asset.endsWith('.css') ? 'text/css' : asset.endsWith('.woff2') ? 'font/woff2' : asset.endsWith('.ttf') ? 'font/ttf' : 'text/javascript', 'Cache-Control': 'no-store' });
+      return response.end(contents);
+    } catch { return send(404, 'Missing editor asset'); }
+  }
+  if (url.pathname === '/__workspace-template') {
+    if (!workspaceFor(request)) return send(403, 'Workspace required');
+    const files = await filesystem.listFiles('');
+    const sources = Object.fromEntries(await Promise.all(files.filter(file => /\.(tsx?|jsx?|css)$/.test(file)).map(async file => [file, await filesystem.readFile(file)])));
+    return send(200, JSON.stringify(sources), 'application/json');
+  }
+  if (url.pathname.startsWith('/__workspace-modules/')) {
+    const workspace = workspaceFor(request);
+    const code = workspace?.compiler.getOutput(url.pathname + url.search);
+    if (code === undefined) return send(404, 'Unknown workspace module');
+    response.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'private, max-age=31536000, immutable' });
+    return response.end(code);
+  }
+  if (url.pathname.startsWith('/__workspace-page/')) {
+    const workspace = workspaceFor(request);
+    const page = url.pathname.slice('/__workspace-page/'.length);
+    const entry = workspace?.compiler.getEntry(page);
+    return send(entry ? 200 : 404, JSON.stringify({ url: entry, error: workspace?.updates.get(page)?.error ?? (entry ? undefined : 'Waiting for source synchronization') }), 'application/json');
+  }
   if (url.pathname === '/core.js') {
     return send(url.pathname + url.search === coreURL ? 200 : 404, url.pathname + url.search === coreURL ? coreCode : 'Unknown core revision', 'text/javascript', true);
   }
@@ -82,10 +122,24 @@ const server = createServer(async (request, response) => {
   send(200, html, 'text/html');
 });
 server.on('upgrade', (request, socket, head) => {
+  if (request.headers.origin && request.headers.origin !== 'http://' + request.headers.host && request.headers.origin !== 'https://' + request.headers.host) return socket.destroy();
+  if (request.url === '/__workspace-hmr') {
+    const workspace = workspaceFor(request);
+    if (!workspace) return socket.destroy();
+    return wss.handleUpgrade(request, socket, head, client => {
+      workspace.connect(client);
+      client.on('message', data => {
+        try { workspace.sync(client, JSON.parse(data.toString())); }
+        catch { client.send(JSON.stringify({ type: 'resync' })); }
+      });
+    });
+  }
   if (request.url !== '/__hmr') return socket.destroy();
   wss.handleUpgrade(request, socket, head, client => wss.emit('connection', client, request));
 });
 wss.on('connection', socket => {
+  filesystemClients.add(socket);
+  socket.on('close', () => filesystemClients.delete(socket));
   for (const page of pages.filter(item => item.isDirectory())) {
     const error = errors.get(page.name);
     const url = compiler.getEntry(page.name);
@@ -94,12 +148,13 @@ wss.on('connection', socket => {
 });
 
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
-const watcher = chokidar.watch('src/pages', { ignoreInitial: true, awaitWriteFinish: { stabilityThreshold: 75, pollInterval: 25 } });
-watcher.on('all', (_, filename) => {
-  const page = path.relative('src/pages', filename).split(path.sep)[0];
-  if (!page || page === '..') return;
-  clearTimeout(timers.get(page));
-  timers.set(page, setTimeout(() => { timers.delete(page); void compile(page); }, 50));
+filesystem.watch(changes => {
+  for (const change of changes) {
+    const page = change.path.split('/')[0];
+    if (!page) continue;
+    clearTimeout(timers.get(page));
+    timers.set(page, setTimeout(() => { timers.delete(page); void compile(page); }, 50));
+  }
 });
 
 const port = Number(process.env.PORT ?? 3000);

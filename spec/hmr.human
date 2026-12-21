@@ -3,8 +3,33 @@
 - import page.human
 - @ModuleServer transforms each @Page module independently and @HotReload updates the running page
 - keep @Core loaded across page updates
+@SourceProvider
+- common interface for filesystem and browser-managed page sources
+- %readFile
+  - read source by workspace-relative path
+- %listFiles
+  - list source files in a directory
+- %exists
+  - check whether a source file exists
+- %watch
+  - emit file creation, update and deletion events
+@FileSystemSourceProvider
+- implement @SourceProvider using the backend filesystem
+- read source files from disk and detect changes using chokidar
+@BrowserSourceProvider
+- implement @SourceProvider using an in-memory backend copy of frontend IndexedDB source files
+- initial connection or resynchronization -> upload all workspace source files
+- subsequent edits -> send only created, updated or deleted files to backend
+- apply source changes before emitting change events
+- keep browser workspaces isolated from each other and filesystem sources
 @ModuleServer
-- watch page source files on disk
+- select a SourceProvider per workspace and subscribe to its source change events
+- filesystem workspace -> @FileSystemSourceProvider
+- browser workspace -> @BrowserSourceProvider
+- use @SourceProvider for all source file reads, listing and import resolution
+- use the same compilation and hot reload pipeline for both source providers
+- isolate source files, dependency graphs and compiled module revisions per workspace
+- share the prebuilt core across workspaces
 - use esbuild transform() for each page ES module independently with no page bundling
 - serve browser-loadable ES modules and resolve imports to shared core or page-local modules
 - cache transformed modules and invalidate affected modules when source changes
