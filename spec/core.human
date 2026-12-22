@@ -17,5 +17,7 @@
 - React page under src/core/pages/home/ with index.tsx as entry point
 - route / renders directly from the core bundle
 - use ant design
-- title is Project Wisp
-- provide a link to the editor
+- use a horizontal Ant Design menu at the top with title Project Wisp
+- provide an Editor menu item linking to /editor
+- render the bundled Dashboard defined in dashboard.human in the content area below the menu
+- display available pages and update the list without rebuilding core

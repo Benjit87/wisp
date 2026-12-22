@@ -7,7 +7,14 @@
 - may contain local components, hooks, styles and utilities
 - may import core and its own local modules only
 - use the same React instance as core
+@PageRegistry
+- discover pages from the active source provider using each page folder containing index.tsx
+- page folder name determines route /<name>
+- page creation or deletion -> update available routes and notify connected browsers
+- keep the registry scoped to the selected source workspace
+- use the same registry for Home, the editor preview and routing
 @Router
-- explicit route registry
+- use @PageRegistry to resolve page routes dynamically without rebuilding core
 - route / renders the Home page bundled in @Core
 - dynamically import the registered page on navigation
+- deleted or unknown route -> page not found

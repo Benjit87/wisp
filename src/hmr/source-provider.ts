@@ -39,7 +39,12 @@ export class FileSystemSourceProvider implements SourceProvider {
   async listFiles(directory: string) {
     const files: string[] = [];
     const walk = async (dir: string) => {
-      const entries = await readdir(dir ? await this.resolve(dir) : this.root, { withFileTypes: true });
+      let entries;
+      try { entries = await readdir(dir ? await this.resolve(dir) : this.root, { withFileTypes: true }); }
+      catch (error) {
+        if (dir && (error as NodeJS.ErrnoException).code === 'ENOENT') return;
+        throw error;
+      }
       for (const entry of entries) {
         const file = dir ? dir + '/' + entry.name : entry.name;
         if (entry.isDirectory()) await walk(file);

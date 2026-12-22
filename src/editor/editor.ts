@@ -2,7 +2,7 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import 'monaco-editor/esm/vs/language/typescript/monaco.contribution';
 import 'monaco-editor/esm/vs/language/css/monaco.contribution';
 import './editor.css';
-import { routes } from '../core/routes';
+import type { PageRoute } from '../core/routes';
 import { BrowserWorkspace, FilesystemWorkspace, type EditorWorkspace } from './workspace';
 
 (globalThis as typeof globalThis & { MonacoEnvironment: { getWorker: (_: string, label: string) => Worker } }).MonacoEnvironment = {
@@ -48,7 +48,7 @@ const files = document.getElementById('files')!;
 const configuration = await fetch('/__source-mode').then(response => response.json());
 const filesystem = configuration.mode === 'filesystem';
 const onStatus = (message: string) => { status.textContent = message; };
-const workspace: EditorWorkspace = filesystem ? new FilesystemWorkspace(onStatus, syncModels) : new BrowserWorkspace(onStatus);
+const workspace: EditorWorkspace = filesystem ? new FilesystemWorkspace(onStatus, syncModels, updateRoutes) : new BrowserWorkspace(onStatus, updateRoutes);
 let updatingModels = false;
 const conflicts = new Set<string>();
 const editor = monaco.editor.create(document.getElementById('code')!, { theme: 'vs-dark', automaticLayout: true, minimap: { enabled: false }, fontSize: 14 });
@@ -155,14 +155,18 @@ document.getElementById('delete')!.onclick = async () => {
   catch (error) { status.textContent = String(error); }
 };
 const routeSelect = document.getElementById('route') as HTMLSelectElement;
-for (const [route, page] of Object.entries(routes)) {
-  routeSelect.add(new Option(page, route));
+function updateRoutes(pages: PageRoute[]) {
+  const selected = routeSelect.value;
+  routeSelect.replaceChildren(new Option('Home (core)', '/'));
+  for (const page of pages) routeSelect.add(new Option(page.name, page.route));
+  routeSelect.value = pages.some(page => page.route === selected) ? selected : '/';
+  if (selected !== routeSelect.value) document.querySelector('iframe')!.src = '/workspace-preview' + routeSelect.value;
 }
 routeSelect.onchange = event => {
   document.querySelector('iframe')!.src = '/workspace-preview' + (event.target as HTMLSelectElement).value;
 };
 workspace.initialize().then(() => {
-  routeSelect.value = Object.keys(routes)[0] ?? '/';
+  routeSelect.value = '/';
   document.querySelector('iframe')!.src = '/workspace-preview' + routeSelect.value;
   for (const file of workspace.listFiles()) modelFor(file);
   const first = workspace.listFiles()[0];

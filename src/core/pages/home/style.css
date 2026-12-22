@@ -1,15 +1,78 @@
+body:has(.home-page) {
+  margin: 0;
+}
+
 .home-page {
-  display: grid;
-  place-items: center;
-  min-height: 75vh;
-  padding: 32px 20px;
+  min-height: 100vh;
   background: #f5f7fa;
 }
 
-.home-card {
-  width: min(100%, 480px);
+.home-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 0 32px;
+  background: #fff;
+  border-bottom: 1px solid #e7ebf0;
 }
 
-.home-card .ant-card-body {
-  padding: 48px 24px;
+.home-header h1 {
+  flex: 0 0 auto;
+  margin: 0;
+  color: #182337;
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.home-header .home-menu {
+  min-width: 100px;
+  justify-content: flex-end;
+  background: transparent;
+  border-bottom: 0;
+}
+
+.home-content {
+  padding: 32px;
+}
+
+.dashboard {
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+}
+
+.dashboard-page-card {
+  flex: 0 1 180px;
+  min-width: 0;
+  max-width: 220px;
+}
+
+.dashboard-page-card .ant-card-body {
+  padding: 12px 16px;
+}
+
+.dashboard-page-card a {
+  display: block;
+  text-align: center;
+  color: #182337;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .home-header {
+    padding: 0 16px;
+    gap: 12px;
+  }
+
+  .home-content {
+    padding: 20px 16px;
+  }
+
+  .dashboard-page-card {
+    max-width: none;
+  }
 }

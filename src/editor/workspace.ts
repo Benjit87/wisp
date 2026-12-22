@@ -1,3 +1,4 @@
+import { type PageRoute } from '../core/routes';
 import { isCorePageSource } from '../core/page-source';
 export type FileChange = { path: string; type: 'create' | 'update' | 'delete'; content?: string };
 type Snapshot = Record<string, string>;
@@ -11,6 +12,33 @@ function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
+async function readWorkspaceSources(database: IDBDatabase): Promise<Snapshot> {
+  const saved = await new Promise<Snapshot | undefined>((resolve, reject) => {
+    const request = database.transaction('workspace').objectStore('workspace').get('files');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  if (saved) return saved;
+  const response = await fetch('/__workspace-template');
+  if (!response.ok) throw new Error('Could not load workspace template');
+  const files: Snapshot = await response.json();
+  await new Promise<void>((resolve, reject) => {
+    const transaction = database.transaction('workspace', 'readwrite');
+    transaction.objectStore('workspace').put(files, 'files');
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+  });
+  return files;
+}
+
+export async function bootstrapBrowserSources() {
+  const database = await openDatabase();
+  try {
+    const files = await readWorkspaceSources(database);
+    return Object.fromEntries(Object.entries(files).filter(([file]) => !isCorePageSource(file)));
+  } finally { database.close(); }
+}
+
 export class BrowserWorkspace {
   private files: Snapshot = {};
   private database!: IDBDatabase;
@@ -21,22 +49,11 @@ export class BrowserWorkspace {
   private sending = false;
   private writes = Promise.resolve();
   private synced = false;
-  constructor(private readonly onStatus: (message: string) => void) {}
+  constructor(private readonly onStatus: (message: string) => void, private readonly onRegistry: (pages: PageRoute[]) => void = () => {}) {}
 
   async initialize() {
     this.database = await openDatabase();
-    const saved = await new Promise<Snapshot | undefined>((resolve, reject) => {
-      const request = this.database.transaction('workspace').objectStore('workspace').get('files');
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    if (saved) this.files = saved;
-    else {
-      const response = await fetch('/__workspace-template');
-      if (!response.ok) throw new Error('Could not load workspace template');
-      this.files = await response.json();
-      await this.persist(this.files);
-    }
+    this.files = await readWorkspaceSources(this.database);
     this.connect();
   }
 
@@ -85,6 +102,7 @@ export class BrowserWorkspace {
     this.socket.onopen = () => this.snapshot();
     this.socket.onmessage = event => {
       const message = JSON.parse(event.data);
+      if (message.type === 'page-registry') { this.onRegistry(message.pages); return; }
       if (message.type === 'ack' && message.revision === this.revision) {
         this.sending = false;
         this.synced = true;
@@ -137,6 +155,7 @@ export class FilesystemWorkspace implements EditorWorkspace {
   constructor(
     private readonly onStatus: (message: string) => void,
     private readonly onChange: (previous: Snapshot, current: Snapshot) => void,
+    private readonly onRegistry: (pages: PageRoute[]) => void = () => {},
   ) {}
   async initialize() {
     await this.refresh();
@@ -196,6 +215,7 @@ export class FilesystemWorkspace implements EditorWorkspace {
     socket.onopen = () => { this.onStatus('Filesystem connected'); void this.enqueue(() => this.refresh()).catch(error => this.onStatus(String(error))); };
     socket.onmessage = event => {
       const message = JSON.parse(event.data);
+      if (message.type === 'page-registry') this.onRegistry(message.pages);
       if (message.type === 'source-changes') void this.enqueue(() => this.refresh()).catch(error => this.onStatus(String(error)));
     };
     socket.onclose = () => {

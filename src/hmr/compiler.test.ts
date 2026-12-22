@@ -137,3 +137,15 @@ test('compiler resolves registered library exports and rejects unknown exports',
   await assert.rejects(compiler.compile('home'), /Module does not export Missing/);
   assert.equal(compiler.getEntry('home'), entry);
 });
+
+test('page registry tracks source entry creation and deletion independently per workspace', async () => {
+  const { discoverPageRoutes } = await import('../core/routes');
+  const { BrowserSourceProvider } = await import('./source-provider');
+  const provider = new BrowserSourceProvider();
+  provider.snapshot({'home/index.tsx': '', 'draft/component.tsx': '', 'editor/index.tsx': ''}, 1);
+  assert.deepEqual(discoverPageRoutes(await provider.listFiles('')), []);
+  provider.apply([{type:'create', path:'dashboard/index.tsx', content:'export default function Dashboard() { return null; }'}], 2);
+  assert.deepEqual(discoverPageRoutes(await provider.listFiles('')), [{name:'dashboard', route:'/dashboard'}]);
+  provider.apply([{type:'delete', path:'dashboard/index.tsx'}], 3);
+  assert.deepEqual(discoverPageRoutes(await provider.listFiles('')), []);
+});

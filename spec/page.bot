@@ -1,16 +1,24 @@
-# Pages [./src/core/routes.ts][2]
+# Pages [./src/core/routes.ts][8]
 - import core.human
 - load each hot-reloadable @Page on demand through @Router using native ES modules
 - @Core supplies shared APIs and runtime dependencies
 @Page [./src/hmr/compiler.ts][131]
-- Each page resides under src/pages/<name>/ and exposes its React page component through index.tsx.
+- Each hot-reloadable page resides under src/pages/<name>/ and exposes its React page component through index.tsx.
 - Page folders may contain local components, hooks, utilities and styles.
-- Permit source imports within the owning page, from core and from npm dependencies exposed by core.
-- Reject imports into another page folder, including indirect path traversal and re-exports.
-@Router [./src/core/routes.ts][2]
-- Maintain an explicit route registry mapping dynamic routes to page entry module URLs. Route / renders the bundled Home component from @Core.
-- Dynamically import the registered entry when a route is opened and render its exported React component.
-- Resolve navigation to the current successful revision of the destination page.
+- Permit imports within the owning page, from core and from npm dependencies exposed by core.
+- Reject imports into another page folder and reuse the same React instance as core.
+@PageRegistry [./src/core/routes.ts][8] [./src/hmr/workspaces.ts][25]
+- Discover dynamic pages by listing the active source provider's workspace files and identifying top-level page folders containing index.tsx.
+- Assign route /<name> from the page folder name and exclude bundled or reserved application routes.
+- On initial connection, send the current registry to connected browsers. Recompute and broadcast the current entries when page source files are created or deleted.
+- Keep filesystem and IndexedDB workspace registries scoped to their configured source mode and workspace identity.
+- Use the same registry data for Home, editor preview options and route resolution.
+@Router [./src/core/router.tsx][10]
+- Resolve dynamic routes through @PageRegistry and render the bundled Home component from @Core for route /.
+- Dynamically import the selected page's successful compiled revision on navigation without requiring a core rebuild.
+- Remove deleted pages from the route registry and display Page not found for unknown or deleted routes.
 - %assumptions
+  - Valid dynamic page names use letters, digits, underscores and hyphens. Home, editor and workspace-preview are reserved.
+  - The registry includes a page when its entry source exists; compilation diagnostics are reported during page loading.
   - Future navigation loads the latest successful page revision even if the page was inactive when it changed.
   - Page entry points provide a default React component export.
