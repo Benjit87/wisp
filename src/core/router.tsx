@@ -12,8 +12,8 @@ export function App() {
   const [path, setPath] = useState(location.pathname);
   const [page, setPage] = useState<{ Component: PageComponent; family: unknown; revision: number }>();
   const [error, setError] = useState<string>();
-  const workspace = path.startsWith('/workspace-preview');
-  const route = workspace ? path.slice('/workspace-preview'.length) || '/' : path;
+  const workspace = document.documentElement.dataset.sourceMode === 'indexeddb';
+  const route = path.startsWith('/workspace-preview') ? path.slice('/workspace-preview'.length) || '/' : path;
   const pageName = routes[route as keyof typeof routes];
   const active = useRef(pageName);
   active.current = pageName;

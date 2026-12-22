@@ -1,4 +1,4 @@
-# Hot module replacement [./src/hmr/server.ts][42]
+# Hot module replacement [./src/hmr/server.ts][45]
 - import core.human
 - import page.human
 - @ModuleServer transforms each @Page module independently and @HotReload updates the running page
@@ -18,19 +18,23 @@
 @FileSystemSourceProvider [./src/hmr/source-provider.ts][20]
 - Implement @SourceProvider with backend filesystem reads and directory traversal rooted in the configured source directory.
 - Use chokidar to report file changes. Apply source ownership checks when resolving real paths, including symlink targets.
-@BrowserSourceProvider [./src/hmr/source-provider.ts][63]
+@BrowserSourceProvider [./src/hmr/source-provider.ts][103]
 - Implement @SourceProvider with a backend in-memory source map for a single browser workspace.
 - On connection or resynchronization, replace the workspace source map with the complete IndexedDB snapshot supplied by the frontend.
 - After synchronization, accept ordered batches of created, updated and deleted source paths, with complete source text for created and updated files.
 - Apply a complete batch before emitting its change events so dependency resolution observes a consistent source revision.
 - Reject stale or out-of-sequence batches and request a full source snapshot when synchronization is lost.
 - Scope source maps and synchronization messages to the owning browser workspace. Keep filesystem storage and other browser workspaces independent.
-@ModuleServer [./src/hmr/compiler.ts][60]
-- Select a provider per workspace: @FileSystemSourceProvider for filesystem workspaces and @BrowserSourceProvider for browser workspaces.
+@ModuleServer [./src/hmr/compiler.ts][60] [./src/hmr/server.ts][11]
+- Read WISP_SOURCE_PROVIDER once at application startup and select exactly one provider type for the running application.
+- WISP_SOURCE_PROVIDER=filesystem -> initialize @FileSystemSourceProvider and its filesystem watcher; expose filesystem-backed editing and HMR operations.
+- WISP_SOURCE_PROVIDER=indexeddb -> initialize @BrowserSourceProvider instances for browser workspaces; accept browser source synchronization and HMR operations.
+- Enable source routes, subscriptions and compilation only for the configured provider type. Disable source operations for the inactive type.
+- Changing provider type requires an application restart.
 - Use @SourceProvider for all page source reads, directory listings and import resolution. Subscribe to provider change events through the same interface.
-- Maintain one compiler and revision cache per workspace. Include workspace identity in served module URLs and update notifications. Only the owning workspace can retrieve its compiled module revisions or receive its updates.
+- Maintain a compiler and revision cache for the active filesystem workspace or for each isolated IndexedDB workspace, according to the configured mode. Scope browser workspace module URLs and update notifications to their owning workspace.
 - Reuse the same compilation and HMR pipeline for both providers and share the prebuilt core bundle across workspaces.
-- %watch [./src/hmr/server.ts][151] [./src/hmr/workspaces.ts][17]
+- %watch [./src/hmr/server.ts][177] [./src/hmr/workspaces.ts][17]
   - Subscribe to provider events for page source additions, edits and removals.
   - Group related filesystem events and identify the owning pages and changed source paths.
 - %transform [./src/hmr/compiler.ts][74]
@@ -43,7 +47,7 @@
   - Record module imports and their reverse dependencies.
   - Invalidate changed source modules and only the dependent modules whose transformed output or refresh behavior needs updating.
   - Stage and validate the complete affected update before making that revision available to browsers.
-- %notify [./src/hmr/server.ts][42] [./src/hmr/workspaces.ts][26]
+- %notify [./src/hmr/server.ts][45] [./src/hmr/workspaces.ts][26]
   - Send connected browsers update notifications containing affected module identities and revision URLs after a successful transform.
   - Send structured compilation diagnostics when an update cannot be prepared.
   - Keep page revisions consistent across requests for an update and retain the last successful revision.
@@ -68,3 +72,5 @@
   - Source file deletion that breaks a page import is handled as a compilation failure.
   - Use the existing WebSocket connection for browser source snapshots, deltas and acknowledgments, scoped to a workspace.
   - Browser workspaces use a server-assigned identity bound to their session; their in-memory backend state can be recreated from IndexedDB after restart.
+  - Default WISP_SOURCE_PROVIDER to filesystem when unset and fail startup on unsupported values.
+  - In IndexedDB mode, existing initial page templates may be read once for workspace initialization; they are never watched or used as the active compilation source.

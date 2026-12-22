@@ -1,0 +1,21 @@
+# Browser workspace
+- import hmr.human
+- manage page sources through @BrowserWorkspace
+@BrowserWorkspace
+- use the application source mode configured by environment flag WISP_SOURCE_PROVIDER
+- indexeddb and filesystem source modes are mutually exclusive for the running application
+- expose the same file operations to the editor and programmatic callers in either mode
+- %indexedDB
+  - use @BrowserSourceProvider
+  - persist page source files in IndexedDB using workspace-relative paths
+  - restore saved files when the browser reopens the workspace
+  - initial connection or resynchronization -> send all source files to backend
+  - persisted file changes -> send only created, updated or deleted files to backend
+  - retain local edits while disconnected and resynchronize on reconnect
+- %filesystem
+  - use @FileSystemSourceProvider
+  - read, create, edit, rename and delete source files directly on the backend filesystem
+  - external filesystem changes -> refresh editor files and trigger HMR
+- changing source mode requires restarting the application with the new environment flag
+- successful compilation -> update the preview
+- failed compilation -> retain the last working preview and display diagnostics

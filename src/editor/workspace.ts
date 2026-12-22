@@ -118,3 +118,87 @@ export class BrowserWorkspace {
     }, 300);
   }
 }
+
+export interface EditorWorkspace {
+  initialize(): Promise<void>;
+  listFiles(): string[];
+  readFile(file: string): string;
+  writeFile(file: string, content: string): Promise<void>;
+  removeFile(file: string): Promise<void>;
+  renameFile(from: string, to: string): Promise<void>;
+}
+
+export class FilesystemWorkspace implements EditorWorkspace {
+  private files: Snapshot = {};
+  private queue = Promise.resolve();
+  private blocked = new Set<string>();
+  constructor(
+    private readonly onStatus: (message: string) => void,
+    private readonly onChange: (previous: Snapshot, current: Snapshot) => void,
+  ) {}
+  async initialize() {
+    await this.refresh();
+    this.connect();
+  }
+  listFiles() { return Object.keys(this.files).sort(); }
+  readFile(file: string) { return this.files[file]; }
+  writeFile(file: string, content: string) {
+    return this.enqueue(() => {
+      if (this.blocked.has(file)) throw new Error('Resolve disk conflict before saving: ' + file);
+      return this.edit({ type: 'write', path: file, content, expected: this.files[file] ?? null });
+    });
+  }
+  resolveConflict(file: string, content?: string) {
+    this.blocked.delete(file);
+    return content === undefined ? Promise.resolve() : this.writeFile(file, content);
+  }
+  removeFile(file: string) {
+    return this.enqueue(() => this.edit({ type: 'delete', path: file, expected: this.files[file] }));
+  }
+  renameFile(from: string, to: string) {
+    return this.enqueue(() => this.edit({ type: 'rename', path: from, to, expected: this.files[from] }));
+  }
+  private enqueue(action: () => Promise<void>) {
+    const task = this.queue.then(action);
+    this.queue = task.catch(() => {});
+    return task;
+  }
+  private async edit(edit: { type: string; path: string; to?: string; content?: string; expected: string | null }) {
+    const response = await fetch('/__filesystem-edit', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(edit) });
+    const result = await response.json();
+    if (!response.ok) {
+      this.blocked.add(edit.path);
+      await this.refresh();
+      throw new Error(result.error);
+    }
+    const previous = this.files;
+    const next = {...previous};
+    if (edit.type === 'write') next[edit.path] = edit.content!;
+    else {
+      delete next[edit.path];
+      if (edit.type === 'rename') next[edit.to!] = edit.expected!;
+    }
+    this.files = next;
+    this.onStatus('Saved to disk');
+  }
+  private async refresh() {
+    const response = await fetch('/__filesystem-files');
+    if (!response.ok) throw new Error('Could not read filesystem workspace');
+    const current: Snapshot = await response.json();
+    const previous = this.files;
+    this.files = current;
+    this.onChange(previous, current);
+  }
+  private connect() {
+    const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/__hmr`);
+    socket.onopen = () => { this.onStatus('Filesystem connected'); void this.enqueue(() => this.refresh()).catch(error => this.onStatus(String(error))); };
+    socket.onmessage = event => {
+      const message = JSON.parse(event.data);
+      if (message.type === 'source-changes') void this.enqueue(() => this.refresh()).catch(error => this.onStatus(String(error)));
+    };
+    socket.onclose = () => {
+      this.onStatus('Filesystem disconnected');
+      setTimeout(() => this.connect(), 750);
+    };
+  }
+}

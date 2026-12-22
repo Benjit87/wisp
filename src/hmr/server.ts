@@ -8,6 +8,9 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { ModuleCompiler } from './compiler';
 import { aliases } from './shared';
 
+const sourceMode = process.env.WISP_SOURCE_PROVIDER ?? 'filesystem';
+if (sourceMode !== 'filesystem' && sourceMode !== 'indexeddb') throw new Error('Invalid WISP_SOURCE_PROVIDER: ' + sourceMode);
+const filesystemMode = sourceMode === 'filesystem';
 const coreCode = await readFile('dist/core.js', 'utf8').catch(cause => {
   if (cause.code === 'ENOENT') {
     throw new Error('Core bundle is missing. Run npm run build before starting the server.');
@@ -28,8 +31,8 @@ function sharedCode(name: string) {
   ].join('\n');
 }
 
-const filesystem = new FileSystemSourceProvider();
-const compiler = new ModuleCompiler(filesystem);
+const filesystem = filesystemMode ? new FileSystemSourceProvider() : undefined;
+const compiler = filesystem ? new ModuleCompiler(filesystem) : undefined;
 const errors = new Map<string, string>();
 const pending = new Map<string, Promise<void>>();
 const wss = new WebSocketServer({ noServer: true });
@@ -43,8 +46,8 @@ function compile(page: string) {
   const task = (pending.get(page) ?? Promise.resolve()).then(async () => {
     try {
       const recovered = errors.delete(page);
-      const url = await compiler.compile(page);
-      if (url || recovered) broadcast({ page, url: url ?? compiler.getEntry(page) });
+      const url = await compiler!.compile(page);
+      if (url || recovered) broadcast({ page, url: url ?? compiler!.getEntry(page) });
     } catch (cause) {
       const error = String(cause);
       errors.set(page, error);
@@ -55,10 +58,10 @@ function compile(page: string) {
   return task;
 }
 
-const pages = await readdir('src/pages', { withFileTypes: true });
+const pages = filesystemMode ? await readdir('src/pages', { withFileTypes: true }) : [];
 await Promise.all(pages.filter(item => item.isDirectory()).map(item => compile(item.name)));
 
-const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Wisp</title><div id="root"></div><script type="module" src="${coreURL}"></script></html>`;
+const html = `<!doctype html><html lang="en" data-source-mode="${sourceMode}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Wisp</title><div id="root"></div><script type="module" src="${coreURL}"></script></html>`;
 const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? '/', 'http://localhost');
   const send = (status: number, content: string, type = 'text/javascript', immutable = false) => {
@@ -67,7 +70,7 @@ const server = createServer(async (request, response) => {
   };
   if (url.pathname === '/editor') {
     let workspace = workspaceFor(request);
-    if (!workspace) {
+    if (!filesystemMode && !workspace) {
       workspace = new BrowserWorkspace();
       workspaces.set(workspace.id, workspace);
       response.setHeader('Set-Cookie', 'wisp-workspace=' + workspace.id + '; Path=/; HttpOnly; SameSite=Strict');
@@ -83,15 +86,38 @@ const server = createServer(async (request, response) => {
       return response.end(contents);
     } catch { return send(404, 'Missing editor asset'); }
   }
+  if (url.pathname === '/__source-mode') return send(200, JSON.stringify({ mode: sourceMode }), 'application/json');
+  if (filesystemMode && url.pathname === '/__filesystem-files') {
+    try {
+      const files = await filesystem!.listFiles('');
+      const sources = Object.fromEntries(await Promise.all(files.filter(file => /\.(tsx?|jsx?|css)$/.test(file)).map(async file => [file, await filesystem!.readFile(file)])));
+      return send(200, JSON.stringify(sources), 'application/json');
+    } catch (error) { return send(400, JSON.stringify({error: String(error)}), 'application/json'); }
+  }
+  if (filesystemMode && url.pathname === '/__filesystem-edit' && request.method === 'POST') {
+    if (request.headers.origin !== 'http://' + request.headers.host && request.headers.origin !== 'https://' + request.headers.host) return send(403, 'Invalid origin');
+    try {
+      const chunks: Buffer[] = [];
+      for await (const chunk of request) chunks.push(Buffer.from(chunk));
+      const edit = JSON.parse(Buffer.concat(chunks).toString());
+      if (edit.type === 'write' && typeof edit.content === 'string' && (typeof edit.expected === 'string' || edit.expected === null)) await filesystem!.write(edit.path, edit.content, edit.expected);
+      else if (edit.type === 'delete' && typeof edit.expected === 'string') await filesystem!.remove(edit.path, edit.expected);
+      else if (edit.type === 'rename' && typeof edit.expected === 'string') await filesystem!.rename(edit.path, edit.to, edit.expected);
+      else throw new Error('Invalid edit');
+      return send(200, JSON.stringify({ok:true}), 'application/json');
+    } catch (error) { return send(409, JSON.stringify({error:String(error)}), 'application/json'); }
+  }
+  if (filesystemMode && url.pathname.startsWith('/__workspace-') || !filesystemMode && (url.pathname.startsWith('/__filesystem-') || url.pathname.startsWith('/__modules/') || url.pathname.startsWith('/__page/'))) return send(404, 'Source mode unavailable');
   if (url.pathname === '/__workspace-template') {
     if (!workspaceFor(request)) return send(403, 'Workspace required');
-    const files = await filesystem.listFiles('');
-    const sources = Object.fromEntries(await Promise.all(files.filter(file => /\.(tsx?|jsx?|css)$/.test(file)).map(async file => [file, await filesystem.readFile(file)])));
+    const template = new FileSystemSourceProvider();
+    const files = await template.listFiles('');
+    const sources = Object.fromEntries(await Promise.all(files.filter(file => /\.(tsx?|jsx?|css)$/.test(file)).map(async file => [file, await template.readFile(file)])));
     return send(200, JSON.stringify(sources), 'application/json');
   }
   if (url.pathname.startsWith('/__workspace-modules/')) {
     const workspace = workspaceFor(request);
-    const code = workspace?.compiler.getOutput(url.pathname + url.search);
+    const code = workspace?.compiler!.getOutput(url.pathname + url.search);
     if (code === undefined) return send(404, 'Unknown workspace module');
     response.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'private, max-age=31536000, immutable' });
     return response.end(code);
@@ -99,7 +125,7 @@ const server = createServer(async (request, response) => {
   if (url.pathname.startsWith('/__workspace-page/')) {
     const workspace = workspaceFor(request);
     const page = url.pathname.slice('/__workspace-page/'.length);
-    const entry = workspace?.compiler.getEntry(page);
+    const entry = workspace?.compiler!.getEntry(page);
     return send(entry ? 200 : 404, JSON.stringify({ url: entry, error: workspace?.updates.get(page)?.error ?? (entry ? undefined : 'Waiting for source synchronization') }), 'application/json');
   }
   if (url.pathname === '/core.js') {
@@ -110,20 +136,20 @@ const server = createServer(async (request, response) => {
     return send(code === undefined ? 404 : 200, code ?? 'Unknown shared module');
   }
   if (url.pathname.startsWith('/__modules/')) {
-    const code = compiler.getOutput(url.pathname + url.search);
+    const code = compiler!.getOutput(url.pathname + url.search);
     return send(code === undefined ? 404 : 200, code ?? 'Unknown module revision', 'text/javascript', true);
   }
   if (url.pathname.startsWith('/__page/')) {
     const page = url.pathname.slice('/__page/'.length);
-    if (!compiler.getEntry(page) && !errors.has(page)) await compile(page);
-    const entry = compiler.getEntry(page);
+    if (!compiler!.getEntry(page) && !errors.has(page)) await compile(page);
+    const entry = compiler!.getEntry(page);
     return send(entry ? 200 : 404, JSON.stringify(entry ? { url: entry, error: errors.get(page) } : { error: errors.get(page) ?? 'Unknown page' }), 'application/json');
   }
   send(200, html, 'text/html');
 });
 server.on('upgrade', (request, socket, head) => {
   if (request.headers.origin && request.headers.origin !== 'http://' + request.headers.host && request.headers.origin !== 'https://' + request.headers.host) return socket.destroy();
-  if (request.url === '/__workspace-hmr') {
+  if (!filesystemMode && request.url === '/__workspace-hmr') {
     const workspace = workspaceFor(request);
     if (!workspace) return socket.destroy();
     return wss.handleUpgrade(request, socket, head, client => {
@@ -134,7 +160,7 @@ server.on('upgrade', (request, socket, head) => {
       });
     });
   }
-  if (request.url !== '/__hmr') return socket.destroy();
+  if (!filesystemMode || request.url !== '/__hmr') return socket.destroy();
   wss.handleUpgrade(request, socket, head, client => wss.emit('connection', client, request));
 });
 wss.on('connection', socket => {
@@ -142,13 +168,14 @@ wss.on('connection', socket => {
   socket.on('close', () => filesystemClients.delete(socket));
   for (const page of pages.filter(item => item.isDirectory())) {
     const error = errors.get(page.name);
-    const url = compiler.getEntry(page.name);
+    const url = compiler!.getEntry(page.name);
     if (error || url) socket.send(JSON.stringify({ page: page.name, error, url }));
   }
 });
 
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
-filesystem.watch(changes => {
+filesystem?.watch(changes => {
+  broadcast({ type: 'source-changes', changes });
   for (const change of changes) {
     const page = change.path.split('/')[0];
     if (!page) continue;

@@ -1,28 +1,15 @@
-# Browser source editor [./src/editor/editor.ts][31]
+# Browser source editor [./src/editor/editor.ts][33]
 - import hmr.human
+- import browser-workspace.human
 - Use @Editor to edit page source files in @BrowserWorkspace and preview changes through @HotReload.
-@Editor [./src/editor/editor.ts][41]
+@Editor [./src/editor/editor.ts][46]
 - Integrate Monaco Editor for TypeScript, TSX, JavaScript, JSX and CSS files.
-- Display a workspace file list and the selected file's source. Open and switch between files without losing persisted edits.
+- Obtain the application-configured source mode from the backend. Use the selected mode for all file operations and preview requests. Display a workspace file list and the selected file's source. Open and switch between files without losing persisted edits.
 - Provide file creation, editing, renaming and deletion through the workspace source operations.
 - Enable TypeScript language support, syntax highlighting, autocomplete and editor diagnostics for the active workspace.
-- Automatically persist edits to IndexedDB and debounce backend compilation requests while the user types.
+- Automatically persist edits through the active workspace source mode and debounce backend compilation requests while the user types. In filesystem mode, refresh open editor models and the file list on external filesystem changes.
 - Display a live preview of the selected route alongside the editor and surface compilation diagnostics with source file and line information.
 - Keep the latest successfully rendered preview visible when compilation fails; clear compilation diagnostics when a later revision succeeds.
-@BrowserWorkspace [./src/editor/workspace.ts][13]
-- Store source files in IndexedDB indexed by workspace identity and normalized workspace-relative paths.
-- Expose common source operations for listing, reading, creating, updating, renaming and deleting files to both editor actions and programmatic callers.
-- Validate workspace-relative paths and reject operations that escape the workspace.
-- Restore the saved workspace from IndexedDB on reopening. Preserve source files across browser reloads.
-- Persist each edit before marking it ready for synchronization. Apply renames as one logical operation consisting of the new path and deletion of the previous path.
-- On initial connection or resynchronization, send the complete current source snapshot to @BrowserSourceProvider.
-- After the snapshot is acknowledged, send ordered batches containing only persisted created, updated or deleted files. Acknowledge successful synchronization and retain unsynchronized edits until acknowledged or included in a full resynchronization.
-- Retain unsynchronized edits while offline. On reconnect, synchronize the complete current snapshot before transmitting subsequent deltas.
-- Route compilation results to the originating workspace and ignore stale results for superseded source revisions.
-- On successful compilation, apply the new preview revision using HMR.
-- On failed compilation, retain the last successful preview, preserve all saved source edits and show the latest diagnostics.
 - %assumptions
   - The editor and preview are presented together in a browser workspace.
-  - A workspace is edited by one browser session at a time; collaborative conflict resolution is outside the initial implementation.
-  - A new browser workspace starts with a page source template matching the configured explicit route registry.
   - Automatic compilation uses a short configurable debounce interval.

@@ -1,4 +1,4 @@
-import { readFile, readdir, realpath, stat } from 'node:fs/promises';
+import { readFile, readdir, realpath, stat, lstat, mkdir, writeFile, rename, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import chokidar from 'chokidar';
 
@@ -48,6 +48,46 @@ export class FileSystemSourceProvider implements SourceProvider {
     };
     await walk(directory);
     return files;
+  }
+  private async writablePath(file: string, createParents = false) {
+    normalizeSourcePath(file);
+    if (!/^[a-zA-Z0-9_-]+\/.*\.(tsx?|jsx?|css)$/.test(file)) throw new Error('Invalid page source file');
+    const root = await realpath(this.root);
+    const parts = file.split('/');
+    let current = root;
+    for (const part of parts.slice(0, -1)) {
+      current = path.join(current, part);
+      try {
+        const entry = await lstat(current);
+        if (!entry.isDirectory() || entry.isSymbolicLink()) throw new Error('Invalid source directory');
+      } catch (error) {
+        if (!createParents || (error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        await mkdir(current);
+      }
+    }
+    const target = path.join(current, parts.at(-1)!);
+    try {
+      const entry = await lstat(target);
+      if (!entry.isFile() || entry.isSymbolicLink()) throw new Error('Invalid source file');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+    return target;
+  }
+  async write(file: string, content: string, expected: string | null) {
+    const current = await this.exists(file) ? await this.readFile(file) : null;
+    if (current !== expected) throw new Error('Source changed on disk: ' + file);
+    await writeFile(await this.writablePath(file, true), content, { flag: expected === null ? 'wx' : 'w' });
+  }
+  async remove(file: string, expected: string) {
+    if (await this.readFile(file) !== expected) throw new Error('Source changed on disk: ' + file);
+    await unlink(await this.writablePath(file));
+  }
+  async rename(from: string, to: string, expected: string) {
+    if (await this.readFile(from) !== expected) throw new Error('Source changed on disk: ' + from);
+    const destination = await this.writablePath(to, true);
+    if (await this.exists(to)) throw new Error('File already exists: ' + to);
+    await rename(await this.writablePath(from), destination);
   }
   watch(listener: (changes: SourceChange[]) => void) {
     const watcher = chokidar.watch(this.root, { ignoreInitial: true, awaitWriteFinish: { stabilityThreshold: 75, pollInterval: 25 } });

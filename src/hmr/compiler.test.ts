@@ -103,3 +103,19 @@ test('browser source provider publishes atomic changes in isolated compiler work
   assert.equal(await secondCompiler.compile('home'), undefined);
   assert.deepEqual(observed, ['home/index.tsx', 'home/Label.tsx', 'home/Label.tsx']);
 });
+
+test('filesystem provider writes, renames and deletes contained source files with conflict detection', async t => {
+  const { FileSystemSourceProvider } = await import('./source-provider');
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), 'wisp-source-')));
+  t.after(() => rm(root, {recursive: true, force: true}));
+  const provider = new FileSystemSourceProvider(root);
+  await provider.write('home/index.tsx', 'first', null);
+  assert.equal(await provider.readFile('home/index.tsx'), 'first');
+  await assert.rejects(provider.write('home/index.tsx', 'stale', null), /changed on disk/);
+  await provider.write('home/index.tsx', 'second', 'first');
+  await provider.rename('home/index.tsx', 'home/renamed.tsx', 'second');
+  assert.deepEqual(await provider.listFiles(''), ['home/renamed.tsx']);
+  await assert.rejects(provider.write('../outside.tsx', 'bad', null), /Invalid workspace source path/);
+  await provider.remove('home/renamed.tsx', 'second');
+  assert.equal(await provider.exists('home/renamed.tsx'), false);
+});

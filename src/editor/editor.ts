@@ -2,7 +2,7 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import 'monaco-editor/esm/vs/language/typescript/monaco.contribution';
 import 'monaco-editor/esm/vs/language/css/monaco.contribution';
 import './editor.css';
-import { BrowserWorkspace } from './workspace';
+import { BrowserWorkspace, FilesystemWorkspace, type EditorWorkspace } from './workspace';
 
 (globalThis as typeof globalThis & { MonacoEnvironment: { getWorker: (_: string, label: string) => Worker } }).MonacoEnvironment = {
   getWorker: (_, label) => new Worker('/editor-assets/' + (label === 'typescript' || label === 'javascript' ? 'ts.worker.js' : label === 'css' ? 'css.worker.js' : 'editor.worker.js'), { type: 'module' }),
@@ -31,13 +31,18 @@ for (const [asset, target] of [
 }
 
 const root = document.getElementById('editor-root')!;
-root.innerHTML = `<header><strong>Wisp Editor</strong><span id="status" role="status">Opening workspace…</span><a href="/">Filesystem preview</a></header>
+root.innerHTML = `<header><strong>Wisp Editor</strong><span id="status" role="status">Opening workspace…</span><a href="/">Open preview</a></header>
 <div class="workspace"><aside><div class="files-heading"><strong>Files</strong><button id="create">New</button></div><div id="files"></div></aside>
-<section class="source"><div class="toolbar"><span id="filename">Select a file</span><button id="rename">Rename</button><button id="delete">Delete</button></div><div id="code"></div></section>
-<section class="preview"><div class="toolbar">Live preview <select id="route"><option value="/">Home</option><option value="/settings">Settings</option></select></div><iframe title="Live page preview" src="/workspace-preview/"></iframe></section></div>`;
+<section class="source"><div class="toolbar"><span id="filename">Select a file</span><button id="resolve">Resolve conflict</button><button id="rename">Rename</button><button id="delete">Delete</button></div><div id="code"></div></section>
+<section class="preview"><div class="toolbar">Live preview <select id="route"><option value="/">Home</option><option value="/settings">Settings</option></select></div><iframe title="Live page preview" src="about:blank"></iframe></section></div>`;
 const status = document.getElementById('status')!;
 const files = document.getElementById('files')!;
-const workspace = new BrowserWorkspace(message => { status.textContent = message; });
+const configuration = await fetch('/__source-mode').then(response => response.json());
+const filesystem = configuration.mode === 'filesystem';
+const onStatus = (message: string) => { status.textContent = message; };
+const workspace: EditorWorkspace = filesystem ? new FilesystemWorkspace(onStatus, syncModels) : new BrowserWorkspace(onStatus);
+let updatingModels = false;
+const conflicts = new Set<string>();
 const editor = monaco.editor.create(document.getElementById('code')!, { theme: 'vs-dark', automaticLayout: true, minimap: { enabled: false }, fontSize: 14 });
 let active: string | undefined;
 const models = new Map<string, monaco.editor.ITextModel>();
@@ -53,12 +58,35 @@ function renderFiles() {
     files.append(button);
   }
 }
+function syncModels(previous: Record<string, string>, current: Record<string, string>) {
+  updatingModels = true;
+  try {
+    for (const [file, model] of models) {
+      if (previous[file] === current[file] || model.getValue() === current[file]) continue;
+      if (model.getValue() !== previous[file]) {
+        conflicts.add(file);
+        status.textContent = 'Disk conflict: ' + file + '. Resolve before saving.';
+        continue;
+      }
+      if (!(file in current)) {
+        model.dispose();
+        models.delete(file);
+        if (active === file) active = undefined;
+      } else model.setValue(current[file]);
+    }
+    for (const file of Object.keys(current)) modelFor(file);
+    if (!active && Object.keys(current).length) open(Object.keys(current)[0]);
+    else renderFiles();
+  } finally { updatingModels = false; }
+}
+
 function modelFor(file: string) {
   let model = models.get(file);
   if (!model) {
     model = monaco.editor.createModel(workspace.readFile(file), language(file), monaco.Uri.parse('file:///' + file));
     models.set(file, model);
     model.onDidChangeContent(() => {
+      if (updatingModels || conflicts.has(file)) return;
       void workspace.writeFile(file, model!.getValue()).catch(error => { status.textContent = String(error); });
     });
   }
@@ -79,6 +107,22 @@ function forget(file: string) {
   if (next) open(next);
   else { document.getElementById('filename')!.textContent = 'Select a file'; renderFiles(); }
 }
+document.getElementById('resolve')!.onclick = async () => {
+  if (!active || !conflicts.has(active)) return;
+  const file = active;
+  const model = models.get(file)!;
+  if (confirm('Keep your local edit and replace the current disk file? Cancel to keep the disk version.')) {
+    try { if (workspace instanceof FilesystemWorkspace) await workspace.resolveConflict(file, model.getValue()); else await workspace.writeFile(file, model.getValue()); conflicts.delete(file); }
+    catch (error) { status.textContent = String(error); }
+  } else {
+    conflicts.delete(file);
+    if (workspace instanceof FilesystemWorkspace) await workspace.resolveConflict(file);
+    if (workspace.listFiles().includes(file)) {
+      updatingModels = true;
+      try { model.setValue(workspace.readFile(file)); } finally { updatingModels = false; }
+    } else forget(file);
+  }
+};
 document.getElementById('create')!.onclick = async () => {
   const file = prompt('Workspace-relative file path', 'home/NewComponent.tsx');
   if (!file) return;
@@ -106,6 +150,7 @@ document.getElementById('delete')!.onclick = async () => {
   document.querySelector('iframe')!.src = '/workspace-preview' + (event.target as HTMLSelectElement).value;
 };
 workspace.initialize().then(() => {
+  document.querySelector('iframe')!.src = '/workspace-preview/';
   for (const file of workspace.listFiles()) modelFor(file);
   const first = workspace.listFiles().find(file => file === 'home/index.tsx') ?? workspace.listFiles()[0];
   if (first) open(first);

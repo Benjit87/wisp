@@ -23,9 +23,11 @@
 - apply source changes before emitting change events
 - keep browser workspaces isolated from each other and filesystem sources
 @ModuleServer
-- select a SourceProvider per workspace and subscribe to its source change events
-- filesystem workspace -> @FileSystemSourceProvider
-- browser workspace -> @BrowserSourceProvider
+- select exactly one source provider type at application startup using WISP_SOURCE_PROVIDER
+- WISP_SOURCE_PROVIDER=filesystem -> @FileSystemSourceProvider
+- WISP_SOURCE_PROVIDER=indexeddb -> @BrowserSourceProvider
+- subscribe to source change events from the configured provider type only
+- changing provider type requires application restart
 - use @SourceProvider for all source file reads, listing and import resolution
 - use the same compilation and hot reload pipeline for both source providers
 - isolate source files, dependency graphs and compiled module revisions per workspace

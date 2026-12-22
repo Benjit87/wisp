@@ -1,20 +1,13 @@
 # Browser source editor
 - import hmr.human
+- import browser-workspace.human
 - use @Editor to edit page source files in @BrowserWorkspace and preview changes through @HotReload
 @Editor
 - use Monaco Editor for TypeScript, JSX, JavaScript and CSS source editing
-- list workspace files and open selected files from local storage
+- use the source mode configured by the application
+- list workspace files and open selected files from the active source
 - create, edit, rename and delete files within the workspace
 - support TypeScript syntax highlighting, autocomplete and diagnostics
-- save source changes automatically to IndexedDB
+- save source changes automatically through the workspace's active source mode
 - debounce compilation requests while typing
 - display the live page preview and compilation diagnostics
-@BrowserWorkspace
-- persist page source files in IndexedDB using workspace-relative paths
-- expose source file operations to the editor and programmatic callers
-- restore saved files when the browser reopens the workspace
-- initial connection or resynchronization -> send all source files to @BrowserSourceProvider
-- persisted file changes -> send only created, updated or deleted files to backend
-- retain local edits while disconnected and resynchronize on reconnect
-- successful compilation -> update the preview
-- failed compilation -> retain the last working preview and display diagnostics
