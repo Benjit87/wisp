@@ -1,0 +1,33 @@
+.food-inventory {
+  min-height: 100vh;
+  background: #f5f7fa;
+  padding: 32px;
+  font-family: system-ui, sans-serif;
+}
+.food-inventory-header {
+  max-width: 1320px;
+  margin: 0 auto 24px;
+}
+.food-inventory-header h2 {
+  margin: 0 0 6px;
+}
+.food-inventory-card {
+  max-width: 1320px;
+  margin: 0 auto;
+}
+.food-inventory-toolbar {
+  margin-bottom: 20px;
+}
+.food-code {
+  display: block;
+  font-size: 12px;
+  margin-top: 3px;
+}
+@media (max-width: 600px) {
+  .food-inventory {
+    padding: 16px;
+  }
+  .food-inventory-card .ant-card-body {
+    padding: 12px;
+  }
+}
