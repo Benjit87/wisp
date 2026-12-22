@@ -2,21 +2,13 @@ import { FileSystemSourceProvider, type SourceProvider } from './source-provider
 import path from 'node:path';
 import { transform } from 'esbuild';
 import { parseSync, transformAsync } from '@babel/core';
-import { aliases, coreExports } from './shared';
+import { aliases, coreExports, sharedModules } from './shared';
 import refreshPlugin from 'react-refresh/babel';
 import { init, parse } from 'es-module-lexer';
 import MagicString from 'magic-string';
 import remapping, { type SourceMapInput } from '@jridgewell/remapping';
 
 const extensions = ['.tsx', '.ts', '.jsx', '.js', '.css'];
-export const sharedModules = new Map<string, string>([
-  ['react', 'react'],
-  ['react-dom', 'react-dom'],
-  ['react-dom/client', 'react-dom-client'],
-  ['react/jsx-runtime', 'jsx-runtime'],
-  ['react/jsx-dev-runtime', 'jsx-dev-runtime'],
-  ['@core', 'core'],
-]);
 
 interface SourceModule {
   file: string;

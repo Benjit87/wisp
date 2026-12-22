@@ -6,7 +6,7 @@ import { FileSystemSourceProvider } from './source-provider';
 import { BrowserWorkspace, workspaceFor, workspaces } from './workspaces';
 import { WebSocketServer, WebSocket } from 'ws';
 import { ModuleCompiler } from './compiler';
-import { aliases } from './shared';
+import { aliases, configureLibraries, type LibraryManifest } from './shared';
 
 const sourceMode = process.env.WISP_SOURCE_PROVIDER ?? 'filesystem';
 if (sourceMode !== 'filesystem' && sourceMode !== 'indexeddb') throw new Error('Invalid WISP_SOURCE_PROVIDER: ' + sourceMode);
@@ -17,6 +17,7 @@ const coreCode = await readFile('dist/core.js', 'utf8').catch(cause => {
   }
   throw cause;
 });
+configureLibraries(JSON.parse(await readFile('dist/libraries.json', 'utf8')) as LibraryManifest);
 const coreURL = '/core.js?v=' + createHash('sha256').update(coreCode).digest('hex').slice(0, 16);
 
 
@@ -26,8 +27,8 @@ function sharedCode(name: string) {
   if (!alias) return undefined;
   return [
     `import { ${alias.namespace} as namespace } from ${JSON.stringify(coreURL)};`,
-    ...alias.names.map(name => `export const ${name} = namespace.${name};`),
-    alias.defaultExport ? 'export default namespace;' : '',
+    ...alias.names.map((name, index) => `const value${index} = namespace[${JSON.stringify(name)}]; export { value${index} as ${JSON.stringify(name)} };`),
+    alias.defaultExport ? (alias.defaultProperty ? 'export default namespace.default;' : 'export default namespace;') : '',
   ].join('\n');
 }
 
@@ -82,7 +83,7 @@ const server = createServer(async (request, response) => {
     if (!/^[a-zA-Z0-9_./-]+$/.test(asset) || asset.split('/').includes('..')) return send(404, 'Not found');
     try {
       const contents = await readFile(path.join('dist/editor', asset));
-      response.writeHead(200, { 'Content-Type': asset.endsWith('.css') ? 'text/css' : asset.endsWith('.woff2') ? 'font/woff2' : asset.endsWith('.ttf') ? 'font/ttf' : 'text/javascript', 'Cache-Control': 'no-store' });
+      response.writeHead(200, { 'Content-Type': asset.endsWith('.json') ? 'application/json' : asset.endsWith('.css') ? 'text/css' : asset.endsWith('.woff2') ? 'font/woff2' : asset.endsWith('.ttf') ? 'font/ttf' : 'text/javascript', 'Cache-Control': 'no-store' });
       return response.end(contents);
     } catch { return send(404, 'Missing editor asset'); }
   }

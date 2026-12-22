@@ -4,13 +4,14 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build-core.mjs",
-    "dev": "node --import tsx src/hmr/server.ts",
+    "dev": "node --env-file-if-exists=.env --import tsx src/hmr/server.ts",
     "test": "node --import tsx --test src/hmr/compiler.test.ts",
     "check": "tsc --noEmit"
   },
   "dependencies": {
     "@babel/core": "^7.26.0",
     "@jridgewell/remapping": "^2.3.5",
+    "antd": "^6.7.4",
     "chokidar": "^4.0.3",
     "es-module-lexer": "^1.6.0",
     "esbuild": "^0.25.0",

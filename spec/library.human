@@ -1,0 +1,14 @@
+# Shared libraries
+- import core.human
+- use @LibraryRegistry to preload registered npm libraries in @Core for future page modules
+@LibraryRegistry
+- declare the library registry in a standalone src/core/library.ts file
+- explicit list of npm package import specifiers available to pages
+- npm install installs the registered packages before building core
+- include registered libraries in the core bundle even when no page currently imports them
+- automatically discover public library exports and generate shared import mappings during npm run build
+- support normal named, default and namespace imports from registered libraries in page source
+- resolve each library import to the prebuilt core's shared module instance
+- expose library types to the editor for autocomplete and diagnostics
+- unsupported package or export -> compilation diagnostic
+- adding or upgrading a library -> npm install + rebuild core + restart application

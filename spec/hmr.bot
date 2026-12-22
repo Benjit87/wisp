@@ -1,4 +1,4 @@
-# Hot module replacement [./src/hmr/server.ts][45]
+# Hot module replacement [./src/hmr/server.ts][46]
 - import core.human
 - import page.human
 - @ModuleServer transforms each @Page module independently and @HotReload updates the running page
@@ -25,7 +25,7 @@
 - Apply a complete batch before emitting its change events so dependency resolution observes a consistent source revision.
 - Reject stale or out-of-sequence batches and request a full source snapshot when synchronization is lost.
 - Scope source maps and synchronization messages to the owning browser workspace. Keep filesystem storage and other browser workspaces independent.
-@ModuleServer [./src/hmr/compiler.ts][60] [./src/hmr/server.ts][11]
+@ModuleServer [./src/hmr/compiler.ts][52] [./src/hmr/server.ts][11]
 - Read WISP_SOURCE_PROVIDER once at application startup and select exactly one provider type for the running application.
 - WISP_SOURCE_PROVIDER=filesystem -> initialize @FileSystemSourceProvider and its filesystem watcher; expose filesystem-backed editing and HMR operations.
 - WISP_SOURCE_PROVIDER=indexeddb -> initialize @BrowserSourceProvider instances for browser workspaces; accept browser source synchronization and HMR operations.
@@ -34,20 +34,20 @@
 - Use @SourceProvider for all page source reads, directory listings and import resolution. Subscribe to provider change events through the same interface.
 - Maintain a compiler and revision cache for the active filesystem workspace or for each isolated IndexedDB workspace, according to the configured mode. Scope browser workspace module URLs and update notifications to their owning workspace.
 - Reuse the same compilation and HMR pipeline for both providers and share the prebuilt core bundle across workspaces.
-- %watch [./src/hmr/server.ts][177] [./src/hmr/workspaces.ts][17]
+- %watch [./src/hmr/server.ts][178] [./src/hmr/workspaces.ts][17]
   - Subscribe to provider events for page source additions, edits and removals.
   - Group related filesystem events and identify the owning pages and changed source paths.
-- %transform [./src/hmr/compiler.ts][74]
+- %transform [./src/hmr/compiler.ts][66]
   - Use esbuild transform() to compile each requested JS, JSX, TS or TSX module independently into browser-compatible ESM with source maps.
   - Keep each page source module as a separate browser module; skip page bundling.
   - Preserve module imports and rewrite specifiers to valid browser URLs for page-local files, core modules and shared npm dependencies.
   - Support page-local CSS imports through a browser module that installs the corresponding stylesheet and participates in hot reload.
-- %cache [./src/hmr/compiler.ts][139]
+- %cache [./src/hmr/compiler.ts][131]
   - Cache transformed output by resolved file identity and source revision.
   - Record module imports and their reverse dependencies.
   - Invalidate changed source modules and only the dependent modules whose transformed output or refresh behavior needs updating.
   - Stage and validate the complete affected update before making that revision available to browsers.
-- %notify [./src/hmr/server.ts][45] [./src/hmr/workspaces.ts][26]
+- %notify [./src/hmr/server.ts][46] [./src/hmr/workspaces.ts][26]
   - Send connected browsers update notifications containing affected module identities and revision URLs after a successful transform.
   - Send structured compilation diagnostics when an update cannot be prepared.
   - Keep page revisions consistent across requests for an update and retain the last successful revision.

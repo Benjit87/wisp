@@ -30,6 +30,13 @@ for (const [asset, target] of [
   void fetch('/editor-assets/types/' + asset).then(response => response.text()).then(source => defaults.addExtraLib(source, target));
 }
 
+void fetch('/editor-assets/library-types.json')
+  .then(response => response.json() as Promise<Record<string, string>>)
+  .then(declarations => {
+    for (const [file, source] of Object.entries(declarations)) defaults.addExtraLib(source, file);
+  })
+  .catch(error => console.error('Could not load shared library types', error));
+
 const root = document.getElementById('editor-root')!;
 root.innerHTML = `<header><strong>Wisp Editor</strong><span id="status" role="status">Opening workspace…</span><a href="/">Open preview</a></header>
 <div class="workspace"><aside><div class="files-heading"><strong>Files</strong><button id="create">New</button></div><div id="files"></div></aside>

@@ -1,8 +1,8 @@
-# Browser source editor [./src/editor/editor.ts][33]
+# Browser source editor [./src/editor/editor.ts][40]
 - import hmr.human
 - import browser-workspace.human
 - Use @Editor to edit page source files in @BrowserWorkspace and preview changes through @HotReload.
-@Editor [./src/editor/editor.ts][46]
+@Editor [./src/editor/editor.ts][53]
 - Integrate Monaco Editor for TypeScript, TSX, JavaScript, JSX and CSS files.
 - Obtain the application-configured source mode from the backend. Use the selected mode for all file operations and preview requests. Display a workspace file list and the selected file's source. Open and switch between files without losing persisted edits.
 - Provide file creation, editing, renaming and deletion through the workspace source operations.

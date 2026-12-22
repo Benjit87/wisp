@@ -1,8 +1,12 @@
 import { build } from 'esbuild';
-import { copyFile, mkdir } from 'node:fs/promises';
+import { copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { buildLibraryManifest, writeLibraryTypes } from './build-libraries.mjs';
+
+const libraries = await buildLibraryManifest();
+const coreEntry = ['export * from "./src/core/index.tsx";', ...Object.entries(libraries).map(([specifier, library]) => 'export * as ' + library.namespace + ' from ' + JSON.stringify(specifier) + ';')].join('\n');
 
 await build({
-  entryPoints: ['src/core/index.tsx'],
+  stdin: { contents: coreEntry, resolveDir: process.cwd(), sourcefile: 'core-entry.ts', loader: 'ts' },
   bundle: true,
   splitting: false,
   format: 'esm',
@@ -11,6 +15,8 @@ await build({
   sourcemap: 'inline',
   define: { 'process.env.NODE_ENV': '"development"' },
 });
+
+await writeFile('dist/libraries.json', JSON.stringify(libraries));
 
 await build({
   entryPoints: {
@@ -36,3 +42,5 @@ for (const [source, target] of [
 ]) {
   await copyFile(source, 'dist/editor/types/' + target);
 }
+
+await writeLibraryTypes();

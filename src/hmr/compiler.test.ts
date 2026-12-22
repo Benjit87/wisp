@@ -119,3 +119,21 @@ test('filesystem provider writes, renames and deletes contained source files wit
   await provider.remove('home/renamed.tsx', 'second');
   assert.equal(await provider.exists('home/renamed.tsx'), false);
 });
+
+test('compiler resolves registered library exports and rejects unknown exports', async () => {
+  const { configureLibraries } = await import('./shared');
+  const { BrowserSourceProvider } = await import('./source-provider');
+  configureLibraries({
+    'test-library': { id: 'test-library', namespace: '__test_library', names: ['Button'], defaultExport: true, defaultProperty: true },
+  });
+  const provider = new BrowserSourceProvider();
+  provider.snapshot({
+    'home/index.tsx': "import Library, { Button } from 'test-library'; import * as Namespace from 'test-library'; export default function Home() { return <Button title={String(Library === Namespace)} />; }",
+  }, 1);
+  const compiler = new ModuleCompiler(provider);
+  const entry = await compiler.compile('home');
+  assert.match(compiler.getOutput(entry!)!, /\/__shared\/test-library\.js/);
+  provider.apply([{ path: 'home/index.tsx', type: 'update', content: "import { Missing } from 'test-library'; export default function Home() { return <Missing />; }" }], 2);
+  await assert.rejects(compiler.compile('home'), /Module does not export Missing/);
+  assert.equal(compiler.getEntry('home'), entry);
+});
