@@ -12,6 +12,7 @@ await build({
   format: 'esm',
   platform: 'browser',
   outfile: 'dist/core.js',
+  loader: { '.css': 'text' },
   sourcemap: 'inline',
   define: { 'process.env.NODE_ENV': '"development"' },
 });

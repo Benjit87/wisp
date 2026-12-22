@@ -1,4 +1,4 @@
-# Hot module replacement [./src/hmr/server.ts][46]
+# Hot module replacement [./src/hmr/server.ts][47]
 - import core.human
 - import page.human
 - @ModuleServer transforms each @Page module independently and @HotReload updates the running page
@@ -25,7 +25,7 @@
 - Apply a complete batch before emitting its change events so dependency resolution observes a consistent source revision.
 - Reject stale or out-of-sequence batches and request a full source snapshot when synchronization is lost.
 - Scope source maps and synchronization messages to the owning browser workspace. Keep filesystem storage and other browser workspaces independent.
-@ModuleServer [./src/hmr/compiler.ts][52] [./src/hmr/server.ts][11]
+@ModuleServer [./src/hmr/compiler.ts][52] [./src/hmr/server.ts][12]
 - Read WISP_SOURCE_PROVIDER once at application startup and select exactly one provider type for the running application.
 - WISP_SOURCE_PROVIDER=filesystem -> initialize @FileSystemSourceProvider and its filesystem watcher; expose filesystem-backed editing and HMR operations.
 - WISP_SOURCE_PROVIDER=indexeddb -> initialize @BrowserSourceProvider instances for browser workspaces; accept browser source synchronization and HMR operations.
@@ -34,7 +34,7 @@
 - Use @SourceProvider for all page source reads, directory listings and import resolution. Subscribe to provider change events through the same interface.
 - Maintain a compiler and revision cache for the active filesystem workspace or for each isolated IndexedDB workspace, according to the configured mode. Scope browser workspace module URLs and update notifications to their owning workspace.
 - Reuse the same compilation and HMR pipeline for both providers and share the prebuilt core bundle across workspaces.
-- %watch [./src/hmr/server.ts][178] [./src/hmr/workspaces.ts][17]
+- %watch [./src/hmr/server.ts][181] [./src/hmr/workspaces.ts][18]
   - Subscribe to provider events for page source additions, edits and removals.
   - Group related filesystem events and identify the owning pages and changed source paths.
 - %transform [./src/hmr/compiler.ts][66]
@@ -47,7 +47,7 @@
   - Record module imports and their reverse dependencies.
   - Invalidate changed source modules and only the dependent modules whose transformed output or refresh behavior needs updating.
   - Stage and validate the complete affected update before making that revision available to browsers.
-- %notify [./src/hmr/server.ts][46] [./src/hmr/workspaces.ts][26]
+- %notify [./src/hmr/server.ts][47] [./src/hmr/workspaces.ts][27]
   - Send connected browsers update notifications containing affected module identities and revision URLs after a successful transform.
   - Send structured compilation diagnostics when an update cannot be prepared.
   - Keep page revisions consistent across requests for an update and retain the last successful revision.
@@ -55,14 +55,14 @@
 - %initialize [./src/core/refresh.ts][3]
   - Initialize the React Refresh runtime in core before loading any page.
   - Instrument page modules with React Refresh component registration and signature tracking as part of transformation.
-- %update [./src/core/router.tsx][25]
+- %update [./src/core/router.tsx][26]
   - Receive module update notifications and dynamically import revisioned URLs to bypass the native browser module cache.
   - Propagate updates through dependent page modules until reaching a compatible React Refresh boundary.
   - Apply a React Refresh after all modules in the update have been evaluated.
   - Preserve compatible component state and remount components when their signatures are incompatible.
   - If a change cannot be accepted at a refresh boundary, remount the affected page without reloading the browser or core.
   - Apply stylesheet updates without reloading the page.
-- %recover [./src/core/router.tsx][27]
+- %recover [./src/core/router.tsx][28]
   - On compilation failure retain the currently rendered successful page revision.
   - Display an error overlay showing the affected file, line and diagnostic message.
   - When a subsequent revision succeeds, clear the relevant overlay and apply the update.

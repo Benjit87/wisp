@@ -8,6 +8,6 @@ import { App } from './router';
 import { createRoot } from 'react-dom/client';
 
 export { React, ReactDOM, ReactDOMClient, JSX, JSXDev, Refresh };
-export const Button = (props: React.ComponentProps<'button'>) => <button {...props} />;
+export { Button } from './button';
 
 createRoot(document.getElementById('root')!).render(<App />);

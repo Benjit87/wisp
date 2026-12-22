@@ -5,6 +5,7 @@
 @Editor [./src/editor/editor.ts][53]
 - Integrate Monaco Editor for TypeScript, TSX, JavaScript, JSX and CSS files.
 - Obtain the application-configured source mode from the backend. Use the selected mode for all file operations and preview requests. Display a workspace file list and the selected file's source. Open and switch between files without losing persisted edits.
+- List hot-reloadable files under src/pages/ only. Home is bundled in core and excluded from the source editor and synchronization; preserve previously saved browser source text.
 - Provide file creation, editing, renaming and deletion through the workspace source operations.
 - Enable TypeScript language support, syntax highlighting, autocomplete and editor diagnostics for the active workspace.
 - Automatically persist edits through the active workspace source mode and debounce backend compilation requests while the user types. In filesystem mode, refresh open editor models and the file list on external filesystem changes.

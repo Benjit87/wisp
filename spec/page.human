@@ -1,6 +1,6 @@
 # Pages
 - import core.human
-- load each @Page on demand through @Router using native ES modules
+- load each hot-reloadable @Page on demand through @Router using native ES modules
 - @Core supplies shared APIs and runtime dependencies
 @Page
 - source under src/pages/<name>/ with index.tsx as entry point
@@ -9,4 +9,5 @@
 - use the same React instance as core
 @Router
 - explicit route registry
+- route / renders the Home page bundled in @Core
 - dynamically import the registered page on navigation

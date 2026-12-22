@@ -1,10 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import Home from './pages/home';
 import { connectHMR, loadPage, type PageUpdate } from '../hmr/client';
 
-const routes = {
-  '/': 'home',
-  '/settings': 'settings',
-} as const;
+import { routes } from './routes';
 
 type PageComponent = React.ComponentType;
 
@@ -14,7 +12,8 @@ export function App() {
   const [error, setError] = useState<string>();
   const workspace = document.documentElement.dataset.sourceMode === 'indexeddb';
   const route = path.startsWith('/workspace-preview') ? path.slice('/workspace-preview'.length) || '/' : path;
-  const pageName = routes[route as keyof typeof routes];
+  const isHome = route === '/';
+  const pageName = routes[route];
   const active = useRef(pageName);
   active.current = pageName;
   const generation = useRef(0);
@@ -67,19 +66,8 @@ export function App() {
       });
   }, [pageName, workspace]);
 
-  const navigate = (event: React.MouseEvent<HTMLAnchorElement>) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-    event.preventDefault();
-    history.pushState({}, '', event.currentTarget.pathname);
-    setPath(location.pathname);
-  };
-
   return <>
-    <nav>
-      <a href={workspace ? "/workspace-preview/" : "/"} onClick={navigate}>Home</a>{' | '}
-      <a href={workspace ? "/workspace-preview/settings" : "/settings"} onClick={navigate}>Settings</a>
-    </nav>
-    <main>{page ? <page.Component key={page.revision} /> : pageName ? <p>Loading page…</p> : <p>Page not found</p>}</main>
+    <main>{isHome ? <Home /> : page ? <page.Component key={page.revision} /> : pageName ? <p>Loading page…</p> : <p>Page not found</p>}</main>
     {error && <pre role="alert" style={{ position: 'fixed', inset: 'auto 0 0', margin: 0, padding: 20, color: '#fff', background: '#901d25', whiteSpace: 'pre-wrap' }}>{error}</pre>}
   </>;
 }

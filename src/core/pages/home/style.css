@@ -1,0 +1,15 @@
+.home-page {
+  display: grid;
+  place-items: center;
+  min-height: 75vh;
+  padding: 32px 20px;
+  background: #f5f7fa;
+}
+
+.home-card {
+  width: min(100%, 480px);
+}
+
+.home-card .ant-card-body {
+  padding: 48px 24px;
+}

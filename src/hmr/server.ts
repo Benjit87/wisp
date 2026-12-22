@@ -1,3 +1,4 @@
+import { isCorePageSource } from '../core/page-source';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
@@ -44,6 +45,7 @@ const broadcast = (message: object) => {
   }
 };
 function compile(page: string) {
+  if (isCorePageSource(page)) return Promise.resolve();
   const task = (pending.get(page) ?? Promise.resolve()).then(async () => {
     try {
       const recovered = errors.delete(page);
@@ -62,7 +64,7 @@ function compile(page: string) {
 const pages = filesystemMode ? await readdir('src/pages', { withFileTypes: true }) : [];
 await Promise.all(pages.filter(item => item.isDirectory()).map(item => compile(item.name)));
 
-const html = `<!doctype html><html lang="en" data-source-mode="${sourceMode}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Wisp</title><div id="root"></div><script type="module" src="${coreURL}"></script></html>`;
+const html = `<!doctype html><html lang="en" data-source-mode="${sourceMode}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Project Wisp</title><div id="root"></div><script type="module" src="${coreURL}"></script></html>`;
 const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? '/', 'http://localhost');
   const send = (status: number, content: string, type = 'text/javascript', immutable = false) => {
@@ -91,7 +93,7 @@ const server = createServer(async (request, response) => {
   if (filesystemMode && url.pathname === '/__filesystem-files') {
     try {
       const files = await filesystem!.listFiles('');
-      const sources = Object.fromEntries(await Promise.all(files.filter(file => /\.(tsx?|jsx?|css)$/.test(file)).map(async file => [file, await filesystem!.readFile(file)])));
+      const sources = Object.fromEntries(await Promise.all(files.filter(file => !isCorePageSource(file) && /\.(tsx?|jsx?|css)$/.test(file)).map(async file => [file, await filesystem!.readFile(file)])));
       return send(200, JSON.stringify(sources), 'application/json');
     } catch (error) { return send(400, JSON.stringify({error: String(error)}), 'application/json'); }
   }
@@ -101,6 +103,7 @@ const server = createServer(async (request, response) => {
       const chunks: Buffer[] = [];
       for await (const chunk of request) chunks.push(Buffer.from(chunk));
       const edit = JSON.parse(Buffer.concat(chunks).toString());
+      if (isCorePageSource(edit.path) || (edit.to && isCorePageSource(edit.to))) throw new Error('Home is a core page');
       if (edit.type === 'write' && typeof edit.content === 'string' && (typeof edit.expected === 'string' || edit.expected === null)) await filesystem!.write(edit.path, edit.content, edit.expected);
       else if (edit.type === 'delete' && typeof edit.expected === 'string') await filesystem!.remove(edit.path, edit.expected);
       else if (edit.type === 'rename' && typeof edit.expected === 'string') await filesystem!.rename(edit.path, edit.to, edit.expected);
@@ -113,7 +116,7 @@ const server = createServer(async (request, response) => {
     if (!workspaceFor(request)) return send(403, 'Workspace required');
     const template = new FileSystemSourceProvider();
     const files = await template.listFiles('');
-    const sources = Object.fromEntries(await Promise.all(files.filter(file => /\.(tsx?|jsx?|css)$/.test(file)).map(async file => [file, await template.readFile(file)])));
+    const sources = Object.fromEntries(await Promise.all(files.filter(file => !isCorePageSource(file) && /\.(tsx?|jsx?|css)$/.test(file)).map(async file => [file, await template.readFile(file)])));
     return send(200, JSON.stringify(sources), 'application/json');
   }
   if (url.pathname.startsWith('/__workspace-modules/')) {
@@ -179,7 +182,7 @@ filesystem?.watch(changes => {
   broadcast({ type: 'source-changes', changes });
   for (const change of changes) {
     const page = change.path.split('/')[0];
-    if (!page) continue;
+    if (!page || isCorePageSource(page)) continue;
     clearTimeout(timers.get(page));
     timers.set(page, setTimeout(() => { timers.delete(page); void compile(page); }, 50));
   }

@@ -6,6 +6,7 @@
 - use Monaco Editor for TypeScript, JSX, JavaScript and CSS source editing
 - use the source mode configured by the application
 - list workspace files and open selected files from the active source
+- list hot-reloadable pages under src/pages/ only; Home is a bundled core page
 - create, edit, rename and delete files within the workspace
 - support TypeScript syntax highlighting, autocomplete and diagnostics
 - save source changes automatically through the workspace's active source mode

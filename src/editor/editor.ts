@@ -2,6 +2,7 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import 'monaco-editor/esm/vs/language/typescript/monaco.contribution';
 import 'monaco-editor/esm/vs/language/css/monaco.contribution';
 import './editor.css';
+import { routes } from '../core/routes';
 import { BrowserWorkspace, FilesystemWorkspace, type EditorWorkspace } from './workspace';
 
 (globalThis as typeof globalThis & { MonacoEnvironment: { getWorker: (_: string, label: string) => Worker } }).MonacoEnvironment = {
@@ -41,7 +42,7 @@ const root = document.getElementById('editor-root')!;
 root.innerHTML = `<header><strong>Wisp Editor</strong><span id="status" role="status">Opening workspace…</span><a href="/">Open preview</a></header>
 <div class="workspace"><aside><div class="files-heading"><strong>Files</strong><button id="create">New</button></div><div id="files"></div></aside>
 <section class="source"><div class="toolbar"><span id="filename">Select a file</span><button id="resolve">Resolve conflict</button><button id="rename">Rename</button><button id="delete">Delete</button></div><div id="code"></div></section>
-<section class="preview"><div class="toolbar">Live preview <select id="route"><option value="/">Home</option><option value="/settings">Settings</option></select></div><iframe title="Live page preview" src="about:blank"></iframe></section></div>`;
+<section class="preview"><div class="toolbar">Live preview <select id="route"><option value="/">Home (core)</option></select></div><iframe title="Live page preview" src="about:blank"></iframe></section></div>`;
 const status = document.getElementById('status')!;
 const files = document.getElementById('files')!;
 const configuration = await fetch('/__source-mode').then(response => response.json());
@@ -131,7 +132,7 @@ document.getElementById('resolve')!.onclick = async () => {
   }
 };
 document.getElementById('create')!.onclick = async () => {
-  const file = prompt('Workspace-relative file path', 'home/NewComponent.tsx');
+  const file = prompt('Workspace-relative file path', 'page/index.tsx');
   if (!file) return;
   try {
     if (workspace.listFiles().includes(file)) throw new Error('File already exists');
@@ -153,13 +154,18 @@ document.getElementById('delete')!.onclick = async () => {
   try { await workspace.removeFile(file); forget(file); }
   catch (error) { status.textContent = String(error); }
 };
-(document.getElementById('route') as HTMLSelectElement).onchange = event => {
+const routeSelect = document.getElementById('route') as HTMLSelectElement;
+for (const [route, page] of Object.entries(routes)) {
+  routeSelect.add(new Option(page, route));
+}
+routeSelect.onchange = event => {
   document.querySelector('iframe')!.src = '/workspace-preview' + (event.target as HTMLSelectElement).value;
 };
 workspace.initialize().then(() => {
-  document.querySelector('iframe')!.src = '/workspace-preview/';
+  routeSelect.value = Object.keys(routes)[0] ?? '/';
+  document.querySelector('iframe')!.src = '/workspace-preview' + routeSelect.value;
   for (const file of workspace.listFiles()) modelFor(file);
-  const first = workspace.listFiles().find(file => file === 'home/index.tsx') ?? workspace.listFiles()[0];
+  const first = workspace.listFiles()[0];
   if (first) open(first);
   else renderFiles();
 }).catch(error => { status.textContent = String(error); });

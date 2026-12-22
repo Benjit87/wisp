@@ -1,3 +1,4 @@
+import { isCorePageSource } from '../core/page-source';
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import { WebSocket } from 'ws';
@@ -26,8 +27,8 @@ export class BrowserWorkspace {
   sync(socket: WebSocket, message: { type: string; revision: number; files?: Record<string, string>; changes?: SourceChange[] }) {
     this.queue = this.queue.then(async () => {
       try {
-        if (message.type === 'snapshot' && message.files) this.provider.snapshot(message.files, message.revision);
-        else if (message.type === 'delta' && Array.isArray(message.changes)) this.provider.apply(message.changes, message.revision);
+        if (message.type === 'snapshot' && message.files) this.provider.snapshot(Object.fromEntries(Object.entries(message.files).filter(([file]) => !isCorePageSource(file))), message.revision);
+        else if (message.type === 'delta' && Array.isArray(message.changes)) this.provider.apply(message.changes.filter(change => !isCorePageSource(change.path)), message.revision);
         else throw new Error('Invalid source message');
         const affected = [...this.affected];
         this.affected.clear();

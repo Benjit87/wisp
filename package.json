@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build-core.mjs",
-    "dev": "node --env-file-if-exists=.env --import tsx src/hmr/server.ts",
+    "dev": "tsx watch --clear-screen=false --include .env --include dist/core.js --include dist/libraries.json --env-file-if-exists=.env src/hmr/server.ts",
     "test": "node --import tsx --test src/hmr/compiler.test.ts",
     "check": "tsc --noEmit"
   },

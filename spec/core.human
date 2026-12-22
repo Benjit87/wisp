@@ -3,11 +3,19 @@
 @Core
 - source under src/core/
 - includes React, npm dependencies, shared components, hooks, runtime, app shell and routing
+- includes @Home as a bundled core page
 - npm run build uses esbuild build() to generate a single JavaScript ES module core.js ahead of time
 - serve the generated core.js file directly from build output
 - serve core.js via a stable URL for the lifetime of the core build
 - frontend imports core.js via its URL and keeps the same module instance across page navigation and hot reloads
 - build once and cache across pages and page updates
 - explicitly export shared APIs and npm dependencies including React and JSX runtime
-- never import pages
+- never import hot-reloadable pages under src/pages/
+- core page edits require rebuilding core
 - adding a new npm dependency requires rebuilding core
+@Home
+- React page under src/core/pages/home/ with index.tsx as entry point
+- route / renders directly from the core bundle
+- use ant design
+- title is Project Wisp
+- provide a link to the editor

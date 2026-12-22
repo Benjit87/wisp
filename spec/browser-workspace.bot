@@ -1,18 +1,18 @@
-# Browser workspace [./src/editor/workspace.ts][13]
+# Browser workspace [./src/editor/workspace.ts][14]
 - import hmr.human
 - manage page sources through @BrowserWorkspace
-@BrowserWorkspace [./src/editor/workspace.ts][13] [./src/editor/workspace.ts][131]
+@BrowserWorkspace [./src/editor/workspace.ts][14] [./src/editor/workspace.ts][133]
 - Read the application source mode configured by WISP_SOURCE_PROVIDER. Use exactly one of the IndexedDB and filesystem modes for the lifetime of the running application.
 - Expose the same source operations for listing, reading, creating, updating, renaming and deleting files to both editor actions and programmatic callers.
 - Validate workspace-relative paths and reject operations that escape the workspace.
-- %indexedDB [./src/editor/workspace.ts][13]
+- %indexedDB [./src/editor/workspace.ts][14]
   - Use @BrowserSourceProvider and store source files in IndexedDB indexed by workspace identity and normalized workspace-relative paths.
   - Restore the saved workspace on reopening and preserve source files across browser reloads.
   - Persist each edit before marking it ready for synchronization. Apply renames as one logical operation consisting of the new path and deletion of the previous path.
   - On initial connection or resynchronization, send the complete current source snapshot to the backend.
   - After the snapshot is acknowledged, send ordered batches containing only persisted created, updated or deleted files. Retain unsynchronized edits until acknowledged or included in a full resynchronization.
   - Retain unsynchronized edits while offline. On reconnect, synchronize the complete current snapshot before transmitting subsequent deltas.
-- %filesystem [./src/editor/workspace.ts][131] [./src/hmr/source-provider.ts][20]
+- %filesystem [./src/editor/workspace.ts][133] [./src/hmr/source-provider.ts][20]
   - Use @FileSystemSourceProvider through backend file operation endpoints.
   - Read, create, update, rename and delete page files within the backend source root. Validate filesystem ownership and prevent path traversal, including symlink escapes.
   - Persist edits directly to disk and report write failures to the editor.

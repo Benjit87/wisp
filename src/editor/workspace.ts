@@ -1,3 +1,4 @@
+import { isCorePageSource } from '../core/page-source';
 export type FileChange = { path: string; type: 'create' | 'update' | 'delete'; content?: string };
 type Snapshot = Record<string, string>;
 
@@ -39,7 +40,7 @@ export class BrowserWorkspace {
     this.connect();
   }
 
-  listFiles() { return Object.keys(this.files).sort(); }
+  listFiles() { return Object.keys(this.files).filter(file => !isCorePageSource(file)).sort(); }
   readFile(file: string) { return this.files[file]; }
 
   writeFile(file: string, content: string) {
@@ -55,6 +56,7 @@ export class BrowserWorkspace {
     const operation = this.writes.then(async () => {
       const next = { ...this.files };
       for (const change of changes) {
+        if (isCorePageSource(change.path)) throw new Error('Home is a core page');
         if (!change.path || change.path.includes('\\') || change.path.split('/').some(part => !part || part === '.' || part === '..')) throw new Error('Invalid source path');
         if (change.type === 'delete') delete next[change.path];
         else next[change.path] = change.content!;
@@ -103,7 +105,7 @@ export class BrowserWorkspace {
     this.synced = false;
     this.sending = true;
     this.pending.clear();
-    this.socket.send(JSON.stringify({ type: 'snapshot', revision: ++this.revision, files: this.files }));
+    this.socket.send(JSON.stringify({ type: 'snapshot', revision: ++this.revision, files: Object.fromEntries(Object.entries(this.files).filter(([file]) => !isCorePageSource(file))) }));
     this.onStatus('Synchronizing…');
   }
   private schedule() {
@@ -140,7 +142,7 @@ export class FilesystemWorkspace implements EditorWorkspace {
     await this.refresh();
     this.connect();
   }
-  listFiles() { return Object.keys(this.files).sort(); }
+  listFiles() { return Object.keys(this.files).filter(file => !isCorePageSource(file)).sort(); }
   readFile(file: string) { return this.files[file]; }
   writeFile(file: string, content: string) {
     return this.enqueue(() => {
