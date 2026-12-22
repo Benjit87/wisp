@@ -17,27 +17,33 @@
 - implement @SourceProvider using the backend filesystem
 - read source files from disk and detect changes using chokidar
 @BrowserSourceProvider
-- implement @SourceProvider using an in-memory backend copy of frontend IndexedDB source files
-- initial connection or resynchronization -> upload all workspace source files
-- subsequent edits -> send only created, updated or deleted files to backend
-- apply source changes before emitting change events
-- keep browser workspaces isolated from each other and filesystem sources
+- implement source reads from the complete source snapshot of one page supplied with each compilation request
+- stateless backend provider scoped to a single request
+- discard source snapshot, dependency graph and compiled modules after responding to each request
+- no persistent backend browser workspace or source synchronization session
+- return compiled ES modules, entry module identity, source revision and compilation diagnostics to the requesting browser
+- resolve imports within the submitted page snapshot or the shared prebuilt core
 @ModuleServer
 - select exactly one source provider type at application startup using WISP_SOURCE_PROVIDER
 - WISP_SOURCE_PROVIDER=filesystem -> @FileSystemSourceProvider
 - WISP_SOURCE_PROVIDER=indexeddb -> @BrowserSourceProvider
-- subscribe to source change events from the configured provider type only
+- filesystem mode -> subscribe to filesystem source change events and publish HMR updates
+- indexeddb mode -> compile the submitted page snapshot on demand through a stateless compilation API
 - changing provider type requires application restart
 - use @SourceProvider for all source file reads, listing and import resolution
 - use the same compilation and hot reload pipeline for both source providers
-- isolate source files, dependency graphs and compiled module revisions per workspace
+- filesystem mode -> retain source dependency graph and compiled module cache on backend
+- indexeddb mode -> isolate compilation requests and persist source files, compiled modules and revision metadata in the user's local IndexedDB
 - share the prebuilt core across workspaces
 - use esbuild transform() for each page ES module independently with no page bundling
-- serve browser-loadable ES modules and resolve imports to shared core or page-local modules
-- cache transformed modules and invalidate affected modules when source changes
-- notify connected browsers of page updates
+- produce browser-loadable ES modules and resolve imports to shared core or page-local modules
+- filesystem mode -> cache transformed modules on backend and notify connected browsers of updates
+- indexeddb mode -> return complete compiled page module output to browser and reuse unchanged cached module revisions locally
+- indexeddb mode -> serve compiled modules from IndexedDB through browser-local versioned module URLs using a Service Worker
 @HotReload
 - use React Fast Refresh for compatible state preservation
 - update affected modules of the active page without rebuilding core or refreshing the browser
+- indexeddb mode -> trigger hot reload from successful local compiled module revisions
+- ignore compilation responses superseded by newer source edits or page deletion
 - compilation failure -> keep the last working page + display error overlay with file, line and message
 - successful fix -> clear error overlay + apply update

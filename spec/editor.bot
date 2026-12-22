@@ -7,9 +7,16 @@
 - Obtain the application-configured source mode from the backend. Use the selected mode for all file operations and preview requests. Display a workspace file list and the selected file's source. Open and switch between files without losing persisted edits.
 - List hot-reloadable files under src/pages/ only. Home is bundled in core and excluded from the source editor and synchronization; preserve previously saved browser source text.
 - Provide file creation, editing, renaming and deletion through the workspace source operations.
+- %createPage [./src/editor/editor.ts][134]
+  - Provide a dedicated New Page button alongside the existing New File action.
+  - Prompt for a page name. Accept letters, digits, underscores and hyphens; reject empty names, path separators, existing page names and reserved application names.
+  - Create exactly <page>/index.tsx through the currently configured workspace source mode, using a minimal default-exported React function component as its initial source.
+  - Never overwrite an existing page entry. If creation fails, display the error and preserve the current editor selection.
+  - On successful creation, open the new entry file in Monaco Editor.
+  - Let the existing page registry discover the new entry, update Home and the preview route selector, and compile the page through the active source provider.
 - Enable TypeScript language support, syntax highlighting, autocomplete and editor diagnostics for the active workspace.
 - Automatically persist edits through the active workspace source mode and debounce backend compilation requests while the user types. In filesystem mode, refresh open editor models and the file list on external filesystem changes.
-- Display a live preview of the selected route alongside the editor and surface compilation diagnostics with source file and line information. Refresh available preview routes from the active workspace page registry on creation and deletion.
+- Display a live preview of the selected route alongside the editor and surface compilation diagnostics with source file and line information. Refresh available preview routes from local IndexedDB source changes in IndexedDB mode or backend registry updates in filesystem mode.
 - Keep the latest successfully rendered preview visible when compilation fails; clear compilation diagnostics when a later revision succeeds.
 - %assumptions
   - The editor and preview are presented together in a browser workspace.

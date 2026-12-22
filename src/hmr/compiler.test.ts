@@ -74,34 +74,22 @@ test('ModuleCompiler compiles a page and publishes consistent hot reload revisio
   assert.match(compiler.getOutput('/__modules/home/CounterLabel.tsx?v=3')!, /Count:/);
 });
 
-test('browser source provider publishes atomic changes in isolated compiler workspaces', async () => {
-  const { BrowserSourceProvider } = await import('./source-provider');
-  const first = new BrowserSourceProvider();
-  const second = new BrowserSourceProvider();
-  const observed: string[] = [];
-  first.watch(changes => observed.push(...changes.map(change => change.path)));
+test('stateless browser compilation returns stable module revisions for unchanged dependencies', async () => {
+  const { compileBrowserPage } = await import('./workspaces');
   const source = (label: string) => ({
-    'home/index.tsx': "import { Label } from './Label'; export default function Home() { return <Label />; }",
-    'home/Label.tsx': 'export function Label() { return <p>' + label + '</p>; }',
+    'dashboard/index.tsx': "import { Label } from './Label'; import { x } from './constant'; export default function Dashboard() { return <Label count={x} />; }",
+    'dashboard/Label.tsx': 'export function Label({count}: {count:number}) { return <p>' + label + ' {count}</p>; }',
+    'dashboard/constant.ts': 'export const x = 1;',
   });
-  first.snapshot(source('First'), 1);
-  second.snapshot(source('Second'), 1);
-  const firstCompiler = new ModuleCompiler(first, '/__workspace-modules/first/', 'first/');
-  const secondCompiler = new ModuleCompiler(second, '/__workspace-modules/second/', 'second/');
-  const firstEntry = await firstCompiler.compile('home');
-  const secondEntry = await secondCompiler.compile('home');
-  assert.match(firstEntry!, /first\/home/);
-  assert.match(secondEntry!, /second\/home/);
-  assert.equal(firstCompiler.getOutput(secondEntry!), undefined);
-  assert.match(firstCompiler.getOutput('/__workspace-modules/first/home/Label.tsx?v=1')!, /First/);
-  assert.match(secondCompiler.getOutput('/__workspace-modules/second/home/Label.tsx?v=1')!, /Second/);
-  assert.throws(() => first.apply([{ path: 'home/Label.tsx', type: 'delete' }], 3), /synchronization lost/);
-  assert.equal(await first.exists('home/Label.tsx'), true);
-  first.apply([{ path: 'home/Label.tsx', type: 'update', content: source('Edited')['home/Label.tsx'] }], 2);
-  assert.equal(await firstCompiler.compile('home'), '/__workspace-modules/first/home/index.tsx?v=2');
-  assert.match(firstCompiler.getOutput('/__workspace-modules/first/home/Label.tsx?v=2')!, /Edited/);
-  assert.equal(await secondCompiler.compile('home'), undefined);
-  assert.deepEqual(observed, ['home/index.tsx', 'home/Label.tsx', 'home/Label.tsx']);
+  const first = await compileBrowserPage('dashboard', source('First'), 'core-a');
+  const second = await compileBrowserPage('dashboard', source('Second'), 'core-a');
+  assert.notEqual(first.entry, second.entry);
+  const constant = (result: typeof first) => Object.keys(result.modules).find(url => url.includes('/constant.ts?'));
+  assert.equal(constant(first), constant(second));
+  assert.match(first.modules[first.entry!], /__local-modules\/dashboard\/Label/);
+  assert.match(second.modules[second.entry!], /__shared\/jsx-runtime.js\?v=core-a/);
+  assert.deepEqual(await compileBrowserPage('dashboard', source('First'), 'core-a'), first);
+  await assert.rejects(compileBrowserPage('dashboard', {...source('First'), 'other/index.tsx': ''}, 'core-a'), /escapes requested page/);
 });
 
 test('filesystem provider writes, renames and deletes contained source files with conflict detection', async t => {
@@ -126,26 +114,23 @@ test('compiler resolves registered library exports and rejects unknown exports',
   configureLibraries({
     'test-library': { id: 'test-library', namespace: '__test_library', names: ['Button'], defaultExport: true, defaultProperty: true },
   });
-  const provider = new BrowserSourceProvider();
-  provider.snapshot({
+  const provider = new BrowserSourceProvider({
     'home/index.tsx': "import Library, { Button } from 'test-library'; import * as Namespace from 'test-library'; export default function Home() { return <Button title={String(Library === Namespace)} />; }",
-  }, 1);
+  });
   const compiler = new ModuleCompiler(provider);
   const entry = await compiler.compile('home');
   assert.match(compiler.getOutput(entry!)!, /\/__shared\/test-library\.js/);
-  provider.apply([{ path: 'home/index.tsx', type: 'update', content: "import { Missing } from 'test-library'; export default function Home() { return <Missing />; }" }], 2);
-  await assert.rejects(compiler.compile('home'), /Module does not export Missing/);
+  const bad = new ModuleCompiler(new BrowserSourceProvider({'home/index.tsx': "import { Missing } from 'test-library'; export default function Home() { return <Missing />; }"}));
+  await assert.rejects(bad.compile('home'), /Module does not export Missing/);
   assert.equal(compiler.getEntry('home'), entry);
 });
 
 test('page registry tracks source entry creation and deletion independently per workspace', async () => {
-  const { discoverPageRoutes } = await import('../core/routes');
-  const { BrowserSourceProvider } = await import('./source-provider');
-  const provider = new BrowserSourceProvider();
-  provider.snapshot({'home/index.tsx': '', 'draft/component.tsx': '', 'editor/index.tsx': ''}, 1);
-  assert.deepEqual(discoverPageRoutes(await provider.listFiles('')), []);
-  provider.apply([{type:'create', path:'dashboard/index.tsx', content:'export default function Dashboard() { return null; }'}], 2);
-  assert.deepEqual(discoverPageRoutes(await provider.listFiles('')), [{name:'dashboard', route:'/dashboard'}]);
-  provider.apply([{type:'delete', path:'dashboard/index.tsx'}], 3);
-  assert.deepEqual(discoverPageRoutes(await provider.listFiles('')), []);
+  const { discoverPageRoutes, isPageName } = await import('../core/routes');
+  assert.equal(isPageName('my-page'), true);
+  for (const name of ['', 'home', 'editor', 'workspace-preview', '../escape', 'folder/page', 'two words']) assert.equal(isPageName(name), false);
+  const files = ['home/index.tsx', 'draft/component.tsx', 'editor/index.tsx'];
+  assert.deepEqual(discoverPageRoutes(files), []);
+  assert.deepEqual(discoverPageRoutes([...files, 'dashboard/index.tsx']), [{name:'dashboard', route:'/dashboard'}]);
+  assert.deepEqual(discoverPageRoutes(files), []);
 });

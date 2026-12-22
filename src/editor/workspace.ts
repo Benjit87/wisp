@@ -3,139 +3,102 @@ import { isCorePageSource } from '../core/page-source';
 export type FileChange = { path: string; type: 'create' | 'update' | 'delete'; content?: string };
 type Snapshot = Record<string, string>;
 
-function openDatabase(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open('wisp-browser-workspace', 1);
-    request.onupgradeneeded = () => request.result.createObjectStore('workspace');
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-async function readWorkspaceSources(database: IDBDatabase): Promise<Snapshot> {
-  const saved = await new Promise<Snapshot | undefined>((resolve, reject) => {
-    const request = database.transaction('workspace').objectStore('workspace').get('files');
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-  if (saved) return saved;
-  const response = await fetch('/__workspace-template');
-  if (!response.ok) throw new Error('Could not load workspace template');
-  const files: Snapshot = await response.json();
-  await new Promise<void>((resolve, reject) => {
-    const transaction = database.transaction('workspace', 'readwrite');
-    transaction.objectStore('workspace').put(files, 'files');
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error);
-  });
-  return files;
-}
-
-export async function bootstrapBrowserSources() {
-  const database = await openDatabase();
-  try {
-    const files = await readWorkspaceSources(database);
-    return Object.fromEntries(Object.entries(files).filter(([file]) => !isCorePageSource(file)));
-  } finally { database.close(); }
-}
+import { openDatabase, readSources, resultOf, transactionDone, publishLocal, subscribeLocal, sourcePages, removePageModules } from './local-storage';
+import { compileLocalPage } from './local-compiler';
+import { isPageName } from '../core/routes';
 
 export class BrowserWorkspace {
   private files: Snapshot = {};
   private database!: IDBDatabase;
-  private socket?: WebSocket;
-  private revision = 0;
-  private pending = new Map<string, FileChange>();
-  private timer?: ReturnType<typeof setTimeout>;
-  private sending = false;
   private writes = Promise.resolve();
-  private synced = false;
-  constructor(private readonly onStatus: (message: string) => void, private readonly onRegistry: (pages: PageRoute[]) => void = () => {}) {}
+  private timers = new Map<string, ReturnType<typeof setTimeout>>();
+  constructor(
+    private readonly onStatus: (message: string) => void,
+    private readonly onRegistry: (pages: PageRoute[]) => void = () => {},
+    private readonly onChange: (previous: Snapshot, current: Snapshot) => void = () => {},
+  ) {}
 
   async initialize() {
     this.database = await openDatabase();
-    this.files = await readWorkspaceSources(this.database);
-    this.connect();
+    this.files = await readSources(this.database);
+    this.onRegistry(sourcePages(this.files));
+    subscribeLocal(event => {
+      if (event.type !== 'sources') return;
+      const refresh = this.writes.then(async () => {
+        const previous = this.files;
+        this.files = await readSources(this.database);
+        this.onRegistry(sourcePages(this.files));
+        this.onChange(previous, this.files);
+      });
+      this.writes = refresh.catch(error => this.onStatus(String(error)));
+    });
+    window.addEventListener('online', () => this.scheduleAll());
+    this.scheduleAll();
+    this.onStatus('Local workspace ready');
   }
 
   listFiles() { return Object.keys(this.files).filter(file => !isCorePageSource(file)).sort(); }
   readFile(file: string) { return this.files[file]; }
-
   writeFile(file: string, content: string) {
     return this.change([{ path: file, type: Object.hasOwn(this.files, file) ? 'update' : 'create', content }]);
   }
+  createFile(file: string, content: string) {
+    return this.change([{ path: file, type: 'create', content }], true);
+  }
   removeFile(file: string) { return this.change([{ path: file, type: 'delete' }]); }
   renameFile(from: string, to: string) {
-    if (Object.hasOwn(this.files, to)) return Promise.reject(new Error('File already exists'));
-    return this.change([{ path: to, type: 'create', content: this.files[from] }, { path: from, type: 'delete' }]);
+    return this.change([{ path: to, type: 'create', content: this.files[from] }, { path: from, type: 'delete' }], true);
   }
 
-  private change(changes: FileChange[]) {
+  private change(changes: FileChange[], exclusiveCreate = false) {
     const operation = this.writes.then(async () => {
-      const next = { ...this.files };
       for (const change of changes) {
         if (isCorePageSource(change.path)) throw new Error('Home is a core page');
         if (!change.path || change.path.includes('\\') || change.path.split('/').some(part => !part || part === '.' || part === '..')) throw new Error('Invalid source path');
+      }
+      const transaction = this.database.transaction(['workspace', 'modules', 'revisions'], 'readwrite');
+      const completion = transactionDone(transaction);
+      const store = transaction.objectStore('workspace');
+      const latest = await resultOf(store.get('files')) as Snapshot | undefined;
+      const next = {...latest};
+      for (const change of changes) {
+        if (exclusiveCreate && change.type === 'create' && Object.hasOwn(next, change.path)) {
+          await completion;
+          throw new Error('File already exists: ' + change.path);
+        }
         if (change.type === 'delete') delete next[change.path];
         else next[change.path] = change.content!;
       }
-      await this.persist(next);
+      store.put(next, 'files');
+      const pages = [...new Set(changes.map(change => change.path.split('/')[0]))].filter(isPageName);
+      for (const page of pages) {
+        if (!Object.hasOwn(next, page + '/index.tsx')) await removePageModules(page, transaction);
+      }
+      await completion;
       this.files = next;
-      for (const change of changes) this.pending.set(change.path, change);
-      this.schedule();
+      this.onRegistry(sourcePages(next));
+      publishLocal({type:'sources', pages});
+      for (const page of pages) this.schedule(page);
+      this.onStatus('Saved locally');
     });
     this.writes = operation.catch(() => {});
     return operation;
   }
 
-  private persist(files: Snapshot) {
-    return new Promise<void>((resolve, reject) => {
-      const transaction = this.database.transaction('workspace', 'readwrite');
-      transaction.objectStore('workspace').put(files, 'files');
-      transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error);
-      transaction.onabort = () => reject(transaction.error);
-    });
+  private scheduleAll() {
+    for (const page of sourcePages(this.files)) this.schedule(page.name);
   }
-
-  private connect() {
-    this.socket = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/__workspace-hmr`);
-    this.socket.onopen = () => this.snapshot();
-    this.socket.onmessage = event => {
-      const message = JSON.parse(event.data);
-      if (message.type === 'page-registry') { this.onRegistry(message.pages); return; }
-      if (message.type === 'ack' && message.revision === this.revision) {
-        this.sending = false;
-        this.synced = true;
-        this.onStatus('Saved · connected');
-        this.schedule();
-      } else if (message.type === 'resync') this.snapshot();
-      else if (message.error) this.onStatus(message.error);
-    };
-    this.socket.onclose = () => {
-      this.synced = false;
-      this.sending = false;
-      this.onStatus('Offline · changes saved locally');
-      setTimeout(() => { void fetch('/editor').then(() => this.connect()).catch(() => this.connect()); }, 750);
-    };
-  }
-  private snapshot() {
-    if (this.socket?.readyState !== WebSocket.OPEN) return;
-    this.synced = false;
-    this.sending = true;
-    this.pending.clear();
-    this.socket.send(JSON.stringify({ type: 'snapshot', revision: ++this.revision, files: Object.fromEntries(Object.entries(this.files).filter(([file]) => !isCorePageSource(file))) }));
-    this.onStatus('Synchronizing…');
-  }
-  private schedule() {
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => {
-      if (!this.synced || this.sending || !this.pending.size || this.socket?.readyState !== WebSocket.OPEN) return;
-      const changes = [...this.pending.values()];
-      this.pending.clear();
-      this.sending = true;
-      this.socket.send(JSON.stringify({ type: 'delta', revision: ++this.revision, changes }));
+  private schedule(page: string) {
+    clearTimeout(this.timers.get(page));
+    if (!Object.hasOwn(this.files, page + '/index.tsx')) return;
+    this.timers.set(page, setTimeout(async () => {
+      this.timers.delete(page);
       this.onStatus('Compiling…');
-    }, 300);
+      try {
+        const result = await compileLocalPage(page);
+        this.onStatus(result.error ?? 'Saved locally');
+      } catch (error) { this.onStatus(String(error)); }
+    }, 300));
   }
 }
 
@@ -144,6 +107,7 @@ export interface EditorWorkspace {
   listFiles(): string[];
   readFile(file: string): string;
   writeFile(file: string, content: string): Promise<void>;
+  createFile(file: string, content: string): Promise<void>;
   removeFile(file: string): Promise<void>;
   renameFile(from: string, to: string): Promise<void>;
 }
@@ -168,6 +132,9 @@ export class FilesystemWorkspace implements EditorWorkspace {
       if (this.blocked.has(file)) throw new Error('Resolve disk conflict before saving: ' + file);
       return this.edit({ type: 'write', path: file, content, expected: this.files[file] ?? null });
     });
+  }
+  createFile(file: string, content: string) {
+    return this.enqueue(() => this.edit({ type: 'write', path: file, content, expected: null }));
   }
   resolveConflict(file: string, content?: string) {
     this.blocked.delete(file);

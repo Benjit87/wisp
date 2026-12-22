@@ -1,21 +1,21 @@
-# Pages [./src/core/routes.ts][8]
+# Pages [./src/core/routes.ts][12]
 - import core.human
 - load each hot-reloadable @Page on demand through @Router using native ES modules
 - @Core supplies shared APIs and runtime dependencies
-@Page [./src/hmr/compiler.ts][131]
+@Page [./src/hmr/compiler.ts][150]
 - Each hot-reloadable page resides under src/pages/<name>/ and exposes its React page component through index.tsx.
 - Page folders may contain local components, hooks, utilities and styles.
 - Permit imports within the owning page, from core and from npm dependencies exposed by core.
 - Reject imports into another page folder and reuse the same React instance as core.
-@PageRegistry [./src/core/routes.ts][8] [./src/hmr/workspaces.ts][25]
-- Discover dynamic pages by listing the active source provider's workspace files and identifying top-level page folders containing index.tsx.
+@PageRegistry [./src/core/routes.ts][12] [./src/editor/local-storage.ts][55]
+- Discover dynamic pages by identifying top-level page folders containing index.tsx. In IndexedDB mode read the local browser source entries; in filesystem mode list backend source files.
 - Assign route /<name> from the page folder name and exclude bundled or reserved application routes.
-- On initial connection, send the current registry to connected browsers. Recompute and broadcast the current entries when page source files are created or deleted.
+- In filesystem mode send the initial registry and broadcast route changes on source creation or deletion. In IndexedDB mode read the registry directly from local source files and notify same-origin subscribers after file operations commit.
 - Keep filesystem and IndexedDB workspace registries scoped to their configured source mode and workspace identity.
 - Use the same registry data for Home, editor preview options and route resolution.
 @Router [./src/core/router.tsx][10]
 - Resolve dynamic routes through @PageRegistry and render the bundled Home component from @Core for route /.
-- Dynamically import the selected page's successful compiled revision on navigation without requiring a core rebuild.
+- Dynamically import the selected page's successful compiled revision on navigation without rebuilding core. In IndexedDB mode resolve the compatible entry module through local IndexedDB or request stateless compilation when needed; load it using the Service Worker module URL.
 - Remove deleted pages from the route registry and display Page not found for unknown or deleted routes.
 - %assumptions
   - Valid dynamic page names use letters, digits, underscores and hyphens. Home, editor and workspace-preview are reserved.

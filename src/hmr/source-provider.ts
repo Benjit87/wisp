@@ -106,9 +106,16 @@ export class FileSystemSourceProvider implements SourceProvider {
 }
 
 export class BrowserSourceProvider implements SourceProvider {
-  private files = new Map<string, string>();
-  private listeners = new Set<(changes: SourceChange[]) => void>();
-  private revision = -1;
+  private readonly files = new Map<string, string>();
+
+  constructor(files: Record<string, string>, page?: string) {
+    for (const [file, content] of Object.entries(files)) {
+      const normalized = normalizeSourcePath(file);
+      if (page && !normalized.startsWith(page + '/')) throw new Error('Source escapes requested page');
+      if (typeof content !== 'string') throw new Error('Invalid source content');
+      this.files.set(normalized, content);
+    }
+  }
   async readFile(file: string) {
     const content = this.files.get(normalizeSourcePath(file));
     if (content === undefined) throw new Error('Source file not found: ' + file);
@@ -116,38 +123,5 @@ export class BrowserSourceProvider implements SourceProvider {
   }
   async exists(file: string) { return this.files.has(normalizeSourcePath(file)); }
   async listFiles(directory: string) { return [...this.files.keys()].filter(file => !directory || file.startsWith(directory + '/')); }
-  watch(listener: (changes: SourceChange[]) => void) {
-    this.listeners.add(listener);
-    return () => { this.listeners.delete(listener); };
-  }
-  snapshot(files: Record<string, string>, revision: number) {
-    if (!Number.isSafeInteger(revision) || revision < 0) throw new Error('Invalid source revision');
-    const next = new Map<string, string>();
-    for (const [file, content] of Object.entries(files)) {
-      if (typeof content !== 'string') throw new Error('Invalid source content');
-      next.set(normalizeSourcePath(file), content);
-    }
-    const changes: SourceChange[] = [];
-    for (const [file, content] of next) {
-      if (this.files.get(file) !== content) changes.push({ path: file, type: this.files.has(file) ? 'update' : 'create', content });
-    }
-    for (const file of this.files.keys()) if (!next.has(file)) changes.push({ path: file, type: 'delete' });
-    this.files = next;
-    this.revision = revision;
-    this.emit(changes);
-  }
-  apply(changes: SourceChange[], revision: number) {
-    if (this.revision < 0 || revision !== this.revision + 1) throw new Error('Source synchronization lost');
-    const next = new Map(this.files);
-    for (const change of changes) {
-      const file = normalizeSourcePath(change.path);
-      if (change.type === 'delete') next.delete(file);
-      else if ((change.type === 'create' || change.type === 'update') && typeof change.content === 'string') next.set(file, change.content);
-      else throw new Error('Invalid source change');
-    }
-    this.files = next;
-    this.revision = revision;
-    this.emit(changes);
-  }
-  private emit(changes: SourceChange[]) { if (changes.length) for (const listener of this.listeners) listener(changes); }
+  watch() { return () => {}; }
 }

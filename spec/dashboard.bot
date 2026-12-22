@@ -3,10 +3,12 @@
 - Display the available pages on Home through @Dashboard.
 @Dashboard [./src/core/pages/home/Dashboard.tsx][5]
 - Render the Dashboard as a bundled core component within Home using Ant Design components.
-- Subscribe to the active workspace's page registry on opening Home and display its available page entries.
+- On opening Home, use the active @PageRegistry source mode.
+- In IndexedDB mode discover page entries directly from the user's local source storage. Subscribe to local workspace change events and BroadcastChannel notifications from other same-origin tabs.
+- In filesystem mode obtain the current backend page registry and subscribe to server registry notifications.
 - Render each available page in an individual Ant Design Card displaying the page name and a navigable link to the route assigned by @PageRegistry.
 - Arrange the cards in an Ant Design Flex container with wrapping, consistent spacing and responsive card widths so additional cards flow onto subsequent lines as available content width decreases.
-- Handle page creation and deletion through registry update messages and refresh the displayed entries without rebuilding core or reloading the browser.
+- Refresh the displayed entries on local or server registry changes without rebuilding core or reloading the browser. In IndexedDB mode the list updates immediately after a local storage commit, independently of backend connectivity or compilation success.
 - Display an empty state when the registry has no pages.
 - Respect the active filesystem or IndexedDB workspace and expose only its own dynamic pages.
 - %assumptions

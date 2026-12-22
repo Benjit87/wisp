@@ -4,7 +4,9 @@
 @Dashboard
 - bundled core component rendered on the Home page
 - use Ant Design
-- read available pages from @PageRegistry on opening Home
+- read available pages from @PageRegistry on opening Home using the configured source mode
+- indexeddb mode -> discover page entries directly from the user's local IndexedDB and subscribe to local workspace changes across tabs
+- filesystem mode -> retrieve the backend page registry and subscribe to server updates
 - display each available page as an Ant Design Card with a link to its route
 - arrange page cards in a responsive flexbox that wraps to the available content width
 - page creation or deletion -> refresh the list automatically without rebuilding core or refreshing the browser

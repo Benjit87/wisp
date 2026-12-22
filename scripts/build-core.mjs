@@ -45,3 +45,11 @@ for (const [source, target] of [
 }
 
 await writeLibraryTypes();
+
+await build({
+  entryPoints: ['src/editor/module-worker.ts'],
+  bundle: true,
+  format: 'iife',
+  platform: 'browser',
+  outfile: 'dist/module-worker.js',
+});

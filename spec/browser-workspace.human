@@ -7,11 +7,16 @@
 - expose the same file operations to the editor and programmatic callers in either mode
 - %indexedDB
   - use @BrowserSourceProvider
-  - persist page source files in IndexedDB using workspace-relative paths
-  - restore saved files when the browser reopens the workspace
-  - initial connection or resynchronization -> send all source files to backend
-  - persisted file changes -> send only created, updated or deleted files to backend
-  - retain local edits while disconnected and resynchronize on reconnect
+  - persist each user's page source files, compiled ES modules and revision metadata in local IndexedDB using workspace-relative paths
+  - restore saved source and last successful compiled revisions when the browser reopens the workspace
+  - discover available pages directly from local source entries in IndexedDB
+  - persisted file changes -> notify local workspace subscribers and other same-origin tabs through BroadcastChannel
+  - changed page or missing compatible compiled revision -> send complete page source snapshot to the stateless backend compilation API
+  - successful response -> atomically save compiled modules and entry revision in IndexedDB and trigger local HMR
+  - failed compilation -> preserve source edits and retain the last successful compiled revision
+  - page deletion -> remove its route and locally cached compiled page revisions
+  - retain local edits while disconnected and compile affected pages after reconnect
+  - use only compiled module revisions compatible with the loaded core build
 - %filesystem
   - use @FileSystemSourceProvider
   - read, create, edit, rename and delete source files directly on the backend filesystem

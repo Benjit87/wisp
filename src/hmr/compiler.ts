@@ -1,5 +1,6 @@
 import { FileSystemSourceProvider, type SourceProvider } from './source-provider';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { transform } from 'esbuild';
 import { parseSync, transformAsync } from '@babel/core';
 import { aliases, coreExports, sharedModules } from './shared';
@@ -28,7 +29,7 @@ interface PageRevision {
   modules: Map<string, PublishedModule>;
 }
 
-function moduleURL(prefix: string, file: string, revision: number) {
+function moduleURL(prefix: string, file: string, revision: number | string) {
   return prefix + file.split('/').map(encodeURIComponent).join('/') + '?v=' + revision;
 }
 
@@ -51,7 +52,7 @@ async function resolveLocal(provider: SourceProvider, owner: string, importer: s
 
 export class ModuleCompiler {
   private readonly provider: SourceProvider;
-  constructor(provider: SourceProvider | string = new FileSystemSourceProvider(), private readonly prefix = '/__modules/', private readonly identity = '') {
+  constructor(provider: SourceProvider | string = new FileSystemSourceProvider(), private readonly prefix = '/__modules/', private readonly identity = '', private readonly contentVersion?: string) {
     this.provider = typeof provider === 'string' ? new FileSystemSourceProvider(provider) : provider;
   }
 
@@ -62,6 +63,24 @@ export class ModuleCompiler {
 
   getEntry(page: string) { return this.pages.get(page)?.entry; }
   getOutput(url: string) { return this.outputs.get(url); }
+  getCompiledOutputs() { return Object.fromEntries(this.outputs); }
+
+  private moduleRevision(file: string, modules: Map<string, SourceModule>, revision: number) {
+    if (!this.contentVersion) return revision;
+    // Hash the transitive dependency closure in stable order, including cycles.
+    const reachable = new Set<string>();
+    const visit = (name: string) => {
+      if (reachable.has(name) || !modules.has(name)) return;
+      reachable.add(name);
+      for (const dependency of modules.get(name)!.imports) visit(dependency.target);
+    };
+    visit(file);
+    const input = [...reachable].sort().map(name => {
+      const module = modules.get(name)!;
+      return [name, module.code, module.map, module.imports];
+    });
+    return createHash('sha256').update(this.contentVersion).update(JSON.stringify(input)).digest('hex');
+  }
 
   private async transformModule(owner: string, file: string): Promise<SourceModule> {
     const source = await this.provider.readFile(file);
@@ -187,14 +206,14 @@ ${refreshed?.code ?? result.code}`;
     const revision = ++this.revision;
     const published = new Map<string, PublishedModule>();
     for (const [file, module] of modules) {
-      published.set(file, { ...module, url: changed.has(file) ? moduleURL(this.prefix, file, revision) : previous!.modules.get(file)!.url });
+      published.set(file, { ...module, url: changed.has(file) ? moduleURL(this.prefix, file, this.moduleRevision(file, modules, revision)) : previous!.modules.get(file)!.url });
     }
     const staged = new Map<string, string>();
     for (const file of changed) {
       const module = published.get(file)!;
       const output = new MagicString(module.code);
       for (const imported of module.imports) {
-        const url = published.get(imported.target)?.url ?? imported.target;
+        const url = published.get(imported.target)?.url ?? (this.contentVersion ? imported.target + '?v=' + this.contentVersion : imported.target);
         output.overwrite(imported.start, imported.end, imported.dynamic ? JSON.stringify(url) : url);
       }
       let code = output.toString();

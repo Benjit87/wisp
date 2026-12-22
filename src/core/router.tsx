@@ -3,6 +3,8 @@ import Home from './pages/home';
 import { connectHMR, loadPage, type PageUpdate } from '../hmr/client';
 
 import type { PageRoute } from './routes';
+import { readSources, sourcePages, subscribeLocal, pageSnapshot, revisionOf } from '../editor/local-storage';
+import { ensureModuleWorker, loadLocalPage } from '../editor/local-compiler';
 
 type PageComponent = React.ComponentType;
 
@@ -22,7 +24,7 @@ export function App() {
   useEffect(() => {
     const onPopState = () => setPath(location.pathname);
     window.addEventListener('popstate', onPopState);
-    const disconnect = connectHMR(async (update: PageUpdate) => {
+    const applyUpdate = async (update: PageUpdate) => {
       if (update.page !== active.current) return;
       if (update.error) {
         setError(update.error);
@@ -30,6 +32,7 @@ export function App() {
       }
       const request = ++generation.current;
       try {
+        if (workspace) await ensureModuleWorker();
         const result = await loadPage(update.url!);
         if (request !== generation.current) return;
         setPage(previous => {
@@ -40,8 +43,27 @@ export function App() {
       } catch (cause) {
         if (request === generation.current) setError(String(cause));
       }
-    }, workspace ? '/__workspace-hmr' : '/__hmr', setPages);
+    };
+    let disconnect: () => void;
+    if (workspace) {
+      const refreshPages = () => { void readSources().then(files => setPages(sourcePages(files))).catch(error => setError(String(error))); };
+      refreshPages();
+      disconnect = subscribeLocal(event => {
+        if (event.type === 'sources') refreshPages();
+        else if (event.coreVersion === document.documentElement.dataset.coreVersion) {
+          void readSources().then(async files => {
+            const current = pageSnapshot(files, event.page);
+            if (Object.hasOwn(current, event.page + '/index.tsx') && await revisionOf(current) === event.sourceRevision) await applyUpdate(event);
+          }).catch(console.error);
+        }
+      });
+    } else disconnect = connectHMR(applyUpdate, '/__hmr', setPages);
+    const onOnline = () => {
+      if (workspace && active.current) void loadLocalPage(active.current).catch(error => setError(String(error)));
+    };
+    window.addEventListener('online', onOnline);
     return () => {
+      window.removeEventListener('online', onOnline);
       window.removeEventListener('popstate', onPopState);
       disconnect();
     };
@@ -52,13 +74,16 @@ export function App() {
     setPage(undefined);
     setError(undefined);
     if (!pageName) return;
-    fetch((workspace ? '/__workspace-page/' : '/__page/') + pageName)
-      .then(async response => {
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error);
-        if (result.error && request === generation.current) setError(result.error);
-        return loadPage(result.url);
-      })
+    const getRevision = workspace ? loadLocalPage(pageName) : fetch('/__page/' + pageName).then(async response => {
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      return result;
+    });
+    getRevision.then(async result => {
+      if (result.error && request === generation.current) setError(result.error);
+      if (!result.url) throw new Error(result.error ?? 'Waiting for compilation');
+      return loadPage(result.url);
+    })
       .then(result => {
         if (request === generation.current) setPage({ Component: result.Component, family: result.family, revision: 0 });
       })

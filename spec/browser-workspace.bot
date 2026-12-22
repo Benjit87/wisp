@@ -1,18 +1,22 @@
-# Browser workspace [./src/editor/workspace.ts][42]
+# Browser workspace [./src/editor/workspace.ts][10]
 - import hmr.human
 - manage page sources through @BrowserWorkspace
-@BrowserWorkspace [./src/editor/workspace.ts][42] [./src/editor/workspace.ts][151]
+@BrowserWorkspace [./src/editor/workspace.ts][10] [./src/editor/workspace.ts][115]
 - Read the application source mode configured by WISP_SOURCE_PROVIDER. Use exactly one of the IndexedDB and filesystem modes for the lifetime of the running application.
 - Expose the same source operations for listing, reading, creating, updating, renaming and deleting files to both editor actions and programmatic callers.
 - Validate workspace-relative paths and reject operations that escape the workspace.
-- %indexedDB [./src/editor/workspace.ts][42]
-  - Use @BrowserSourceProvider and store source files in IndexedDB indexed by workspace identity and normalized workspace-relative paths.
-  - Restore the saved workspace on reopening and preserve source files across browser reloads.
-  - Persist each edit before marking it ready for synchronization. Apply renames as one logical operation consisting of the new path and deletion of the previous path.
-  - On initial connection or resynchronization, send the complete current source snapshot to the backend.
-  - After the snapshot is acknowledged, send ordered batches containing only persisted created, updated or deleted files. Retain unsynchronized edits until acknowledged or included in a full resynchronization.
-  - Retain unsynchronized edits while offline. On reconnect, synchronize the complete current snapshot before transmitting subsequent deltas.
-- %filesystem [./src/editor/workspace.ts][151] [./src/hmr/source-provider.ts][20]
+- %indexedDB [./src/editor/workspace.ts][10] [./src/editor/local-storage.ts][55] [./src/editor/local-compiler.ts][23]
+  - Store each user's source files, compiled ES module bodies, entry URLs and revision metadata in local IndexedDB. Scope records to the browser workspace and normalized paths.
+  - Restore source and compatible last successful compiled revisions on reopening.
+  - Discover available pages from local index.tsx entries without contacting the backend.
+  - Persist file operations before emitting change notifications. Apply renames as one logical operation. Use BroadcastChannel to notify other same-origin tabs after storage commits.
+  - Determine the affected page from the changed file's top-level directory. Debounce edits per page, read that page's complete current source snapshot from IndexedDB, and send it to the stateless compilation API.
+  - Compile on demand when the selected page has no compatible compiled revision. Include the source revision and loaded core build identity in requests.
+  - Accept a compilation response only when it still matches the current source revision and loaded core build. Atomically persist its complete compiled module set and entry reference, then trigger local HMR across interested tabs.
+  - Retain saved source edits and the last successful compiled revision if compilation fails. Show diagnostics from the latest relevant response.
+  - On deletion of a page entry, remove its route and cached compiled revisions and ignore in-flight compilation responses for that page.
+  - Retain local edits while disconnected and retry compilation of affected pages when connectivity returns. Reuse an existing compatible compiled revision when available.
+- %filesystem [./src/editor/workspace.ts][115] [./src/hmr/source-provider.ts][20]
   - Use @FileSystemSourceProvider through backend file operation endpoints.
   - Read, create, update, rename and delete page files within the backend source root. Validate filesystem ownership and prevent path traversal, including symlink escapes.
   - Persist edits directly to disk and report write failures to the editor.
@@ -22,7 +26,7 @@
 - On successful compilation, apply the new preview revision using HMR.
 - On failed compilation, retain the last successful preview, preserve all saved source edits and show the latest diagnostics.
 - %assumptions
-  - A workspace is edited by one browser session at a time; collaborative conflict resolution is outside the initial implementation.
-  - A new IndexedDB workspace starts with a page source template matching the configured explicit route registry.
+  - Browser storage is isolated by origin and browser profile. Multiple same-origin tabs share local workspace changes; simultaneous editing conflict resolution is outside the initial implementation.
+  - A new IndexedDB workspace may use the initial local page template; it owns its source independently thereafter.
   - Filesystem mode uses the existing backend src/pages source root.
   - When an external filesystem change conflicts with an unsaved editor edit, surface the conflict and preserve the local edit until resolved.

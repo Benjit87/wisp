@@ -8,13 +8,16 @@
 - may import core and its own local modules only
 - use the same React instance as core
 @PageRegistry
-- discover pages from the active source provider using each page folder containing index.tsx
+- discover pages using each page folder containing index.tsx
+- indexeddb mode -> read the user's local IndexedDB source entries directly
+- filesystem mode -> read source entries from the backend filesystem source provider
 - page folder name determines route /<name>
-- page creation or deletion -> update available routes and notify connected browsers
+- page creation or deletion -> update available routes through local workspace notifications in indexeddb mode or backend notifications in filesystem mode
 - keep the registry scoped to the selected source workspace
 - use the same registry for Home, the editor preview and routing
 @Router
 - use @PageRegistry to resolve page routes dynamically without rebuilding core
 - route / renders the Home page bundled in @Core
 - dynamically import the registered page on navigation
+- indexeddb mode -> load the compatible compiled page revision from the user's IndexedDB or request compilation when needed
 - deleted or unknown route -> page not found
