@@ -56,10 +56,11 @@ export async function readSources(database?: IDBDatabase): Promise<SourceSnapsho
   const db = database ?? await openDatabase();
   try {
     const saved = await resultOf(db.transaction('workspace').objectStore('workspace').get('files')) as SourceSnapshot | undefined;
-    // Replace the previous, untouched starter so existing workspaces receive the new editor link.
+    // Upgrade untouched starter versions; leave user-authored Home files intact.
     // Any user-authored Home source is preserved.
     const legacyStarter = saved && Object.hasOwn(saved, HOME_ENTRY) &&
-      await revisionOf({[HOME_ENTRY]: saved[HOME_ENTRY]}) === 'f772fd757173eeb682474a2d4c323f5028c6b414705b4d601ff7f1a8986a890b';
+      ['f772fd757173eeb682474a2d4c323f5028c6b414705b4d601ff7f1a8986a890b', 'ee644b0c1df44ffebc90ed65bb5d2669c1175734b793b2717304df8ba5c01a67']
+        .includes(await revisionOf({[HOME_ENTRY]: saved[HOME_ENTRY]}));
     if (saved && Object.hasOwn(saved, HOME_ENTRY) && !legacyStarter) return saved;
     const response = await fetch('/__workspace-template');
     if (!response.ok) throw new Error('Could not load workspace template');
