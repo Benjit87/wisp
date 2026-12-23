@@ -8,6 +8,8 @@ import { FileSystemSourceProvider } from './source-provider';
 import { compileBrowserPage } from './workspaces';
 import { WebSocketServer, WebSocket } from 'ws';
 import { ModuleCompiler } from './compiler';
+import { compilationError, type CompilationStatus } from '../editor/diagnostics';
+import { EditorOperationError } from '../editor/source-operations';
 import { aliases, configureLibraries, type LibraryManifest } from './shared';
 
 const sourceMode = process.env.WISP_SOURCE_PROVIDER ?? 'indexeddb';
@@ -39,6 +41,35 @@ const filesystem = filesystemMode ? new FileSystemSourceProvider() : undefined;
 const compiler = filesystem ? new ModuleCompiler(filesystem) : undefined;
 const errors = new Map<string, string>();
 const pending = new Map<string, Promise<void>>();
+let filesystemStatus: CompilationStatus = {status:'idle', diagnostics:[]};
+let filesystemMutation = Promise.resolve();
+let editingFilesystem = false;
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
+
+function filesystemRevision(files: Record<string,string>) {
+  return createHash('sha256').update(JSON.stringify(files)).digest('hex');
+}
+
+function scheduleFilesystemCompile() {
+  clearTimeout(timers.get('home'));
+  filesystemStatus = {status:'pending', diagnostics:[]};
+  timers.set('home', setTimeout(() => {
+    timers.delete('home');
+    if (!editingFilesystem) void compile('home');
+  }, 180));
+}
+
+function withFilesystemMutation<T>(action: () => Promise<T>) {
+  const task = filesystemMutation.then(async () => {
+    editingFilesystem = true;
+    clearTimeout(timers.get('home'));
+    await pending.get('home');
+    try { return await action(); }
+    finally { editingFilesystem = false; scheduleFilesystemCompile(); }
+  });
+  filesystemMutation = task.then(() => {}, () => {});
+  return task;
+}
 const wss = new WebSocketServer({ noServer: true });
 const filesystemClients = new Set<WebSocket>();
 const broadcast = (message: object) => {
@@ -49,18 +80,24 @@ const broadcast = (message: object) => {
 function compile(page: string) {
   if (!isPageName(page)) return Promise.resolve();
   const task = (pending.get(page) ?? Promise.resolve()).then(async () => {
+    let sourceRevision: string | undefined;
     try {
+      sourceRevision = filesystemRevision(await filesystem!.readHomeSources());
+      filesystemStatus = {status:'compiling', sourceRevision, diagnostics:[]};
       if (!(await filesystemRegistry()).pages.some(entry => entry.name === page)) { errors.delete(page); return; }
       const recovered = errors.delete(page);
       const url = await compiler!.compile(page);
+      filesystemStatus = {status:'succeeded', sourceRevision, diagnostics:[]};
       if (url || recovered) broadcast({ page, url: url ?? compiler!.getEntry(page) });
     } catch (cause) {
       const error = String(cause);
       errors.set(page, error);
+      filesystemStatus = {status:'failed', sourceRevision, diagnostics:[compilationError(cause)]};
       broadcast({ page, error });
     }
   });
   pending.set(page, task);
+  void task.finally(() => { if (pending.get(page) === task) pending.delete(page); });
   return task;
 }
 
@@ -76,6 +113,14 @@ const server = createServer(async (request, response) => {
     response.writeHead(status, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-store' });
     response.end(content);
   };
+  if (url.pathname === '/llms.txt') {
+    try {
+      return send(200, await readFile('llms.txt', 'utf8'), 'text/markdown');
+    } catch {
+      return send(404, 'Agent documentation unavailable', 'text/plain');
+    }
+  }
+  response.setHeader('Link', '</llms.txt>; rel="describedby"; type="text/markdown"');
   if (url.pathname === '/editor') {
     return send(200, '<!doctype html><html data-core-version="' + coreVersion + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wisp Editor</title><link rel="stylesheet" href="/editor-assets/editor.css"></head><body><div id="editor-root"></div><script type="module" src="/editor-assets/editor.js"></script></body></html>', 'text/html');
   }
@@ -95,10 +140,28 @@ const server = createServer(async (request, response) => {
   if (url.pathname === '/__source-mode') return send(200, JSON.stringify({ mode: sourceMode, coreVersion }), 'application/json');
   if (filesystemMode && url.pathname === '/__filesystem-files') {
     try {
-      const files = await filesystem!.listFiles('');
-      const sources = Object.fromEntries(await Promise.all(files.filter(file => isHomeSource(file) && /\.(tsx?|jsx?|css)$/.test(file)).map(async file => [file, await filesystem!.readFile(file)])));
-      return send(200, JSON.stringify(sources), 'application/json');
+      await filesystemMutation;
+      return send(200, JSON.stringify(await filesystem!.readHomeSources()), 'application/json');
     } catch (error) { return send(400, JSON.stringify({error: String(error)}), 'application/json'); }
+  }
+  if (filesystemMode && url.pathname === '/__filesystem-diagnostics') {
+    await filesystemMutation;
+    const sourceRevision = filesystemRevision(await filesystem!.readHomeSources());
+    const status = filesystemStatus.sourceRevision === sourceRevision ? filesystemStatus : {status:'pending', sourceRevision, diagnostics:[]};
+    return send(200, JSON.stringify(status), 'application/json');
+  }
+  if (filesystemMode && url.pathname === '/__filesystem-batch' && request.method === 'POST') {
+    if (request.headers.origin !== 'http://' + request.headers.host && request.headers.origin !== 'https://' + request.headers.host) return send(403, 'Invalid origin');
+    try {
+      const chunks: Buffer[] = [];
+      for await (const chunk of request) chunks.push(Buffer.from(chunk));
+      const input = JSON.parse(Buffer.concat(chunks).toString());
+      const result = await withFilesystemMutation(() => filesystem!.applyBatch(input.changes, input.expected));
+      if (result.changedPaths.length) broadcast({type:'source-changes', changes:result.changedPaths.map(path => ({path}))});
+      return send(200, JSON.stringify({...result, sourceRevision:filesystemRevision(result.files)}), 'application/json');
+    } catch (error) {
+      return send(409, JSON.stringify({error:String(error), code:error instanceof EditorOperationError ? error.code : 'IO_ERROR'}), 'application/json');
+    }
   }
   if (filesystemMode && url.pathname === '/__filesystem-edit' && request.method === 'POST') {
     if (request.headers.origin !== 'http://' + request.headers.host && request.headers.origin !== 'https://' + request.headers.host) return send(403, 'Invalid origin');
@@ -106,12 +169,14 @@ const server = createServer(async (request, response) => {
       const chunks: Buffer[] = [];
       for await (const chunk of request) chunks.push(Buffer.from(chunk));
       const edit = JSON.parse(Buffer.concat(chunks).toString());
+      await withFilesystemMutation(async () => {
       assertHomeFile(edit.path, edit.type === 'rename' ? 'rename' : edit.type === 'delete' ? 'delete' : 'write');
       if (edit.to) assertHomeFile(edit.to, 'rename');
       if (edit.type === 'write' && typeof edit.content === 'string' && (typeof edit.expected === 'string' || edit.expected === null)) await filesystem!.write(edit.path, edit.content, edit.expected);
       else if (edit.type === 'delete' && typeof edit.expected === 'string') await filesystem!.remove(edit.path, edit.expected);
       else if (edit.type === 'rename' && typeof edit.expected === 'string') await filesystem!.rename(edit.path, edit.to, edit.expected);
       else throw new Error('Invalid edit');
+      });
       return send(200, JSON.stringify({ok:true}), 'application/json');
     } catch (error) { return send(409, JSON.stringify({error:String(error)}), 'application/json'); }
   }
@@ -177,16 +242,13 @@ wss.on('connection', async socket => {
   }
 });
 
-const timers = new Map<string, ReturnType<typeof setTimeout>>();
 filesystem?.watch(changes => {
-  broadcast({ type: 'source-changes', changes: changes.filter(change => isHomeSource(change.path)) });
+  if (editingFilesystem) return;
+  const relevant = changes.filter(change => isHomeSource(change.path));
+  if (!relevant.length) return;
+  broadcast({type:'source-changes', changes:relevant});
   void filesystemRegistry().then(broadcast).catch(console.error);
-  for (const change of changes) {
-    const page = change.path.split('/')[0];
-    if (!isPageName(page)) continue;
-    clearTimeout(timers.get(page));
-    timers.set(page, setTimeout(() => { timers.delete(page); void compile(page); }, 50));
-  }
+  scheduleFilesystemCompile();
 });
 
 const port = Number(process.env.PORT ?? 3000);

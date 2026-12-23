@@ -1,10 +1,10 @@
-# Browser source editor [./src/editor/editor.ts][41]
+# Browser source editor [./src/editor/editor.ts][50]
 - import hmr.human
 - import browser-workspace.human
 - Use @Editor to edit page source files in @BrowserWorkspace and preview changes through @HotReload.
-@Editor [./src/editor/editor.ts][54]
+@Editor [./src/editor/editor.ts][64]
 - Integrate Monaco Editor for TypeScript, TSX, JavaScript, JSX and CSS files.
-- Obtain the application-configured source mode from the backend. Use the selected mode for all file operations and preview requests. Display a workspace file list and the selected file's source. Open and switch between files without losing persisted edits.
+- Use @EditorAPI for source file operations and compilation diagnostics. Obtain the application-configured source mode from the backend. Use the selected mode for all file operations and preview requests. Display a workspace file list and the selected file's source. Open and switch between files without losing persisted edits.
 - List and open only source files within home/. Allow changes to Home and its page-local dependencies.
 - Provide creation, editing, renaming and deletion for page-local dependency files through workspace source operations.
 - Hide the New Page action. Reject attempts to create any source outside home/.
@@ -17,3 +17,64 @@
 - %assumptions
   - The editor and preview are presented together in a browser workspace.
   - Automatic compilation uses a short configurable debounce interval.
+@EditorAPI [./src/editor/editor-api.ts][48]
+- Define one asynchronous TypeScript interface for the editor UI, application code and AI agent tools. Reuse the active browser workspace and its configured source provider.
+- Normalize workspace-relative paths, accept home as the root directory and reject absolute paths, traversal, paths outside home, and attempts to rename or delete home/index.tsx.
+- Return structured results shaped as {success: true, data} or {success: false, error: {code, message, path?}}. Reject invalid requests without mutating source.
+- For each successful file mutation, commit source changes through the workspace, refresh editor models and notify interested contexts. Schedule compilation and HMR using the existing workspace pipeline. Source persistence success and compilation success are separate outcomes.
+- %listDir(path) [./src/editor/editor-api.ts][49]
+  - Return the immediate children of a directory as entries containing name, path and type (file or directory). Derive directories from descendant source paths in IndexedDB. Return a consistent sorted listing and a not-found error for nonexistent directories.
+- %readFile(path) [./src/editor/editor-api.ts][64]
+  - Return the normalized path and complete source text of the requested file. Reject directory paths and missing files.
+- %exists(path) [./src/editor/editor-api.ts][72]
+  - Return whether the normalized file or directory exists, including derived directories in IndexedDB.
+- %createFile(path, content) [./src/editor/editor-api.ts][75]
+  - Create a file with the supplied source text, creating necessary virtual or filesystem directories. Reject an existing file, directory collision or path outside the workspace.
+- %writeFile(path, content) [./src/editor/editor-api.ts][76]
+  - Replace the complete contents of an existing file. Require the file to exist; createFile handles creation.
+- %editFile(path, oldText, newText) [./src/editor/editor-api.ts][77]
+  - Replace exactly one literal occurrence of oldText with newText in an existing file. Reject empty oldText, zero matches or multiple matches. Perform matching against the current source snapshot inside the mutation transaction.
+- %renameFile(from, to) [./src/editor/editor-api.ts][78]
+  - Move an existing file to an unused destination under home/. Reject existing destinations, missing sources, directory paths and attempts to move the required Home entry.
+- %deleteFile(path) [./src/editor/editor-api.ts][79]
+  - Delete an existing page-local dependency file. Reject missing files, directory paths and deletion of home/index.tsx.
+- %searchFiles(query, path?) [./src/editor/editor-api.ts][81]
+  - Search source text under the supplied file or directory, defaulting to home/. Return path, one-based line number and matching line text for each match in consistent order. Reject an empty search query.
+- %applyChanges(changes) [./src/editor/editor-api.ts][80]
+  - Accept an ordered array of discriminated operations for createFile, writeFile, editFile, renameFile and deleteFile with the corresponding method arguments.
+  - Validate every operation against a working copy of the latest workspace snapshot and apply operations in order. Later operations observe earlier changes in the batch.
+  - Commit the complete resulting source set atomically in an IndexedDB transaction. On any validation or persistence failure, retain the original source files.
+  - In filesystem development mode stage the changes, check current file versions and conflicts, and roll back any partial writes on failure. Suppress publication of intermediate workspace and compilation updates during the batch.
+  - After successful commit, return changed paths and a source revision identifier, refresh the affected editor models, and schedule one compilation for the batch.
+- %getDiagnostics() [./src/editor/editor-api.ts][93]
+  - Return the current Home compilation status (idle, pending, compiling, succeeded or failed), relevant source revision and structured diagnostics containing message, severity, path, line and column when available.
+  - Ignore diagnostics for superseded source revisions. Preserve the last working preview when compilation fails.
+- %applicationAccess [./src/core/index.tsx][12]
+  - Expose a typed editorAPI export through the shared core API, so page code can import it from the shared core import alias and await methods such as editorAPI.readFile("home/index.tsx").
+  - The editor UI uses the same interface and structured results for reads and mutations. Browser contexts share workspace data and update notifications.
+- %agentAccess [./src/editor/editor-tools.ts][46]
+  - Expose all eleven operations to browser-connected agents through @WebMCP.
+  - Publish named tool definitions for all eleven methods, including descriptions and typed argument/result schemas suitable for agent tool registration.
+  - Expose a browser tool-call dispatcher that accepts {requestId, method, arguments}, validates the requested method and arguments, invokes the matching EditorAPI operation, and returns {requestId, result}.
+  - Browser-connected agents discover and invoke the tools through WebMCP. Other browser-based callers can invoke the dispatcher directly. Define a correlated request/result contract for a future backend agent bridge.
+  - Execute file operations in the user's browser, including when requested by a backend agent. Do not introduce backend-persistent user source state for IndexedDB mode.
+- %assumptions
+  - Search is case-sensitive literal text matching in this version.
+  - File mutations return once the source commit succeeds; callers may query diagnostics separately while compilation completes.
+  - Filesystem batch rollback and publication are atomic from the perspective of the API and HMR; unrelated external filesystem processes can observe disk writes.
+  - The browser bridge has a transport-independent correlated request/result contract. Connecting an external backend agent session, AI provider selection and agent orchestration are future integrations.
+@WebMCP [./src/webmcp/service.ts][13]
+- Initialize the frontend service from Home [./src/core/index.tsx][18] and the editor [./src/editor/editor.ts][186]. Use the eleven named EditorAPI tool definitions [./src/editor/editor-tools.ts][46], their dispatcher and the active workspace.
+- %register [./src/webmcp/service.ts][13]
+  - Check for document.modelContext and fall back to navigator.modelContext when available.
+  - Register tools once per top-level browser document with their names, descriptions, argument and result schemas, and read-only annotations. Skip preview iframes.
+  - Allow browser-connected agents, including Codex, to discover the registered tools on the current document.
+- %execute [./src/webmcp/service.ts][22] [./src/editor/editor-tools.ts][76]
+  - Receive input through the registered WebMCP execute callback and create a request identifier for the editor tool dispatcher.
+  - Validate the method and argument schema through the dispatcher and await the corresponding EditorAPI operation.
+  - Return the structured EditorAPI success or error result directly when using document.modelContext. For the navigator.modelContext compatibility API, return the same result serialized as JSON text in the tool content.
+- Preserve the configured source mode, workspace ownership, source validation, persistence, compilation and HMR behavior through EditorAPI.
+- When the browser provides no WebMCP registration API, initialize the application normally.
+- %assumptions
+  - WebMCP tool discovery and invocation are scoped to the current browser document.
+  - External agents connect through a browser client that supports WebMCP. Other agent transports use the existing editor tool dispatcher independently.

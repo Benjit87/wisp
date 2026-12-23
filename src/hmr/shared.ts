@@ -7,7 +7,7 @@ export const aliases: Record<string, { namespace: string; names: string[]; defau
 };
 
 
-export const coreExports = ['React', 'ReactDOM', 'ReactDOMClient', 'JSX', 'JSXDev', 'Refresh', 'Button'];
+export const coreExports = ['React', 'ReactDOM', 'ReactDOMClient', 'JSX', 'JSXDev', 'Refresh', 'Button', 'editorAPI', 'executeEditorTool', 'dispatchEditorToolMessage', 'editorTools'];
 
 
 export const sharedModules = new Map<string, string>([

@@ -1,5 +1,6 @@
+import { compilationError } from './diagnostics';
 import { isPageName } from '../core/routes';
-import { pageSnapshot, publishLocal, readRevision, readSources, revisionOf, storeCompilation } from './local-storage';
+import { pageSnapshot, publishLocal, readRevision, readSources, revisionOf, storeCompilation, storeCompilationStatus } from './local-storage';
 
 const inFlight = new Map<string, Promise<{url?: string; error?: string}>>();
 const coreVersion = () => document.documentElement.dataset.coreVersion ?? '';
@@ -29,12 +30,16 @@ export async function compileLocalPage(page: string): Promise<{url?: string; err
   const core = coreVersion();
   const cached = await readRevision(page, core);
   const compatible = cached?.coreVersion === core ? cached : undefined;
-  if (compatible?.sourceRevision === sourceRevision) return {url:compatible.entry};
+  if (compatible?.sourceRevision === sourceRevision) {
+    await storeCompilationStatus(core, files, {status:'succeeded', sourceRevision, diagnostics:[]});
+    return {url:compatible.entry};
+  }
   const key = page + ':' + core + ':' + sourceRevision;
   const existing = inFlight.get(key);
   if (existing) return existing;
   const compilation = (async () => {
     try {
+      await storeCompilationStatus(core, files, {status:'compiling', sourceRevision, diagnostics:[]});
       const response = await fetch('/__compile-page', {
         method: 'POST',
         headers: {'Content-Type':'application/json'},
@@ -53,6 +58,7 @@ export async function compileLocalPage(page: string): Promise<{url?: string; err
       const current = pageSnapshot(await readSources(), page);
       if (JSON.stringify(current) !== JSON.stringify(files)) return {};
       const message = String(error);
+      await storeCompilationStatus(core, files, {status:'failed', sourceRevision, diagnostics:[compilationError(error)]});
       publishLocal({type:'compiled', page, coreVersion:core, sourceRevision, error:message});
       return {url:compatible?.entry, error:message};
     }

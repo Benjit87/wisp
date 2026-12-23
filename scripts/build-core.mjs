@@ -1,4 +1,6 @@
 import { build } from 'esbuild';
+import ts from 'typescript';
+import path from 'node:path';
 import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { buildLibraryManifest, writeLibraryTypes } from './build-libraries.mjs';
 
@@ -53,3 +55,15 @@ await build({
   platform: 'browser',
   outfile: 'dist/module-worker.js',
 });
+
+const apiDeclarations = {};
+const apiProgram = ts.createProgram(['src/editor/editor-api.ts', 'src/editor/editor-tools.ts'], {
+  target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
+  declaration: true, emitDeclarationOnly: true, skipLibCheck: true, rootDir: 'src', outDir: 'dist/editor/api-types', strict:true,
+});
+const emitted = apiProgram.emit(undefined, (file, content) => {
+  const relative = path.relative('dist/editor/api-types', file).split(path.sep).join('/');
+  apiDeclarations['file:///wisp/' + relative] = content;
+});
+if (emitted.emitSkipped) throw new Error('Could not generate editor API types');
+await writeFile('dist/editor/api-types.json', JSON.stringify(apiDeclarations));

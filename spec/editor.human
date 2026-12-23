@@ -5,6 +5,7 @@
 @Editor
 - use Monaco Editor for TypeScript, JSX, JavaScript and CSS source editing
 - use the source mode configured by the application
+- use @EditorAPI for source file operations and compilation diagnostics
 - list workspace files and open selected files from the active source
 - list and edit files within home/ only
 - allow creating, editing, renaming and deleting page-local dependency files
@@ -15,3 +16,55 @@
 - debounce compilation requests while typing
 - display the live page preview and compilation diagnostics
 - provide a link to / to open the personal Home page
+@EditorAPI
+- shared asynchronous source editing interface for the editor UI, application code and AI agents
+- use the active @BrowserWorkspace as the source of truth
+- restrict all paths to home/ and protect home/index.tsx from deletion or renaming
+- return structured success results or errors with actionable details
+- successful source changes -> persist + compile + HMR
+- %listDir(path)
+  - list immediate files and subdirectories under the requested directory
+- %readFile(path)
+  - return file contents
+- %exists(path)
+  - check whether a file or directory exists
+- %createFile(path, content)
+  - create a new file and reject existing paths
+- %writeFile(path, content)
+  - replace existing file contents
+- %editFile(path, oldText, newText)
+  - replace a unique exact match; reject missing or ambiguous matches
+- %renameFile(from, to)
+  - move or rename a file and reject an existing destination
+- %deleteFile(path)
+  - delete the specified file
+- %searchFiles(query, path?)
+  - search source text and return matching file paths, line numbers and matching text
+- %applyChanges(changes)
+  - validate and apply an ordered batch of file operations atomically
+  - failure -> preserve original files
+  - successful batch -> trigger compilation once
+- %getDiagnostics()
+  - return current compilation status and errors with source paths and line numbers
+- %applicationAccess
+  - expose the same EditorAPI instance through a typed TypeScript API available to editor and application code
+  - callers await methods and receive structured results
+- %agentAccess
+  - expose browser-connected agent tools through @WebMCP
+  - expose the same methods as named agent tools with typed argument and result schemas
+  - agent sends a tool call with method name, arguments and request ID
+  - execute the tool call in the user's browser through EditorAPI and return the result with the same request ID
+  - backend agents receive results through a browser tool-call bridge; source operations remain browser-owned in IndexedDB mode
+@WebMCP
+- run as a frontend service on Home and the editor
+- %register
+  - discover browser WebMCP support and register the named EditorAPI tools once per top-level document
+  - make the tools discoverable by browser-connected agents such as Codex
+  - provide descriptions, input and result schemas, and read-only annotations
+- %execute
+  - receive an agent tool call from WebMCP
+  - validate tool arguments and invoke the corresponding @EditorAPI method through the editor tool dispatcher
+  - return the structured EditorAPI result to the agent
+- use the active browser workspace and preserve EditorAPI persistence, compilation and HMR behavior
+- support browser-local IndexedDB and filesystem source modes
+- continue normal application operation when WebMCP is unavailable

@@ -1,6 +1,7 @@
 import { readFile, readdir, realpath, stat, lstat, mkdir, writeFile, rename, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import chokidar from 'chokidar';
+import { applySourceOperations, workingSources, EditorOperationError, type FileOperation, type SourceSnapshot } from '../editor/source-operations';
 
 export type SourceChange = { path: string; type: 'create' | 'update' | 'delete'; content?: string };
 export interface SourceProvider {
@@ -94,6 +95,37 @@ export class FileSystemSourceProvider implements SourceProvider {
     if (await this.exists(to)) throw new Error('File already exists: ' + to);
     await rename(await this.writablePath(from), destination);
   }
+  async readHomeSources() {
+    const files = (await this.listFiles('home')).filter(file => /\.(tsx?|jsx?|css)$/.test(file));
+    return workingSources(Object.fromEntries(await Promise.all(files.map(async file => [file, await this.readFile(file)]))));
+  }
+
+  async applyBatch(changes: FileOperation[], expected: SourceSnapshot) {
+    const current = await this.readHomeSources();
+    if (JSON.stringify(current) !== JSON.stringify(workingSources(expected))) {
+      throw new EditorOperationError('CONFLICT', 'Source changed on disk. Reload the workspace and retry.');
+    }
+    const result = applySourceOperations(current, changes);
+    const applied: string[] = [];
+    try {
+      for (const file of result.changedPaths) {
+        applied.push(file);
+        if (Object.hasOwn(result.files, file)) await this.write(file, result.files[file], current[file] ?? null);
+        else await this.remove(file, current[file]);
+      }
+    } catch (error) {
+      for (const file of applied.reverse()) {
+        const exists = await this.exists(file);
+        const actual = exists ? await this.readFile(file) : null;
+        if (Object.hasOwn(current, file)) {
+          if (actual !== current[file]) await this.write(file, current[file], actual);
+        } else if (exists) await this.remove(file, actual!);
+      }
+      throw error;
+    }
+    return { files: workingSources(result.files), changedPaths: result.changedPaths };
+  }
+
   watch(listener: (changes: SourceChange[]) => void) {
     const watcher = chokidar.watch(this.root, { ignoreInitial: true, awaitWriteFinish: { stabilityThreshold: 75, pollInterval: 25 } });
     watcher.on('all', (event, filename) => {

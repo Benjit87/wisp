@@ -1,4 +1,5 @@
 import { discoverPageRoutes } from '../core/routes';
+import type { CompilationStatus } from './diagnostics';
 import { HOME_ENTRY, isHomeSource } from '../core/page-source';
 
 export type SourceSnapshot = Record<string, string>;
@@ -100,6 +101,28 @@ export async function readRevision(page: string, coreVersion: string) {
   finally { db.close(); }
 }
 
+export async function readCompilationStatus(coreVersion: string) {
+  const db = await openDatabase();
+  try {
+    const status = await resultOf(db.transaction('workspace').objectStore('workspace').get('diagnostics:' + coreVersion)) as CompilationStatus | undefined;
+    return status;
+  } finally { db.close(); }
+}
+
+export async function storeCompilationStatus(coreVersion: string, snapshot: SourceSnapshot, status: CompilationStatus) {
+  const db = await openDatabase();
+  try {
+    const transaction = db.transaction('workspace', 'readwrite');
+    const done = transactionDone(transaction);
+    const store = transaction.objectStore('workspace');
+    const current = await resultOf(store.get('files')) as SourceSnapshot | undefined;
+    if (current && JSON.stringify(pageSnapshot(current, 'home')) === JSON.stringify(snapshot)) {
+      store.put(status, 'diagnostics:' + coreVersion);
+    }
+    await done;
+  } finally { db.close(); }
+}
+
 export async function storeCompilation(page: string, snapshot: SourceSnapshot, revision: LocalRevision, modules: Record<string, string>) {
   const db = await openDatabase();
   try {
@@ -113,6 +136,7 @@ export async function storeCompilation(page: string, snapshot: SourceSnapshot, r
     const store = transaction.objectStore('modules');
     for (const [url, code] of Object.entries(modules)) store.put(code, url);
     transaction.objectStore('revisions').put(revision, page + ':' + revision.coreVersion);
+    transaction.objectStore('workspace').put({status:'succeeded', sourceRevision:revision.sourceRevision, diagnostics:[]}, 'diagnostics:' + revision.coreVersion);
     await done;
     return true;
   } finally { db.close(); }

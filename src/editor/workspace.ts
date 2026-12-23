@@ -1,11 +1,11 @@
 import { type PageRoute } from '../core/routes';
-import { assertHomeFile, isHomeSource } from '../core/page-source';
+import { isHomeSource } from '../core/page-source';
 export type FileChange = { path: string; type: 'create' | 'update' | 'delete'; content?: string };
 type Snapshot = Record<string, string>;
 
-import { openDatabase, readSources, resultOf, transactionDone, publishLocal, subscribeLocal, sourcePages, removePageModules } from './local-storage';
+import { openDatabase, readSources, resultOf, transactionDone, publishLocal, subscribeLocal, sourcePages, revisionOf } from './local-storage';
 import { compileLocalPage } from './local-compiler';
-import { isPageName } from '../core/routes';
+import { applySourceOperations, workingSources, type FileOperation } from './source-operations';
 
 export class BrowserWorkspace {
   private files: Snapshot = {};
@@ -39,50 +39,43 @@ export class BrowserWorkspace {
 
   listFiles() { return Object.keys(this.files).filter(isHomeSource).sort(); }
   readFile(file: string) { return this.files[file]; }
+  async snapshot() {
+    await this.writes;
+    return workingSources(await readSources(this.database));
+  }
   writeFile(file: string, content: string) {
-    return this.change([{ path: file, type: Object.hasOwn(this.files, file) ? 'update' : 'create', content }]);
+    return this.applyChanges([{type:'writeFile', path:file, content}]).then(() => {});
   }
   createFile(file: string, content: string) {
-    return this.change([{ path: file, type: 'create', content }], true);
+    return this.applyChanges([{type:'createFile', path:file, content}]).then(() => {});
   }
-  removeFile(file: string) { return this.change([{ path: file, type: 'delete' }]); }
-  async renameFile(from: string, to: string) {
-    assertHomeFile(from, 'rename');
-    assertHomeFile(to, 'rename');
-    return this.change([{ path: to, type: 'create', content: this.files[from] }, { path: from, type: 'delete' }], true);
-  }
+  removeFile(file: string) { return this.applyChanges([{type:'deleteFile', path:file}]).then(() => {}); }
+  renameFile(from: string, to: string) { return this.applyChanges([{type:'renameFile', from, to}]).then(() => {}); }
 
-  private change(changes: FileChange[], exclusiveCreate = false) {
+  applyChanges(changes: FileOperation[]) {
     const operation = this.writes.then(async () => {
-      for (const change of changes) {
-        assertHomeFile(change.path, change.type === 'delete' ? 'delete' : 'write');
-      }
-      const transaction = this.database.transaction(['workspace', 'modules', 'revisions'], 'readwrite');
+      const transaction = this.database.transaction('workspace', 'readwrite');
       const completion = transactionDone(transaction);
       const store = transaction.objectStore('workspace');
-      const latest = await resultOf(store.get('files')) as Snapshot | undefined;
-      const next = {...latest};
-      for (const change of changes) {
-        if (exclusiveCreate && change.type === 'create' && Object.hasOwn(next, change.path)) {
-          await completion;
-          throw new Error('File already exists: ' + change.path);
-        }
-        if (change.type === 'delete') delete next[change.path];
-        else next[change.path] = change.content!;
-      }
-      store.put(next, 'files');
-      const pages = [...new Set(changes.map(change => change.path.split('/')[0]))].filter(isPageName);
-      for (const page of pages) {
-        if (!Object.hasOwn(next, page + '/index.tsx')) await removePageModules(page, transaction);
-      }
+      const latest = (await resultOf(store.get('files')) as Snapshot | undefined) ?? {};
+      let result;
+      try { result = applySourceOperations(latest, changes); }
+      catch (error) { await completion; throw error; }
+      if (result.changedPaths.length) store.put(result.files, 'files');
       await completion;
-      this.files = next;
-      this.onRegistry(sourcePages(next));
-      publishLocal({type:'sources', pages});
-      for (const page of pages) this.schedule(page);
-      this.onStatus('Saved locally');
+      const previous = this.files;
+      this.files = result.files;
+      const sourceRevision = await revisionOf(workingSources(result.files));
+      if (result.changedPaths.length) {
+        this.onRegistry(sourcePages(result.files));
+        this.onChange(workingSources(previous), workingSources(result.files));
+        publishLocal({type:'sources', pages:['home']});
+        this.schedule('home');
+        this.onStatus('Saved locally');
+      }
+      return {changedPaths:result.changedPaths, sourceRevision};
     });
-    this.writes = operation.catch(() => {});
+    this.writes = operation.then(() => {}, () => {});
     return operation;
   }
 
@@ -105,6 +98,8 @@ export class BrowserWorkspace {
 
 export interface EditorWorkspace {
   initialize(): Promise<void>;
+  snapshot(): Promise<Snapshot>;
+  applyChanges(changes: FileOperation[]): Promise<{changedPaths: string[]; sourceRevision: string}>;
   listFiles(): string[];
   readFile(file: string): string;
   writeFile(file: string, content: string): Promise<void>;
@@ -128,49 +123,52 @@ export class FilesystemWorkspace implements EditorWorkspace {
   }
   listFiles() { return Object.keys(this.files).filter(isHomeSource).sort(); }
   readFile(file: string) { return this.files[file]; }
+  async snapshot() {
+    await this.queue;
+    const response = await fetch('/__filesystem-files');
+    if (!response.ok) throw new Error('Could not read filesystem workspace');
+    return workingSources(await response.json());
+  }
   writeFile(file: string, content: string) {
-    return this.enqueue(() => {
-      if (this.blocked.has(file)) throw new Error('Resolve disk conflict before saving: ' + file);
-      return this.edit({ type: 'write', path: file, content, expected: this.files[file] ?? null });
-    });
+    return this.applyChanges([{type:'writeFile', path:file, content}]).then(() => {});
   }
   createFile(file: string, content: string) {
-    return this.enqueue(() => this.edit({ type: 'write', path: file, content, expected: null }));
+    return this.applyChanges([{type:'createFile', path:file, content}]).then(() => {});
   }
   resolveConflict(file: string, content?: string) {
     this.blocked.delete(file);
     return content === undefined ? Promise.resolve() : this.writeFile(file, content);
   }
-  removeFile(file: string) {
-    return this.enqueue(() => this.edit({ type: 'delete', path: file, expected: this.files[file] }));
-  }
-  renameFile(from: string, to: string) {
-    return this.enqueue(() => this.edit({ type: 'rename', path: from, to, expected: this.files[from] }));
-  }
-  private enqueue(action: () => Promise<void>) {
+  removeFile(file: string) { return this.applyChanges([{type:'deleteFile', path:file}]).then(() => {}); }
+  renameFile(from: string, to: string) { return this.applyChanges([{type:'renameFile', from, to}]).then(() => {}); }
+
+  private enqueue<T>(action: () => Promise<T>) {
     const task = this.queue.then(action);
-    this.queue = task.catch(() => {});
+    this.queue = task.then(() => {}, () => {});
     return task;
   }
-  private async edit(edit: { type: string; path: string; to?: string; content?: string; expected: string | null }) {
-    assertHomeFile(edit.path, edit.type === 'rename' ? 'rename' : edit.type === 'delete' ? 'delete' : 'write');
-    if (edit.to) assertHomeFile(edit.to, 'rename');
-    const response = await fetch('/__filesystem-edit', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(edit) });
-    const result = await response.json();
-    if (!response.ok) {
-      this.blocked.add(edit.path);
-      await this.refresh();
-      throw new Error(result.error);
-    }
-    const previous = this.files;
-    const next = {...previous};
-    if (edit.type === 'write') next[edit.path] = edit.content!;
-    else {
-      delete next[edit.path];
-      if (edit.type === 'rename') next[edit.to!] = edit.expected!;
-    }
-    this.files = next;
-    this.onStatus('Saved to disk');
+  applyChanges(changes: FileOperation[]) {
+    return this.enqueue(async () => {
+      const expected = workingSources(this.files);
+      const proposed = applySourceOperations(expected, changes);
+      for (const file of proposed.changedPaths) if (this.blocked.has(file)) throw new Error('Resolve disk conflict before saving: ' + file);
+      const response = await fetch('/__filesystem-batch', {
+        method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({changes, expected}),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        if (result.code === 'CONFLICT') {
+          for (const file of proposed.changedPaths) this.blocked.add(file);
+          await this.refresh();
+        }
+        throw new Error(result.error);
+      }
+      const previous = this.files;
+      this.files = result.files;
+      this.onChange(previous, this.files);
+      this.onStatus('Saved to disk');
+      return {changedPaths:result.changedPaths as string[], sourceRevision:result.sourceRevision as string};
+    });
   }
   private async refresh() {
     const response = await fetch('/__filesystem-files');

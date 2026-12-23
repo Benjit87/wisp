@@ -1,0 +1,61 @@
+# Project Wisp
+
+> Wisp is a personal application with a browser-based source editor and live page preview. AI agents can discover and call its editor operations through WebMCP.
+
+Open the running Wisp application in a WebMCP-capable browser connected to your agent. The Home page (/) and editor (/editor) register the same eleven tools. Registration is scoped to the top-level browser document. In local development Wisp runs at http://localhost:3000/ by default.
+
+### Discover tools from Codex
+
+Use the Codex browser integration to locate the Wisp tab:
+
+```js
+await cua.getState();
+```
+
+Select the browser and tab IDs returned by that call:
+
+```js
+const tab = await cua.getTab(tabId, { browser: browserId });
+const webmcp = await tab.capabilities.get("webmcp");
+const tools = await webmcp.fetchTools();
+nodeRepl.write(tools.description());
+```
+
+The tool discovery response provides the callable names and their input schemas. Use the exact name returned for the current document, including any generated suffix. Discover again after navigation or a tool change. If tools are unavailable, ensure Wisp has loaded and the browser supports WebMCP.
+
+### Invoke tools
+
+For example, using the names discovered above:
+
+```js
+await tools.call(listDirToolName, { path: "home" });
+await tools.call(readFileToolName, { path: "home/index.tsx" });
+await tools.call(createFileToolName, {
+  path: "home/utils.ts",
+  content: "export const greeting = 'Hello';"
+});
+```
+
+Here listDirToolName, readFileToolName and createFileToolName refer to the exact corresponding names returned during discovery.
+
+Available editor operations:
+
+- listDir(path?) — list immediate children; defaults to home.
+- readFile(path) — read the entire file.
+- exists(path) — check whether a file or directory exists.
+- createFile(path, content) — create a new file.
+- writeFile(path, content) — replace an existing file.
+- editFile(path, oldText, newText) — replace exactly one literal match.
+- renameFile(from, to) — rename or move a file.
+- deleteFile(path) — remove a page-local dependency.
+- searchFiles(query, path?) — find matching source lines.
+- applyChanges(changes) — apply an ordered, atomic batch of file operations.
+- getDiagnostics() — check compilation status and diagnostics.
+
+Use the discovered schemas for exact argument shapes. Paths are workspace-relative and restricted to home/. The required home/index.tsx entry may be edited and cannot be renamed or deleted. Read existing source before editing. Changes persist using the configured workspace mode, trigger compilation, and update the live preview through HMR. A successful mutation confirms persistence; getDiagnostics reports compilation separately.
+
+Results contain either {success: true, data} or {success: false, error: {code, message, path?}}.
+
+### Browser execution
+
+The registered WebMCP callbacks dispatch calls to EditorAPI inside the user's browser. The active workspace determines whether source files live in the user's IndexedDB or on the development server filesystem. WebMCP discovery and invocation use the connected browser's tool interface. An ordinary HTTP request to this documentation cannot execute editor tools.
