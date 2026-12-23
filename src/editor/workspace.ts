@@ -1,5 +1,5 @@
 import { type PageRoute } from '../core/routes';
-import { isCorePageSource } from '../core/page-source';
+import { assertHomeFile, isHomeSource } from '../core/page-source';
 export type FileChange = { path: string; type: 'create' | 'update' | 'delete'; content?: string };
 type Snapshot = Record<string, string>;
 
@@ -28,7 +28,7 @@ export class BrowserWorkspace {
         const previous = this.files;
         this.files = await readSources(this.database);
         this.onRegistry(sourcePages(this.files));
-        this.onChange(previous, this.files);
+        this.onChange(Object.fromEntries(Object.entries(previous).filter(([file]) => isHomeSource(file))), Object.fromEntries(Object.entries(this.files).filter(([file]) => isHomeSource(file))));
       });
       this.writes = refresh.catch(error => this.onStatus(String(error)));
     });
@@ -37,7 +37,7 @@ export class BrowserWorkspace {
     this.onStatus('Local workspace ready');
   }
 
-  listFiles() { return Object.keys(this.files).filter(file => !isCorePageSource(file)).sort(); }
+  listFiles() { return Object.keys(this.files).filter(isHomeSource).sort(); }
   readFile(file: string) { return this.files[file]; }
   writeFile(file: string, content: string) {
     return this.change([{ path: file, type: Object.hasOwn(this.files, file) ? 'update' : 'create', content }]);
@@ -46,15 +46,16 @@ export class BrowserWorkspace {
     return this.change([{ path: file, type: 'create', content }], true);
   }
   removeFile(file: string) { return this.change([{ path: file, type: 'delete' }]); }
-  renameFile(from: string, to: string) {
+  async renameFile(from: string, to: string) {
+    assertHomeFile(from, 'rename');
+    assertHomeFile(to, 'rename');
     return this.change([{ path: to, type: 'create', content: this.files[from] }, { path: from, type: 'delete' }], true);
   }
 
   private change(changes: FileChange[], exclusiveCreate = false) {
     const operation = this.writes.then(async () => {
       for (const change of changes) {
-        if (isCorePageSource(change.path)) throw new Error('Home is a core page');
-        if (!change.path || change.path.includes('\\') || change.path.split('/').some(part => !part || part === '.' || part === '..')) throw new Error('Invalid source path');
+        assertHomeFile(change.path, change.type === 'delete' ? 'delete' : 'write');
       }
       const transaction = this.database.transaction(['workspace', 'modules', 'revisions'], 'readwrite');
       const completion = transactionDone(transaction);
@@ -125,7 +126,7 @@ export class FilesystemWorkspace implements EditorWorkspace {
     await this.refresh();
     this.connect();
   }
-  listFiles() { return Object.keys(this.files).filter(file => !isCorePageSource(file)).sort(); }
+  listFiles() { return Object.keys(this.files).filter(isHomeSource).sort(); }
   readFile(file: string) { return this.files[file]; }
   writeFile(file: string, content: string) {
     return this.enqueue(() => {
@@ -152,6 +153,8 @@ export class FilesystemWorkspace implements EditorWorkspace {
     return task;
   }
   private async edit(edit: { type: string; path: string; to?: string; content?: string; expected: string | null }) {
+    assertHomeFile(edit.path, edit.type === 'rename' ? 'rename' : edit.type === 'delete' ? 'delete' : 'write');
+    if (edit.to) assertHomeFile(edit.to, 'rename');
     const response = await fetch('/__filesystem-edit', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(edit) });
     const result = await response.json();
     if (!response.ok) {

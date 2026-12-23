@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import Home from './pages/home';
 import { connectHMR, loadPage, type PageUpdate } from '../hmr/client';
 
 import type { PageRoute } from './routes';
@@ -15,7 +14,6 @@ export function App() {
   const [error, setError] = useState<string>();
   const workspace = document.documentElement.dataset.sourceMode === 'indexeddb';
   const route = path.startsWith('/workspace-preview') ? path.slice('/workspace-preview'.length) || '/' : path;
-  const isHome = route === '/';
   const pageName = pages.find(page => page.route === route)?.name;
   const active = useRef(pageName);
   active.current = pageName;
@@ -92,16 +90,8 @@ export function App() {
       });
   }, [pageName, workspace]);
 
-  function navigate(event: React.MouseEvent<HTMLElement>, destination: string) {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-    event.preventDefault();
-    const next = path.startsWith('/workspace-preview') ? '/workspace-preview' + destination : destination;
-    history.pushState({}, '', next);
-    setPath(next);
-  }
-
   return <>
-    <main>{isHome ? <Home pages={pages} onNavigate={navigate} preview={path.startsWith('/workspace-preview')} /> : pageName && page ? <page.Component key={page.revision} /> : pageName ? <p>Loading page…</p> : <p>Page not found</p>}</main>
+    <main>{pageName && page ? <page.Component key={page.revision} /> : pageName ? <p>Loading page…</p> : <p>Page not found</p>}</main>
     {error && <pre role="alert" style={{ position: 'fixed', inset: 'auto 0 0', margin: 0, padding: 20, color: '#fff', background: '#901d25', whiteSpace: 'pre-wrap' }}>{error}</pre>}
   </>;
 }

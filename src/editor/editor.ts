@@ -2,7 +2,7 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import 'monaco-editor/esm/vs/language/typescript/monaco.contribution';
 import 'monaco-editor/esm/vs/language/css/monaco.contribution';
 import './editor.css';
-import { isPageName, type PageRoute } from '../core/routes';
+import { HOME_ENTRY } from '../core/page-source';
 import { BrowserWorkspace, FilesystemWorkspace, type EditorWorkspace } from './workspace';
 
 (globalThis as typeof globalThis & { MonacoEnvironment: { getWorker: (_: string, label: string) => Worker } }).MonacoEnvironment = {
@@ -39,16 +39,16 @@ void fetch('/editor-assets/library-types.json')
   .catch(error => console.error('Could not load shared library types', error));
 
 const root = document.getElementById('editor-root')!;
-root.innerHTML = `<header><strong>Wisp Editor</strong><span id="status" role="status">Opening workspace…</span><a href="/">Open preview</a></header>
-<div class="workspace"><aside><div class="files-heading"><strong>Files</strong></div><div class="file-actions"><button id="create-page" disabled>New Page</button><button id="create" disabled>New File</button></div><div id="files"></div></aside>
-<section class="source"><div class="toolbar"><span id="filename">Select a file</span><button id="resolve">Resolve conflict</button><button id="rename">Rename</button><button id="delete">Delete</button></div><div id="code"></div></section>
-<section class="preview"><div class="toolbar">Live preview <select id="route"><option value="/">Home (core)</option></select></div><iframe title="Live page preview" src="about:blank"></iframe></section></div>`;
+root.innerHTML = `<header><strong>Wisp Editor</strong><span id="status" role="status">Opening workspace…</span><a href="/">Home</a></header>
+<div class="workspace"><aside><div class="files-heading"><strong>Files</strong></div><div class="file-actions"><button id="create" disabled>New File</button></div><div id="files"></div></aside>
+<section class="source"><div class="toolbar"><span id="filename">Select a file</span><button id="resolve">Resolve conflict</button><button id="rename" disabled>Rename</button><button id="delete" disabled>Delete</button></div><div id="code"></div></section>
+<section class="preview"><div class="toolbar">Live preview</div><iframe title="Live page preview" src="about:blank"></iframe></section></div>`;
 const status = document.getElementById('status')!;
 const files = document.getElementById('files')!;
 const configuration = await fetch('/__source-mode').then(response => response.json());
 const filesystem = configuration.mode === 'filesystem';
 const onStatus = (message: string) => { status.textContent = message; };
-const workspace: EditorWorkspace = filesystem ? new FilesystemWorkspace(onStatus, syncModels, updateRoutes) : new BrowserWorkspace(onStatus, updateRoutes, syncModels);
+const workspace: EditorWorkspace = filesystem ? new FilesystemWorkspace(onStatus, syncModels) : new BrowserWorkspace(onStatus, undefined, syncModels);
 let updatingModels = false;
 const conflicts = new Set<string>();
 const editor = monaco.editor.create(document.getElementById('code')!, { theme: 'vs-dark', automaticLayout: true, minimap: { enabled: false }, fontSize: 14 });
@@ -58,6 +58,9 @@ const language = (file: string) => file.endsWith('.css') ? 'css' : /\.jsx?$/.tes
 
 function renderFiles() {
   files.replaceChildren();
+  const canModify = !!active && active !== HOME_ENTRY;
+  (document.getElementById('rename') as HTMLButtonElement).disabled = !canModify;
+  (document.getElementById('delete') as HTMLButtonElement).disabled = !canModify;
   for (const file of workspace.listFiles()) {
     const button = document.createElement('button');
     button.textContent = file;
@@ -131,23 +134,8 @@ document.getElementById('resolve')!.onclick = async () => {
     } else forget(file);
   }
 };
-document.getElementById('create-page')!.onclick = async () => {
-  const name = prompt('Page name');
-  if (name === null) return;
-  try {
-    if (!isPageName(name)) throw new Error('Use a valid, non-reserved page name with letters, digits, underscores or hyphens');
-    const file = name + '/index.tsx';
-    if (workspace.listFiles().includes(file)) throw new Error('Page already exists: ' + name);
-    const source = `export default function Page() {
-  return <h1>{${JSON.stringify(name)}}</h1>;
-}
-`;
-    await workspace.createFile(file, source);
-    open(file);
-  } catch (error) { status.textContent = String(error); }
-};
 document.getElementById('create')!.onclick = async () => {
-  const file = prompt('Workspace-relative file path', 'page/index.tsx');
+  const file = prompt('Workspace-relative file path', 'home/NewComponent.tsx');
   if (!file) return;
   try {
     if (workspace.listFiles().includes(file)) throw new Error('File already exists');
@@ -156,7 +144,7 @@ document.getElementById('create')!.onclick = async () => {
   } catch (error) { status.textContent = String(error); }
 };
 document.getElementById('rename')!.onclick = async () => {
-  if (!active) return;
+  if (!active || active === HOME_ENTRY) return;
   const old = active;
   const next = prompt('New file path', old);
   if (!next || next === old) return;
@@ -164,29 +152,16 @@ document.getElementById('rename')!.onclick = async () => {
   catch (error) { status.textContent = String(error); }
 };
 document.getElementById('delete')!.onclick = async () => {
-  if (!active || !confirm('Delete ' + active + '?')) return;
+  if (!active || active === HOME_ENTRY || !confirm('Delete ' + active + '?')) return;
   const file = active;
   try { await workspace.removeFile(file); forget(file); }
   catch (error) { status.textContent = String(error); }
 };
-const routeSelect = document.getElementById('route') as HTMLSelectElement;
-function updateRoutes(pages: PageRoute[]) {
-  const selected = routeSelect.value;
-  routeSelect.replaceChildren(new Option('Home (core)', '/'));
-  for (const page of pages) routeSelect.add(new Option(page.name, page.route));
-  routeSelect.value = pages.some(page => page.route === selected) ? selected : '/';
-  if (selected !== routeSelect.value) document.querySelector('iframe')!.src = '/workspace-preview' + routeSelect.value;
-}
-routeSelect.onchange = event => {
-  document.querySelector('iframe')!.src = '/workspace-preview' + (event.target as HTMLSelectElement).value;
-};
 workspace.initialize().then(() => {
-  routeSelect.value = '/';
-  document.querySelector('iframe')!.src = '/workspace-preview' + routeSelect.value;
+  document.querySelector('iframe')!.src = '/workspace-preview/';
   for (const file of workspace.listFiles()) modelFor(file);
-  (document.getElementById('create-page') as HTMLButtonElement).disabled = false;
   (document.getElementById('create') as HTMLButtonElement).disabled = false;
-  const first = workspace.listFiles()[0];
+  const first = workspace.listFiles().includes(HOME_ENTRY) ? HOME_ENTRY : workspace.listFiles()[0];
   if (first) open(first);
   else renderFiles();
 }).catch(error => { status.textContent = String(error); });

@@ -3,21 +3,25 @@
 - load each hot-reloadable @Page on demand through @Router using native ES modules
 - @Core supplies shared APIs and runtime dependencies
 @Page
-- source under src/pages/<name>/ with index.tsx as entry point
+- source under src/pages/home/ with index.tsx as the required entry point
 - may contain local components, hooks, styles and utilities
 - may import core and its own local modules only
 - use the same React instance as core
 @PageRegistry
-- discover pages using each page folder containing index.tsx
+- expose only the fixed home page and root route /
+- discover Home using home/index.tsx
 - indexeddb mode -> read the user's local IndexedDB source entries directly
 - filesystem mode -> read source entries from the backend filesystem source provider
-- page folder name determines route /<name>
-- page creation or deletion -> update available routes through local workspace notifications in indexeddb mode or backend notifications in filesystem mode
+- home -> route /
+- source initialization and changes -> update the registry through local or backend notifications
 - keep the registry scoped to the selected source workspace
-- use the same registry for Home, the editor preview and routing
+- use the same registry for the editor preview and routing
 @Router
 - use @PageRegistry to resolve page routes dynamically without rebuilding core
-- route / renders the Home page bundled in @Core
+- route / renders the hot-reloadable page at src/pages/home/index.tsx
+- route /editor opens the source editor
+- provide a link to /editor from the starter Home page
+- other application page routes are unavailable
 - dynamically import the registered page on navigation
 - indexeddb mode -> load the compatible compiled page revision from the user's IndexedDB or request compilation when needed
 - deleted or unknown route -> page not found

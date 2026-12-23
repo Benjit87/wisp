@@ -2,26 +2,19 @@
 - load @Core once and reuse across page navigation and updates
 @Core [./scripts/build-core.mjs][8] [./src/hmr/server.ts][16]
 - Source resides under src/core/.
+- Provide a private personal application without authentication. Use browser-local storage in the deployed application and require the user to supply their own API key for AI integrations.
 - Run npm run build ahead of server startup to invoke esbuild build() with bundling enabled, ESM format and code splitting disabled. Write a single JavaScript bundle to dist/core.js.
 - The development server reads the existing dist/core.js artifact and serves its contents without running the core build. If the artifact is missing, report that npm run build is required.
-- Bundle the app shell, routing, shared components, hooks, runtime, React and all supported npm dependencies. Include @Home in core.js and render it directly at route /.
+- Bundle the app shell, routing, shared components, hooks, runtime, React and all supported npm dependencies. Expose the personal Home page and editor as the application screens.
 - Explicitly export the shared APIs that pages may consume, including React, React DOM and the JSX runtime functions.
 - Serve the generated core.js at a stable browser-resolvable URL for the lifetime of the core build; use a content-derived version in its URL for long-lived browser caching.
 - The frontend imports the core through this URL and keeps the same module instance across navigation and hot reloads.
 - Resolve supported core and npm imports to corresponding named exports from core.js, including default, namespace and generated JSX-runtime imports. Reject imports for APIs that core does not export.
 - When supported dependencies export conflicting names, use an explicit export alias mapping.
 - All page imports of React, its JSX runtime and React DOM resolve to the same module instances used by core.
-- Keep core independent of hot-reloadable modules under src/pages/. The router renders bundled Home directly and identifies hot-reloadable pages by module URL or a lazy loader. Core page edits require a core rebuild.
+- Keep core independent of hot-reloadable modules under src/pages/. The router identifies the hot-reloadable Home page by its module URL. Core page edits require a core rebuild.
 - Reuse core output across page edits and navigation. Adding an npm dependency requires a new core build.
 - %assumptions
   - The npm dependency and public core export sets are configured when core is built.
   - A versioned URL for core.js remains stable until the core bundle is rebuilt.
   - Core changes require an explicit rebuild, server restart and browser reload. Dynamic page discovery and registry updates do not require a core rebuild.
-@Home [./src/core/pages/home/index.tsx][7]
-- The Home React page resides under src/core/pages/home/ with index.tsx as its entry point.
-- Render Home directly from the prebuilt core bundle for route /.
-- Build the Home page using Ant Design components from the registered shared library.
-- Render a horizontal Ant Design menu across the top of the Home page with the title Project Wisp.
-- Include an Editor menu item linking to /editor.
-- Render the bundled Dashboard defined in dashboard.human in the content area below the menu and update the available page list from runtime registry notifications without rebuilding core.
-- Changes to the Home page require rebuilding core, restarting the application and reloading the browser.

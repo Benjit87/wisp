@@ -24,7 +24,7 @@
 - return compiled ES modules, entry module identity, source revision and compilation diagnostics to the requesting browser
 - resolve imports within the submitted page snapshot or the shared prebuilt core
 @ModuleServer
-- select exactly one source provider type at application startup using WISP_SOURCE_PROVIDER
+- select exactly one source provider type at application startup using WISP_SOURCE_PROVIDER; default to indexeddb
 - WISP_SOURCE_PROVIDER=filesystem -> @FileSystemSourceProvider
 - WISP_SOURCE_PROVIDER=indexeddb -> @BrowserSourceProvider
 - filesystem mode -> subscribe to filesystem source change events and publish HMR updates

@@ -2,8 +2,10 @@
 - load @Core once and reuse across page navigation and updates
 @Core
 - source under src/core/
+- private personal application without authentication
+- use browser-local storage and bring-your-own-key AI
 - includes React, npm dependencies, shared components, hooks, runtime, app shell and routing
-- includes @Home as a bundled core page
+- expose the personal Home page and editor only
 - npm run build uses esbuild build() to generate a single JavaScript ES module core.js ahead of time
 - serve the generated core.js file directly from build output
 - serve core.js via a stable URL for the lifetime of the core build
@@ -13,11 +15,3 @@
 - never import hot-reloadable pages under src/pages/
 - core page edits require rebuilding core
 - adding a new npm dependency requires rebuilding core
-@Home
-- React page under src/core/pages/home/ with index.tsx as entry point
-- route / renders directly from the core bundle
-- use ant design
-- use a horizontal Ant Design menu at the top with title Project Wisp
-- provide an Editor menu item linking to /editor
-- render the bundled Dashboard defined in dashboard.human in the content area below the menu
-- display available pages and update the list without rebuilding core

@@ -1,5 +1,5 @@
 import { discoverPageRoutes } from '../core/routes';
-import { isCorePageSource } from '../core/page-source';
+import { HOME_ENTRY, isHomeSource } from '../core/page-source';
 
 export type SourceSnapshot = Record<string, string>;
 export type LocalEvent = { type: 'sources'; pages: string[] } | { type: 'compiled'; page: string; coreVersion: string; sourceRevision: string; url?: string; error?: string };
@@ -56,7 +56,11 @@ export async function readSources(database?: IDBDatabase): Promise<SourceSnapsho
   const db = database ?? await openDatabase();
   try {
     const saved = await resultOf(db.transaction('workspace').objectStore('workspace').get('files')) as SourceSnapshot | undefined;
-    if (saved) return saved;
+    // Replace the previous, untouched starter so existing workspaces receive the new editor link.
+    // Any user-authored Home source is preserved.
+    const legacyStarter = saved && Object.hasOwn(saved, HOME_ENTRY) &&
+      await revisionOf({[HOME_ENTRY]: saved[HOME_ENTRY]}) === 'f772fd757173eeb682474a2d4c323f5028c6b414705b4d601ff7f1a8986a890b';
+    if (saved && Object.hasOwn(saved, HOME_ENTRY) && !legacyStarter) return saved;
     const response = await fetch('/__workspace-template');
     if (!response.ok) throw new Error('Could not load workspace template');
     const files: SourceSnapshot = await response.json();
@@ -65,14 +69,19 @@ export async function readSources(database?: IDBDatabase): Promise<SourceSnapsho
     const completion = transactionDone(transaction);
     const store = transaction.objectStore('workspace');
     const existing = await resultOf(store.get('files')) as SourceSnapshot | undefined;
-    if (!existing) store.put(files, 'files');
+    const next = {...files, ...existing};
+    const replaceStarter = legacyStarter && existing?.[HOME_ENTRY] === saved?.[HOME_ENTRY];
+    if (replaceStarter) next[HOME_ENTRY] = files[HOME_ENTRY];
+    const changed = !existing || !Object.hasOwn(existing, HOME_ENTRY) || replaceStarter;
+    if (changed) store.put(next, 'files');
     await completion;
-    return existing ?? files;
+    if (changed) publishLocal({type:'sources', pages:['home']});
+    return next;
   } finally { if (!database) db.close(); }
 }
 
 export function sourcePages(files: SourceSnapshot) {
-  return discoverPageRoutes(Object.keys(files).filter(file => !isCorePageSource(file)));
+  return discoverPageRoutes(Object.keys(files).filter(isHomeSource));
 }
 
 export function pageSnapshot(files: SourceSnapshot, page: string) {

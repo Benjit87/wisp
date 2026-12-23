@@ -2,9 +2,12 @@
 - import hmr.human
 - manage page sources through @BrowserWorkspace
 @BrowserWorkspace
-- use the application source mode configured by environment flag WISP_SOURCE_PROVIDER
+- use IndexedDB for the deployed application and allow filesystem mode for local development through WISP_SOURCE_PROVIDER
 - indexeddb and filesystem source modes are mutually exclusive for the running application
 - expose the same file operations to the editor and programmatic callers in either mode
+- initialize home/index.tsx from the starter template when missing and preserve previously saved Home source
+- restrict file operations to home/ and protect the required entry from deletion or renaming
+- preserve existing local files outside home/ while excluding them from the editor, routes and compilation
 - %indexedDB
   - use @BrowserSourceProvider
   - persist each user's page source files, compiled ES modules and revision metadata in local IndexedDB using workspace-relative paths

@@ -1,4 +1,5 @@
 import { openDatabase, resultOf } from './local-storage';
+import { HOME_PAGE } from '../core/page-source';
 
 type FetchEvent = Event & { request: Request; respondWith(response: Promise<Response>): void };
 type ExtendableEvent = Event & { waitUntil(promise: Promise<unknown>): void };
@@ -13,6 +14,9 @@ worker.addEventListener('fetch', event => {
   (event as FetchEvent).respondWith((async () => {
     const database = await openDatabase();
     try {
+      if (!url.pathname.startsWith('/__local-modules/' + HOME_PAGE + '/')) {
+        return new Response('Unknown local module', {status:404});
+      }
       const code = await resultOf(database.transaction('modules').objectStore('modules').get(url.pathname + url.search));
       return typeof code === 'string'
         ? new Response(code, {headers:{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store'}})

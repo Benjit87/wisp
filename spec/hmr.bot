@@ -33,7 +33,7 @@
 - Use @SourceProvider for all page source reads, directory listings and import resolution. Subscribe to filesystem change events in filesystem mode. In IndexedDB mode, receive compilation requests initiated by browser-local source changes.
 - Maintain the filesystem compiler and its revision cache in filesystem mode. In IndexedDB mode, compile the submitted page snapshot with request-scoped compiler state and return the complete output for local storage.
 - Reuse the same compilation and HMR pipeline for both providers and share the prebuilt core bundle across workspaces.
-- %watch [./src/hmr/server.ts][180] [./src/editor/workspace.ts][10]
+- %watch [./src/hmr/server.ts][181] [./src/editor/workspace.ts][10]
   - In filesystem mode subscribe to provider events for source additions, edits and removals and group related events by page.
   - In IndexedDB mode the browser groups persisted workspace changes by the owning page directory, debounces them and sends each affected page snapshot to the compilation API.
 - %transform [./src/hmr/compiler.ts][85]
@@ -47,7 +47,7 @@
   - The browser persists module bodies, entry identities and source/core revision metadata in IndexedDB and reuses compatible unchanged module URLs.
   - Publish a successful page revision atomically after validating its complete outputs; retain the previous successful revision after a failure.
   - Serve browser-local versioned module URLs from IndexedDB using a Service Worker scoped to the application's local compiled-module URL path.
-- %notify [./src/hmr/server.ts][49] [./src/editor/local-compiler.ts][23]
+- %notify [./src/hmr/server.ts][49] [./src/editor/local-compiler.ts][24]
   - In filesystem mode send WebSocket update notifications and compilation diagnostics.
   - In IndexedDB mode the compilation response returns modules or diagnostics to the requesting browser; after persisting the successful result, notify local subscribers and same-origin tabs.
   - Ignore stale responses for deleted pages or superseded source/core revisions. Keep the last successful revision accessible to the browser.
@@ -55,14 +55,14 @@
 - %initialize [./src/core/refresh.ts][3]
   - Initialize the React Refresh runtime in core before loading any page.
   - Instrument page modules with React Refresh component registration and signature tracking as part of transformation.
-- %update [./src/core/router.tsx][27]
+- %update [./src/core/router.tsx][25]
   - Receive server update notifications in filesystem mode or locally published compiled revision notifications in IndexedDB mode. Dynamically import revisioned URLs to bypass the native browser module cache.
   - Propagate updates through dependent page modules until reaching a compatible React Refresh boundary.
   - Apply a React Refresh after all modules in the update have been evaluated.
   - Preserve compatible component state and remount components when their signatures are incompatible.
   - If a change cannot be accepted at a refresh boundary, remount the affected page without reloading the browser or core.
   - Apply stylesheet updates without reloading the page.
-- %recover [./src/core/router.tsx][29]
+- %recover [./src/core/router.tsx][27]
   - On compilation failure retain the currently rendered successful page revision.
   - Display an error overlay showing the affected file, line and diagnostic message.
   - When a subsequent revision succeeds, clear the relevant overlay and apply the update.
@@ -72,5 +72,5 @@
   - Source file deletion that breaks a page import is handled as a compilation failure.
   - The client supplies the page name, complete page source snapshot and source/core revision for each IndexedDB compilation request. No backend browser workspace session is needed.
   - A compatible browser supports Service Workers and IndexedDB on localhost or another secure origin.
-  - Default WISP_SOURCE_PROVIDER to filesystem when unset and fail startup on unsupported values.
+  - Default WISP_SOURCE_PROVIDER to indexeddb when unset and fail startup on unsupported values.
   - In IndexedDB mode, existing initial page templates may be read once for workspace initialization; they are never watched or used as the active compilation source.

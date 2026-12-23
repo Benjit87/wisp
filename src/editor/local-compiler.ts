@@ -1,3 +1,4 @@
+import { isPageName } from '../core/routes';
 import { pageSnapshot, publishLocal, readRevision, readSources, revisionOf, storeCompilation } from './local-storage';
 
 const inFlight = new Map<string, Promise<{url?: string; error?: string}>>();
@@ -21,6 +22,7 @@ export async function ensureModuleWorker() {
 }
 
 export async function compileLocalPage(page: string): Promise<{url?: string; error?: string}> {
+  if (!isPageName(page)) return {error:'Page not found'};
   const files = pageSnapshot(await readSources(), page);
   if (!Object.hasOwn(files, page + '/index.tsx')) return {error:'Page not found'};
   const sourceRevision = await revisionOf(files);

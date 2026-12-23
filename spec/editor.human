@@ -6,16 +6,12 @@
 - use Monaco Editor for TypeScript, JSX, JavaScript and CSS source editing
 - use the source mode configured by the application
 - list workspace files and open selected files from the active source
-- list hot-reloadable pages under src/pages/ only; Home is a bundled core page
-- create, edit, rename and delete files within the workspace
-- %createPage
-  - provide a New Page button separate from creating a file
-  - ask for the page name and validate it against available route names
-  - create <page>/index.tsx through the active workspace source mode with a minimal default React component
-  - reject duplicate or reserved page names
-  - open the new entry file in the editor
-  - page creation -> update available routes and Home through the page registry
+- list and edit files within home/ only
+- allow creating, editing, renaming and deleting page-local dependency files
+- hide New Page and reject creation of any additional page
+- protect home/index.tsx from deletion or renaming while allowing source edits
 - support TypeScript syntax highlighting, autocomplete and diagnostics
 - save source changes automatically through the workspace's active source mode
 - debounce compilation requests while typing
 - display the live page preview and compilation diagnostics
+- provide a link to / to open the personal Home page

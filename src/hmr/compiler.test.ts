@@ -77,19 +77,20 @@ test('ModuleCompiler compiles a page and publishes consistent hot reload revisio
 test('stateless browser compilation returns stable module revisions for unchanged dependencies', async () => {
   const { compileBrowserPage } = await import('./workspaces');
   const source = (label: string) => ({
-    'dashboard/index.tsx': "import { Label } from './Label'; import { x } from './constant'; export default function Dashboard() { return <Label count={x} />; }",
-    'dashboard/Label.tsx': 'export function Label({count}: {count:number}) { return <p>' + label + ' {count}</p>; }',
-    'dashboard/constant.ts': 'export const x = 1;',
+    'home/index.tsx': "import { Label } from './Label'; import { x } from './constant'; export default function Dashboard() { return <Label count={x} />; }",
+    'home/Label.tsx': 'export function Label({count}: {count:number}) { return <p>' + label + ' {count}</p>; }',
+    'home/constant.ts': 'export const x = 1;',
   });
-  const first = await compileBrowserPage('dashboard', source('First'), 'core-a');
-  const second = await compileBrowserPage('dashboard', source('Second'), 'core-a');
+  const first = await compileBrowserPage('home', source('First'), 'core-a');
+  const second = await compileBrowserPage('home', source('Second'), 'core-a');
   assert.notEqual(first.entry, second.entry);
   const constant = (result: typeof first) => Object.keys(result.modules).find(url => url.includes('/constant.ts?'));
   assert.equal(constant(first), constant(second));
-  assert.match(first.modules[first.entry!], /__local-modules\/dashboard\/Label/);
+  assert.match(first.modules[first.entry!], /__local-modules\/home\/Label/);
   assert.match(second.modules[second.entry!], /__shared\/jsx-runtime.js\?v=core-a/);
-  assert.deepEqual(await compileBrowserPage('dashboard', source('First'), 'core-a'), first);
-  await assert.rejects(compileBrowserPage('dashboard', {...source('First'), 'other/index.tsx': ''}, 'core-a'), /escapes requested page/);
+  assert.deepEqual(await compileBrowserPage('home', source('First'), 'core-a'), first);
+  await assert.rejects(compileBrowserPage('home', {...source('First'), 'other/index.tsx': ''}, 'core-a'), /escapes requested page/);
+  await assert.rejects(compileBrowserPage('other', {'other/index.tsx': ''}, 'core-a'), /Invalid page name/);
 });
 
 test('filesystem provider writes, renames and deletes contained source files with conflict detection', async t => {
@@ -125,12 +126,17 @@ test('compiler resolves registered library exports and rejects unknown exports',
   assert.equal(compiler.getEntry('home'), entry);
 });
 
-test('page registry tracks source entry creation and deletion independently per workspace', async () => {
+test('page registry exposes only Home and protects its entry', async () => {
   const { discoverPageRoutes, isPageName } = await import('../core/routes');
-  assert.equal(isPageName('my-page'), true);
-  for (const name of ['', 'home', 'editor', 'workspace-preview', '../escape', 'folder/page', 'two words']) assert.equal(isPageName(name), false);
-  const files = ['home/index.tsx', 'draft/component.tsx', 'editor/index.tsx'];
-  assert.deepEqual(discoverPageRoutes(files), []);
-  assert.deepEqual(discoverPageRoutes([...files, 'dashboard/index.tsx']), [{name:'dashboard', route:'/dashboard'}]);
-  assert.deepEqual(discoverPageRoutes(files), []);
+  const { assertHomeFile } = await import('../core/page-source');
+  assert.equal(isPageName('home'), true);
+  for (const name of ['', 'tables', 'backoffice', 'editor', '../escape']) assert.equal(isPageName(name), false);
+  assert.deepEqual(discoverPageRoutes(['home/index.tsx', 'tables/index.tsx']), [{name:'home', route:'/'}]);
+  assert.deepEqual(discoverPageRoutes(['tables/index.tsx']), []);
+  assert.doesNotThrow(() => assertHomeFile('home/index.tsx', 'write'));
+  assert.doesNotThrow(() => assertHomeFile('home/component.tsx', 'delete'));
+  assert.throws(() => assertHomeFile('home/index.tsx', 'delete'), /cannot be deleted or renamed/);
+  assert.throws(() => assertHomeFile('home/index.tsx', 'rename'), /cannot be deleted or renamed/);
+  assert.throws(() => assertHomeFile('tables/index.tsx', 'write'), /Only files within home/);
+  assert.throws(() => assertHomeFile('home/../tables/index.tsx', 'write'), /Only files within home/);
 });

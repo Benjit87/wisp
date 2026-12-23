@@ -1,5 +1,5 @@
-import { discoverPageRoutes } from '../core/routes';
-import { isCorePageSource } from '../core/page-source';
+import { discoverPageRoutes, isPageName } from '../core/routes';
+import { assertHomeFile, isHomeSource } from '../core/page-source';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -10,7 +10,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { ModuleCompiler } from './compiler';
 import { aliases, configureLibraries, type LibraryManifest } from './shared';
 
-const sourceMode = process.env.WISP_SOURCE_PROVIDER ?? 'filesystem';
+const sourceMode = process.env.WISP_SOURCE_PROVIDER ?? 'indexeddb';
 if (sourceMode !== 'filesystem' && sourceMode !== 'indexeddb') throw new Error('Invalid WISP_SOURCE_PROVIDER: ' + sourceMode);
 const filesystemMode = sourceMode === 'filesystem';
 const coreCode = await readFile('dist/core.js', 'utf8').catch(cause => {
@@ -47,7 +47,7 @@ const broadcast = (message: object) => {
   }
 };
 function compile(page: string) {
-  if (isCorePageSource(page)) return Promise.resolve();
+  if (!isPageName(page)) return Promise.resolve();
   const task = (pending.get(page) ?? Promise.resolve()).then(async () => {
     try {
       if (!(await filesystemRegistry()).pages.some(entry => entry.name === page)) { errors.delete(page); return; }
@@ -96,7 +96,7 @@ const server = createServer(async (request, response) => {
   if (filesystemMode && url.pathname === '/__filesystem-files') {
     try {
       const files = await filesystem!.listFiles('');
-      const sources = Object.fromEntries(await Promise.all(files.filter(file => !isCorePageSource(file) && /\.(tsx?|jsx?|css)$/.test(file)).map(async file => [file, await filesystem!.readFile(file)])));
+      const sources = Object.fromEntries(await Promise.all(files.filter(file => isHomeSource(file) && /\.(tsx?|jsx?|css)$/.test(file)).map(async file => [file, await filesystem!.readFile(file)])));
       return send(200, JSON.stringify(sources), 'application/json');
     } catch (error) { return send(400, JSON.stringify({error: String(error)}), 'application/json'); }
   }
@@ -106,7 +106,8 @@ const server = createServer(async (request, response) => {
       const chunks: Buffer[] = [];
       for await (const chunk of request) chunks.push(Buffer.from(chunk));
       const edit = JSON.parse(Buffer.concat(chunks).toString());
-      if (isCorePageSource(edit.path) || (edit.to && isCorePageSource(edit.to))) throw new Error('Home is a core page');
+      assertHomeFile(edit.path, edit.type === 'rename' ? 'rename' : edit.type === 'delete' ? 'delete' : 'write');
+      if (edit.to) assertHomeFile(edit.to, 'rename');
       if (edit.type === 'write' && typeof edit.content === 'string' && (typeof edit.expected === 'string' || edit.expected === null)) await filesystem!.write(edit.path, edit.content, edit.expected);
       else if (edit.type === 'delete' && typeof edit.expected === 'string') await filesystem!.remove(edit.path, edit.expected);
       else if (edit.type === 'rename' && typeof edit.expected === 'string') await filesystem!.rename(edit.path, edit.to, edit.expected);
@@ -118,7 +119,7 @@ const server = createServer(async (request, response) => {
   if (url.pathname === '/__workspace-template') {
     const template = new FileSystemSourceProvider();
     const files = await template.listFiles('');
-    const sources = Object.fromEntries(await Promise.all(files.filter(file => !isCorePageSource(file) && /\.(tsx?|jsx?|css)$/.test(file)).map(async file => [file, await template.readFile(file)])));
+    const sources = Object.fromEntries(await Promise.all(files.filter(file => isHomeSource(file) && /\.(tsx?|jsx?|css)$/.test(file)).map(async file => [file, await template.readFile(file)])));
     return send(200, JSON.stringify(sources), 'application/json');
   }
   if (url.pathname === '/__compile-page' && !filesystemMode && request.method === 'POST') {
@@ -178,11 +179,11 @@ wss.on('connection', async socket => {
 
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 filesystem?.watch(changes => {
-  broadcast({ type: 'source-changes', changes });
+  broadcast({ type: 'source-changes', changes: changes.filter(change => isHomeSource(change.path)) });
   void filesystemRegistry().then(broadcast).catch(console.error);
   for (const change of changes) {
     const page = change.path.split('/')[0];
-    if (!page || isCorePageSource(page)) continue;
+    if (!isPageName(page)) continue;
     clearTimeout(timers.get(page));
     timers.set(page, setTimeout(() => { timers.delete(page); void compile(page); }, 50));
   }

@@ -2,23 +2,24 @@
 - import core.human
 - load each hot-reloadable @Page on demand through @Router using native ES modules
 - @Core supplies shared APIs and runtime dependencies
-@Page [./src/hmr/compiler.ts][150]
-- Each hot-reloadable page resides under src/pages/<name>/ and exposes its React page component through index.tsx.
+@Page [./src/pages/home/index.tsx][3] [./src/hmr/compiler.ts][150]
+- The hot-reloadable page resides under src/pages/home/ and exposes its React page component through the required index.tsx entry.
 - Page folders may contain local components, hooks, utilities and styles.
 - Permit imports within the owning page, from core and from npm dependencies exposed by core.
 - Reject imports into another page folder and reuse the same React instance as core.
 @PageRegistry [./src/core/routes.ts][12] [./src/editor/local-storage.ts][55]
-- Discover dynamic pages by identifying top-level page folders containing index.tsx. In IndexedDB mode read the local browser source entries; in filesystem mode list backend source files.
-- Assign route /<name> from the page folder name and exclude bundled or reserved application routes.
-- In filesystem mode send the initial registry and broadcast route changes on source creation or deletion. In IndexedDB mode read the registry directly from local source files and notify same-origin subscribers after file operations commit.
+- Discover Home by locating home/index.tsx. In IndexedDB mode read the local browser source entries; in filesystem mode list backend source files.
+- Recognize only home/index.tsx, mapping its page name home to route /. Other existing source folders remain outside the available registry.
+- In filesystem mode send the initial registry and broadcast route changes on source initialization or changes. In IndexedDB mode read the registry directly from local source files and notify same-origin subscribers after file operations commit.
 - Keep filesystem and IndexedDB workspace registries scoped to their configured source mode and workspace identity.
-- Use the same registry data for Home, editor preview options and route resolution.
+- Use the same registry data for the editor preview and route resolution.
 @Router [./src/core/router.tsx][10]
-- Resolve dynamic routes through @PageRegistry and render the bundled Home component from @Core for route /.
+- Resolve application routes through @PageRegistry. Route / renders the hot-reloadable Home entry from src/pages/home/index.tsx. Route /editor serves the browser source editor. The starter Home page provides a link to /editor.
+- Reject other application page routes.
 - Dynamically import the selected page's successful compiled revision on navigation without rebuilding core. In IndexedDB mode resolve the compatible entry module through local IndexedDB or request stateless compilation when needed; load it using the Service Worker module URL.
 - Remove deleted pages from the route registry and display Page not found for unknown or deleted routes.
 - %assumptions
-  - Valid dynamic page names use letters, digits, underscores and hyphens. Home, editor and workspace-preview are reserved.
+  - The application uses home as its fixed page name; editor and workspace-preview are reserved application routes.
   - The registry includes a page when its entry source exists; compilation diagnostics are reported during page loading.
   - Future navigation loads the latest successful page revision even if the page was inactive when it changed.
   - Page entry points provide a default React component export.
