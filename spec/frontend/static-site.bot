@@ -1,11 +1,11 @@
 # Static site [./scripts/build-static.ts][9]
 - package @StaticSite for the selected source mode
-@StaticSite [./scripts/build-static.ts][9] [./src/hmr/static.ts][10] [./worker/index.js][9] [./src/core/router.tsx][23]
+@StaticSite [./scripts/build-static.ts][9] [./src/hmr/static.ts][10] [./src/hmr/handler.ts][12] [./src/core/router.tsx][23]
 - Run npm run build:static to build core and emit dist/static/ for the selected source mode. Include index.html, editor HTML, /core.js, /__shared/*, /editor-assets/* and /llms.txt. Use the same core version in both HTML documents and the backend.
 - Serve /editor directly from editor HTML. Match assets and same-origin service routes before falling back to index.html for app navigation. Preserve query strings and service errors.
 - Export /__source-mode when fixed at build time and /__workspace-template when fixed in IndexedDB mode. Proxy dynamic values to Node.
 - In filesystem mode, proxy /__pages, /__page/*, /__modules/* and /__filesystem-* to Node and forward WebSocket upgrades for /__hmr. Read and save files in the server checkout. Import revisions announced over HMR without rebuilding static assets.
 - In IndexedDB mode, serve /wisp-module-worker.js at the origin root and resolve /__local-modules/* from browser storage. Persist edits and compiled revisions in IndexedDB. Send the page snapshot, source revision and core version to POST /__compile-page on the same origin through Node or a Cloudflare Worker.
-- For Workers, bind the static output to ASSETS and route GET /__health and POST /__compile-page to the Worker. Read the build mode and core version from /__source-mode. Return 503 for filesystem builds. Return the mode and core version without caching health responses.
+- Use the same TypeScript handler for health checks and browser compilation in Node and Workers. For Workers, bind the static output to ASSETS and route GET /__health and POST /__compile-page to the Worker. Read the build mode and core version from /__source-mode. Return 503 for filesystem builds. Return the mode and core version without caching health responses.
 - Return 409 for a stale core version and 422 for invalid snapshots or compilation errors. On success return the entry URL, compiled modules, source revision and core version.
 - Package a precompiled Home entry in the app HTML. If the health check fails or the mode or core version differs, show published Home at / with a backend connection notice. Preserve browser edits. Repeat the check every 15 seconds and resume live loading when the backend matches.

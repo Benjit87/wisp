@@ -4,7 +4,7 @@
 - npm run build:static packages app and editor HTML, core.js, shared modules, editor assets and llms.txt in dist/static/ for either source mode
 - include the module worker in IndexedDB mode and export fixed configuration and workspace templates when known at build time
 - serve /editor from editor HTML and fall back to app HTML for page routes
-- serve live services on the same origin through Node or a Cloudflare Worker
+- Node and Cloudflare Workers share a same-origin handler for /__health and /__compile-page
 - filesystem mode requires Node checkout access and WebSocket HMR
 - IndexedDB mode keeps edits in the browser and sends source snapshots to /__compile-page
 - Cloudflare Workers serve static assets and handle /__health and /__compile-page for IndexedDB mode

@@ -1,4 +1,3 @@
-import { transform } from 'esbuild';
 import { discoverPageRoutes, isPageName } from '../core/routes';
 import { assertHomeFile, isHomeSource } from '../core/page-source';
 import { createServer } from 'node:http';
@@ -6,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { FileSystemSourceProvider } from './source-provider';
-import { compileBrowserPage } from './workspaces';
+import { handleApi, isApiRoute } from './handler';
 import { WebSocketServer, WebSocket } from 'ws';
 import { ModuleCompiler } from './compiler';
 import { compilationError, type CompilationStatus } from '../editor/diagnostics';
@@ -14,7 +13,7 @@ import { EditorOperationError } from '../editor/source-operations';
 import { sourceMode, filesystemMode, coreVersion, coreCode, coreURL, sharedCode, html, editorHTML, workspaceTemplate } from './site';
 
 const filesystem = filesystemMode ? new FileSystemSourceProvider() : undefined;
-const compiler = filesystem ? new ModuleCompiler(filesystem, transform) : undefined;
+const compiler = filesystem ? new ModuleCompiler(filesystem) : undefined;
 const errors = new Map<string, string>();
 const pending = new Map<string, Promise<void>>();
 let filesystemStatus: CompilationStatus = {status:'idle', diagnostics:[]};
@@ -113,7 +112,15 @@ const server = createServer(async (request, response) => {
     const registry = filesystemMode ? await filesystemRegistry() : undefined;
     return send(registry ? 200 : 404, JSON.stringify(registry ?? {pages: [], needsSnapshot: true}), 'application/json');
   }
-  if (url.pathname === '/__health') return send(200, JSON.stringify({ mode: sourceMode, coreVersion }), 'application/json');
+  if (isApiRoute(url.pathname)) {
+    const result = await handleApi(url.pathname, request.method, async () => {
+      const chunks: Buffer[] = [];
+      for await (const chunk of request) chunks.push(Buffer.from(chunk));
+      return JSON.parse(Buffer.concat(chunks).toString());
+    }, { mode: sourceMode, coreVersion });
+    response.writeHead(result.status, Object.fromEntries(result.headers));
+    return response.end(await result.text());
+  }
   if (url.pathname === '/__source-mode') return send(200, JSON.stringify({ mode: sourceMode, coreVersion }), 'application/json');
   if (filesystemMode && url.pathname === '/__filesystem-files') {
     try {
@@ -162,22 +169,10 @@ const server = createServer(async (request, response) => {
     const sources = await workspaceTemplate();
     return send(200, JSON.stringify(sources), 'application/json');
   }
-  if (url.pathname === '/__compile-page' && !filesystemMode && request.method === 'POST') {
-    try {
-      const chunks: Buffer[] = [];
-      for await (const chunk of request) chunks.push(Buffer.from(chunk));
-      const input = JSON.parse(Buffer.concat(chunks).toString());
-      if (input.coreVersion !== coreVersion) return send(409, JSON.stringify({error:'Core build changed; reload the application'}), 'application/json');
-      const output = await compileBrowserPage(input.page, input.files, coreVersion, transform);
-      return send(200, JSON.stringify({...output, sourceRevision: input.sourceRevision, coreVersion}), 'application/json');
-    } catch (error) {
-      return send(422, JSON.stringify({error:String(error)}), 'application/json');
-    }
-  }
   if (url.pathname === '/wisp-module-worker.js' && !filesystemMode) {
     return send(200, await readFile('dist/module-worker.js', 'utf8'));
   }
-  if (url.pathname.startsWith('/__workspace-') || url.pathname.startsWith('/__local-modules/') || url.pathname === '/__compile-page' || url.pathname === '/wisp-module-worker.js') return send(404, 'Source mode unavailable');
+  if (url.pathname.startsWith('/__workspace-') || url.pathname.startsWith('/__local-modules/') || url.pathname === '/wisp-module-worker.js') return send(404, 'Source mode unavailable');
   if (url.pathname === '/core.js') {
     return send(url.pathname + url.search === coreURL ? 200 : 404, url.pathname + url.search === coreURL ? coreCode : 'Unknown core revision', 'text/javascript', true);
   }

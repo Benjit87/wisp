@@ -1,7 +1,7 @@
 import type { SourceProvider } from './browser-source';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import type { TransformOptions } from 'esbuild';
+import { transformScript } from './transform';
 import { parseSync, transformAsync } from '@babel/core';
 import { aliases, coreExports, sharedModules } from './shared';
 import refreshPlugin from 'react-refresh/babel';
@@ -34,9 +34,9 @@ function moduleURL(prefix: string, file: string, revision: number | string) {
 }
 
 function diagnostic(file: string, cause: unknown) {
-  const error = cause as { errors?: { text: string; location?: { line: number; column: number } }[]; message?: string };
-  const first = error.errors?.[0];
-  return new Error(first ? `${file}:${first.location?.line ?? 1}:${first.location?.column ?? 0}: ${first.text}` : `${file}: ${error.message ?? String(cause)}`);
+  const error = cause as { loc?: { line: number; column: number }; message?: string };
+  const location = error.loc ? `:${error.loc.line}:${error.loc.column}` : '';
+  return new Error(`${file}${location}: ${error.message ?? String(cause)}`);
 }
 
 async function resolveLocal(provider: SourceProvider, owner: string, importer: string, specifier: string) {
@@ -50,12 +50,9 @@ async function resolveLocal(provider: SourceProvider, owner: string, importer: s
   throw new Error('Cannot resolve ' + specifier);
 }
 
-export type SourceTransform = (source: string, options: TransformOptions) => Promise<{ code: string }>;
-
 export class ModuleCompiler {
   constructor(
     private readonly provider: SourceProvider,
-    private readonly transform: SourceTransform,
     private readonly prefix = '/__modules/',
     private readonly identity = '',
     private readonly contentVersion?: string,
@@ -97,26 +94,22 @@ export class ModuleCompiler {
     try {
       if (code === undefined) {
         if (file.endsWith('.css')) {
-          const result = await this.transform(source, { loader: 'css', sourcefile: file });
           code = `const id = ${JSON.stringify(this.identity + file)};
 let style = [...document.querySelectorAll('style[data-wisp]')].find(node => node.dataset.wisp === id);
 if (!style) { style = document.createElement('style'); style.dataset.wisp = id; document.head.append(style); }
-style.textContent = ${JSON.stringify(result.code)};
+style.textContent = ${JSON.stringify(source)};
 export default style;`;
         } else {
-          const result = await this.transform(source, {
-            loader: path.extname(file).slice(1) as 'ts' | 'tsx' | 'js' | 'jsx',
-            format: 'esm', jsx: 'automatic', sourcemap: 'inline', sourcefile: file,
-          });
+          const script = await transformScript(source, file);
           const relative = this.identity + file;
-          const refreshed = await transformAsync(result.code, {
+          const refreshed = await transformAsync(script, {
             filename: file, plugins: [[refreshPlugin, { skipEnvCheck: true }]],
             babelrc: false, configFile: false, sourceMaps: true,
           });
           code = `import { Refresh as __wispRefresh } from "@core";
 const $RefreshReg$ = (type, id) => __wispRefresh.register(type, ${JSON.stringify(relative + ':')} + id);
 const $RefreshSig$ = __wispRefresh.createSignatureFunctionForTransform;
-${refreshed?.code ?? result.code}`;
+${refreshed?.code ?? script}`;
           if (refreshed?.map) map = JSON.stringify({ ...refreshed.map, mappings: ';;;' + refreshed.map.mappings });
         }
       }

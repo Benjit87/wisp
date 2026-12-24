@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { isHomeSource } from '../core/page-source';
 import { FileSystemSourceProvider } from './source-provider';
-import { aliases, configureLibraries, type LibraryManifest } from './shared';
+import { aliases } from './shared';
+import './libraries';
 
 export const sourceMode = process.env.WISP_SOURCE_PROVIDER ?? 'indexeddb';
 if (sourceMode !== 'filesystem' && sourceMode !== 'indexeddb') throw new Error('Invalid WISP_SOURCE_PROVIDER: ' + sourceMode);
@@ -13,7 +14,6 @@ export const coreCode = await readFile('dist/core.js', 'utf8').catch(cause => {
   }
   throw cause;
 });
-configureLibraries(JSON.parse(await readFile('dist/libraries.json', 'utf8')) as LibraryManifest);
 export const coreVersion = createHash('sha256').update(coreCode).digest('hex').slice(0, 16);
 export const coreURL = '/core.js?v=' + coreVersion;
 
