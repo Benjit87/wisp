@@ -111,6 +111,7 @@ const server = createServer(async (request, response) => {
     const registry = filesystemMode ? await filesystemRegistry() : undefined;
     return send(registry ? 200 : 404, JSON.stringify(registry ?? {pages: [], needsSnapshot: true}), 'application/json');
   }
+  if (url.pathname === '/__health') return send(200, JSON.stringify({ mode: sourceMode, coreVersion }), 'application/json');
   if (url.pathname === '/__source-mode') return send(200, JSON.stringify({ mode: sourceMode, coreVersion }), 'application/json');
   if (filesystemMode && url.pathname === '/__filesystem-files') {
     try {
