@@ -1,5 +1,5 @@
 # Browser workspace [./src/editor/workspace.ts][10]
-- import hmr.human
+- import hmr/hmr.human
 - manage page sources through @BrowserWorkspace
 @BrowserWorkspace [./src/editor/workspace.ts][10] [./src/editor/workspace.ts][125]
 - Use IndexedDB for the deployed application and allow filesystem mode for local development through WISP_SOURCE_PROVIDER. Use exactly one of the IndexedDB and filesystem modes for the lifetime of the running application.

@@ -1,6 +1,6 @@
 # Browser source editor
-- import hmr.human
-- import browser-workspace.human
+- import hmr/hmr.human
+- import editor/browser-workspace.human
 - use @Editor to edit page source files in @BrowserWorkspace and preview changes through @HotReload
 @Editor
 - use Monaco Editor for TypeScript, JSX, JavaScript and CSS source editing

@@ -1,5 +1,5 @@
 # Pages [./src/core/routes.ts][12]
-- import core.human
+- import core/core.human
 - load each hot-reloadable @Page on demand through @Router using native ES modules
 - @Core supplies shared APIs and runtime dependencies
 @Page [./src/pages/home/index.tsx][3] [./src/hmr/compiler.ts][150]
