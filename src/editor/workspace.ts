@@ -3,7 +3,7 @@ import { isHomeSource } from '../core/page-source';
 export type FileChange = { path: string; type: 'create' | 'update' | 'delete'; content?: string };
 type Snapshot = Record<string, string>;
 
-import { openDatabase, readSources, resultOf, transactionDone, publishLocal, subscribeLocal, sourcePages, revisionOf } from './local-storage';
+import { loadHomeTemplate, openDatabase, readSources, resultOf, transactionDone, publishLocal, subscribeLocal, sourcePages, revisionOf } from './local-storage';
 import { compileLocalPage } from './local-compiler';
 import { applySourceOperations, workingSources, type FileOperation } from './source-operations';
 
@@ -53,25 +53,39 @@ export class BrowserWorkspace {
   renameFile(from: string, to: string) { return this.applyChanges([{type:'renameFile', from, to}]).then(() => {}); }
 
   applyChanges(changes: FileOperation[]) {
+    return this.commitSources(latest => applySourceOperations(latest, changes));
+  }
+
+  async resetHome() {
+    const template = await loadHomeTemplate();
+    await this.commitSources(latest => {
+      const other = Object.fromEntries(Object.entries(latest).filter(([path]) => !isHomeSource(path)));
+      const files = { ...other, ...template };
+      const paths = new Set([...Object.keys(workingSources(latest)), ...Object.keys(template)]);
+      return { files, changedPaths: [...paths].filter(path => latest[path] !== files[path]) };
+    }, true);
+  }
+
+  private commitSources(update: (latest: Snapshot) => { files: Snapshot; changedPaths: string[] }, reset = false) {
     const operation = this.writes.then(async () => {
       const transaction = this.database.transaction('workspace', 'readwrite');
       const completion = transactionDone(transaction);
       const store = transaction.objectStore('workspace');
       const latest = (await resultOf(store.get('files')) as Snapshot | undefined) ?? {};
       let result;
-      try { result = applySourceOperations(latest, changes); }
+      try { result = update(latest); }
       catch (error) { await completion; throw error; }
       if (result.changedPaths.length) store.put(result.files, 'files');
       await completion;
       const previous = this.files;
       this.files = result.files;
       const sourceRevision = await revisionOf(workingSources(result.files));
-      if (result.changedPaths.length) {
+      if (reset || result.changedPaths.length) {
         this.onRegistry(sourcePages(result.files));
-        this.onChange(workingSources(previous), workingSources(result.files));
+        if (!reset) this.onChange(workingSources(previous), workingSources(result.files));
         publishLocal({type:'sources', pages:['home']});
         this.schedule('home');
-        this.onStatus('Saved locally');
+        this.onStatus(reset ? 'Home reset locally' : 'Saved locally');
       }
       return {changedPaths:result.changedPaths, sourceRevision};
     });
