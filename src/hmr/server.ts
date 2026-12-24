@@ -10,32 +10,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { ModuleCompiler } from './compiler';
 import { compilationError, type CompilationStatus } from '../editor/diagnostics';
 import { EditorOperationError } from '../editor/source-operations';
-import { aliases, configureLibraries, type LibraryManifest } from './shared';
-
-const sourceMode = process.env.WISP_SOURCE_PROVIDER ?? 'indexeddb';
-if (sourceMode !== 'filesystem' && sourceMode !== 'indexeddb') throw new Error('Invalid WISP_SOURCE_PROVIDER: ' + sourceMode);
-const filesystemMode = sourceMode === 'filesystem';
-const coreCode = await readFile('dist/core.js', 'utf8').catch(cause => {
-  if (cause.code === 'ENOENT') {
-    throw new Error('Core bundle is missing. Run npm run build before starting the server.');
-  }
-  throw cause;
-});
-configureLibraries(JSON.parse(await readFile('dist/libraries.json', 'utf8')) as LibraryManifest);
-const coreVersion = createHash('sha256').update(coreCode).digest('hex').slice(0, 16);
-const coreURL = '/core.js?v=' + coreVersion;
-
-
-function sharedCode(name: string) {
-  if (name === 'core') return `export * from ${JSON.stringify(coreURL)};`;
-  const alias = aliases[name];
-  if (!alias) return undefined;
-  return [
-    `import { ${alias.namespace} as namespace } from ${JSON.stringify(coreURL)};`,
-    ...alias.names.map((name, index) => `const value${index} = namespace[${JSON.stringify(name)}]; export { value${index} as ${JSON.stringify(name)} };`),
-    alias.defaultExport ? (alias.defaultProperty ? 'export default namespace.default;' : 'export default namespace;') : '',
-  ].join('\n');
-}
+import { sourceMode, filesystemMode, coreVersion, coreCode, coreURL, sharedCode, html, editorHTML, workspaceTemplate } from './site';
 
 const filesystem = filesystemMode ? new FileSystemSourceProvider() : undefined;
 const compiler = filesystem ? new ModuleCompiler(filesystem) : undefined;
@@ -106,7 +81,6 @@ async function filesystemRegistry() {
 }
 if (filesystemMode) await Promise.all((await filesystemRegistry()).pages.map(page => compile(page.name)));
 
-const html = `<!doctype html><html lang="en" data-source-mode="${sourceMode}" data-core-version="${coreVersion}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Project Wisp</title><div id="root"></div><script type="module" src="${coreURL}"></script></html>`;
 const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? '/', 'http://localhost');
   const send = (status: number, content: string, type = 'text/javascript', immutable = false) => {
@@ -122,7 +96,7 @@ const server = createServer(async (request, response) => {
   }
   response.setHeader('Link', '</llms.txt>; rel="describedby"; type="text/markdown"');
   if (url.pathname === '/editor') {
-    return send(200, '<!doctype html><html data-core-version="' + coreVersion + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wisp Editor</title><link rel="stylesheet" href="/editor-assets/editor.css"></head><body><div id="editor-root"></div><script type="module" src="/editor-assets/editor.js"></script></body></html>', 'text/html');
+    return send(200, editorHTML, 'text/html');
   }
   if (url.pathname.startsWith('/editor-assets/')) {
     const asset = url.pathname.slice('/editor-assets/'.length);
@@ -137,6 +111,7 @@ const server = createServer(async (request, response) => {
     const registry = filesystemMode ? await filesystemRegistry() : undefined;
     return send(registry ? 200 : 404, JSON.stringify(registry ?? {pages: [], needsSnapshot: true}), 'application/json');
   }
+  if (url.pathname === '/__health') return send(200, JSON.stringify({ mode: sourceMode, coreVersion }), 'application/json');
   if (url.pathname === '/__source-mode') return send(200, JSON.stringify({ mode: sourceMode, coreVersion }), 'application/json');
   if (filesystemMode && url.pathname === '/__filesystem-files') {
     try {
@@ -182,9 +157,7 @@ const server = createServer(async (request, response) => {
   }
   if (filesystemMode && url.pathname.startsWith('/__workspace-') || !filesystemMode && (url.pathname.startsWith('/__filesystem-') || url.pathname.startsWith('/__modules/') || url.pathname.startsWith('/__page/'))) return send(404, 'Source mode unavailable');
   if (url.pathname === '/__workspace-template') {
-    const template = new FileSystemSourceProvider();
-    const files = await template.listFiles('');
-    const sources = Object.fromEntries(await Promise.all(files.filter(file => isHomeSource(file) && /\.(tsx?|jsx?|css)$/.test(file)).map(async file => [file, await template.readFile(file)])));
+    const sources = await workspaceTemplate();
     return send(200, JSON.stringify(sources), 'application/json');
   }
   if (url.pathname === '/__compile-page' && !filesystemMode && request.method === 'POST') {
@@ -222,6 +195,7 @@ const server = createServer(async (request, response) => {
     const entry = compiler!.getEntry(page);
     return send(entry ? 200 : 404, JSON.stringify(entry ? { url: entry, error: errors.get(page) } : { error: errors.get(page) ?? 'Unknown page' }), 'application/json');
   }
+  if (process.argv.includes('--static') && url.pathname.startsWith('/__')) return send(404, 'Unknown service', 'text/plain');
   send(200, html, 'text/html');
 });
 server.on('upgrade', (request, socket, head) => {
@@ -252,4 +226,12 @@ filesystem?.watch(changes => {
 });
 
 const port = Number(process.env.PORT ?? 3000);
-server.listen(port, '127.0.0.1', () => console.log(`Wisp running at http://127.0.0.1:${port}`));
+if (process.argv.includes('--static')) {
+  const { serveStatic } = await import('./static');
+  server.listen(0, '127.0.0.1', async () => {
+    const address = server.address();
+    if (address && typeof address !== 'string') await serveStatic(port, address.port);
+  });
+} else {
+  server.listen(port, '127.0.0.1', () => console.log(`Wisp running at http://127.0.0.1:${port}`));
+}

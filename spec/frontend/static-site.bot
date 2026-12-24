@@ -1,0 +1,8 @@
+# Static site [./scripts/build-static.ts][5]
+- package @StaticSite for the selected source mode
+@StaticSite [./scripts/build-static.ts][5] [./src/hmr/static.ts][10]
+- Run npm run build:static to build core and emit dist/static/ for the selected source mode. Include index.html, editor HTML, /core.js, /__shared/*, /editor-assets/* and /llms.txt. Use the same core version in both HTML documents and the backend.
+- Serve /editor directly from editor HTML. Match assets and same-origin service routes before falling back to index.html for app navigation. Preserve query strings and service errors.
+- Export /__source-mode when fixed at build time and /__workspace-template when fixed in IndexedDB mode. Proxy dynamic values to Node.
+- In filesystem mode, proxy /__pages, /__page/*, /__modules/* and /__filesystem-* to Node and forward WebSocket upgrades for /__hmr. Read and save files in the server checkout. Import revisions announced over HMR without rebuilding static assets.
+- In IndexedDB mode, serve /wisp-module-worker.js at the origin root. Persist edits in the browser, proxy POST /__compile-page to Node and let the worker resolve /__local-modules/* from browser storage.

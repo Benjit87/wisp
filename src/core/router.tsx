@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { connectHMR, loadPage, type PageUpdate } from '../hmr/client';
 
+import { HOME_PAGE } from './page-source';
 import type { PageRoute } from './routes';
 import { readSources, sourcePages, subscribeLocal, pageSnapshot, revisionOf } from '../editor/local-storage';
 import { ensureModuleWorker, loadLocalPage } from '../editor/local-compiler';
@@ -8,13 +9,41 @@ import { ensureModuleWorker, loadLocalPage } from '../editor/local-compiler';
 type PageComponent = React.ComponentType;
 
 export function App() {
+  const staticHome = document.documentElement.dataset.staticHome;
+  const [connected, setConnected] = useState<boolean | undefined>(staticHome ? undefined : true);
   const [pages, setPages] = useState<PageRoute[]>([]);
   const [path, setPath] = useState(location.pathname);
   const [page, setPage] = useState<{ Component: PageComponent; family: unknown; revision: number }>();
   const [error, setError] = useState<string>();
   const workspace = document.documentElement.dataset.sourceMode === 'indexeddb';
   const route = path.startsWith('/workspace-preview') ? path.slice('/workspace-preview'.length) || '/' : path;
-  const pageName = pages.find(page => page.route === route)?.name;
+  const pageName = connected === false && route === '/' ? HOME_PAGE : pages.find(page => page.route === route)?.name;
+
+  useEffect(() => {
+    if (!staticHome) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const check = async () => {
+      let available = false;
+      try {
+        const response = await fetch('/__health', {cache: 'no-store', signal: AbortSignal.timeout(3000)});
+        if (response.ok && response.headers.get('content-type')?.includes('application/json')) {
+          const status = await response.json();
+          available = status.mode === document.documentElement.dataset.sourceMode && status.coreVersion === document.documentElement.dataset.coreVersion;
+        }
+      } catch {
+        // A static host may have no live service.
+      }
+      if (stopped) return;
+      setConnected(available);
+      timer = setTimeout(check, 15000);
+    };
+    void check();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [staticHome]);
   const active = useRef(pageName);
   active.current = pageName;
   const generation = useRef(0);
@@ -22,6 +51,9 @@ export function App() {
   useEffect(() => {
     const onPopState = () => setPath(location.pathname);
     window.addEventListener('popstate', onPopState);
+    if (!connected) {
+      return () => window.removeEventListener('popstate', onPopState);
+    }
     const applyUpdate = async (update: PageUpdate) => {
       if (update.page !== active.current) return;
       if (update.error) {
@@ -65,13 +97,21 @@ export function App() {
       window.removeEventListener('popstate', onPopState);
       disconnect();
     };
-  }, [workspace]);
+  }, [workspace, connected]);
 
   useEffect(() => {
     const request = ++generation.current;
     setPage(undefined);
     setError(undefined);
     if (!pageName) return;
+    if (connected === false && staticHome) {
+      loadPage(staticHome).then(result => {
+        if (request === generation.current) setPage({ ...result, revision: 0 });
+      }).catch(cause => {
+        if (request === generation.current) setError(String(cause));
+      });
+      return;
+    }
     const getRevision = workspace ? loadLocalPage(pageName) : fetch('/__page/' + pageName).then(async response => {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
@@ -88,10 +128,13 @@ export function App() {
       .catch(cause => {
         if (request === generation.current) setError(String(cause));
       });
-  }, [pageName, workspace]);
+  }, [pageName, workspace, connected, staticHome]);
 
   return <>
-    <main>{pageName && page ? <page.Component key={page.revision} /> : pageName ? <p>Loading page…</p> : <p>Page not found</p>}</main>
+    {connected === false && <aside role="status" style={{padding: '8px 16px', background: '#fff3cd', color: '#614600', textAlign: 'center'}}>
+      No backend connection. Showing the published page. Live edits are unavailable.
+    </aside>}
+    <main>{pageName && page ? <page.Component key={page.revision} /> : pageName || connected === undefined ? <p>Loading page…</p> : <p>Page not found</p>}</main>
     {error && <pre role="alert" style={{ position: 'fixed', inset: 'auto 0 0', margin: 0, padding: 20, color: '#fff', background: '#901d25', whiteSpace: 'pre-wrap' }}>{error}</pre>}
   </>;
 }

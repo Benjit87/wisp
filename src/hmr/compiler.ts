@@ -52,7 +52,8 @@ async function resolveLocal(provider: SourceProvider, owner: string, importer: s
 
 export class ModuleCompiler {
   private readonly provider: SourceProvider;
-  constructor(provider: SourceProvider | string = new FileSystemSourceProvider(), private readonly prefix = '/__modules/', private readonly identity = '', private readonly contentVersion?: string) {
+  constructor(provider: SourceProvider | string = new FileSystemSourceProvider(), private readonly prefix = '/__modules/', private readonly identity = '', private readonly contentVersion?: string,
+    private readonly outputURL = moduleURL) {
     this.provider = typeof provider === 'string' ? new FileSystemSourceProvider(provider) : provider;
   }
 
@@ -206,7 +207,7 @@ ${refreshed?.code ?? result.code}`;
     const revision = ++this.revision;
     const published = new Map<string, PublishedModule>();
     for (const [file, module] of modules) {
-      published.set(file, { ...module, url: changed.has(file) ? moduleURL(this.prefix, file, this.moduleRevision(file, modules, revision)) : previous!.modules.get(file)!.url });
+      published.set(file, { ...module, url: changed.has(file) ? this.outputURL(this.prefix, file, this.moduleRevision(file, modules, revision)) : previous!.modules.get(file)!.url });
     }
     const staged = new Map<string, string>();
     for (const file of changed) {
