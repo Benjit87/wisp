@@ -9,7 +9,7 @@ const root = 'dist/static';
 await rm(root, { recursive: true, force: true });
 await mkdir(root + '/__shared', { recursive: true });
 await cp('dist/editor', root + '/editor-assets', { recursive: true });
-for (const file of ['core.js', 'llms.txt']) {
+for (const file of ['core.js', 'llms.txt', 'favicon.svg']) {
   await cp(file === 'core.js' ? 'dist/core.js' : file, root + '/' + file);
 }
 const sources = await workspaceTemplate();

@@ -1,6 +1,6 @@
 import { discoverPageRoutes } from '../core/routes';
 import type { CompilationStatus } from './diagnostics';
-import { HOME_ENTRY, isHomeSource } from '../core/page-source';
+import { assertHomeFile, HOME_ENTRY, isHomeSource } from '../core/page-source';
 
 export type SourceSnapshot = Record<string, string>;
 export type LocalEvent = { type: 'sources'; pages: string[] } | { type: 'compiled'; page: string; coreVersion: string; sourceRevision: string; url?: string; error?: string };
@@ -53,6 +53,20 @@ export function subscribeLocal(listener: (event: LocalEvent) => void) {
   return () => channel.close();
 }
 
+export async function loadHomeTemplate(): Promise<SourceSnapshot> {
+  const response = await fetch('/__workspace-template', { cache: 'no-store' });
+  if (!response.ok) throw new Error('Could not load workspace template');
+  const files = await response.json();
+  if (!files || typeof files !== 'object' || Array.isArray(files) || !Object.hasOwn(files, HOME_ENTRY)) {
+    throw new Error('Invalid Home template: missing ' + HOME_ENTRY);
+  }
+  for (const [file, content] of Object.entries(files)) {
+    assertHomeFile(file, 'write');
+    if (typeof content !== 'string') throw new Error('Invalid template content for ' + file);
+  }
+  return files;
+}
+
 export async function readSources(database?: IDBDatabase): Promise<SourceSnapshot> {
   const db = database ?? await openDatabase();
   try {
@@ -63,9 +77,7 @@ export async function readSources(database?: IDBDatabase): Promise<SourceSnapsho
       ['f772fd757173eeb682474a2d4c323f5028c6b414705b4d601ff7f1a8986a890b', 'ee644b0c1df44ffebc90ed65bb5d2669c1175734b793b2717304df8ba5c01a67']
         .includes(await revisionOf({[HOME_ENTRY]: saved[HOME_ENTRY]}));
     if (saved && Object.hasOwn(saved, HOME_ENTRY) && !legacyStarter) return saved;
-    const response = await fetch('/__workspace-template');
-    if (!response.ok) throw new Error('Could not load workspace template');
-    const files: SourceSnapshot = await response.json();
+    const files = await loadHomeTemplate();
     // Another tab may have initialized or edited the workspace during the fetch.
     const transaction = db.transaction('workspace', 'readwrite');
     const completion = transactionDone(transaction);

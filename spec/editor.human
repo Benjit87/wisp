@@ -16,6 +16,10 @@
 - debounce compilation requests while typing
 - display the live page preview and compilation diagnostics
 - provide a link to / to open the personal Home page
+- show a Reset Home button in IndexedDB mode only
+- confirm before replacing all browser home/ sources with the deployed build snapshot and explain that browser-only files will be removed
+- cancel or failure to load the snapshot -> keep current files and edits
+- successful reset -> refresh the file list, open home/index.tsx and update the preview when compilation is available
 @EditorAPI
 - shared asynchronous source editing interface for the editor UI, application code and AI agents
 - use the active @BrowserWorkspace as the source of truth

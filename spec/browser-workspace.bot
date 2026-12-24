@@ -1,14 +1,19 @@
 # Browser workspace [./src/editor/workspace.ts][10]
 - import hmr.human
 - manage page sources through @BrowserWorkspace
-@BrowserWorkspace [./src/editor/workspace.ts][10] [./src/editor/workspace.ts][116]
+@BrowserWorkspace [./src/editor/workspace.ts][10] [./src/editor/workspace.ts][125]
 - Use IndexedDB for the deployed application and allow filesystem mode for local development through WISP_SOURCE_PROVIDER. Use exactly one of the IndexedDB and filesystem modes for the lifetime of the running application.
 - Expose the same source operations for listing, reading, creating, updating, renaming and deleting files to both editor actions and programmatic callers.
 - Validate workspace-relative paths and reject operations that escape the workspace.
 - Ensure home/index.tsx exists. Initialize it from the starter template if missing and preserve existing local Home source.
+- Package the current TS, TSX, JS, JSX and CSS sources under src/pages/home/ at build time, including uncommitted files. Publish the workspace-relative source map at /__workspace-template. [./src/hmr/site.ts][35] [./scripts/build-static.ts][33]
+- For the current simplified Home, verify that the snapshot contains exactly home/index.tsx and home/style.css. Derive the file list from the build so later releases can include new dependencies.
+- On confirmed Reset Home, fetch and validate the snapshot before replacing any data. Require home/index.tsx and reject invalid paths, files outside home/ and non-string contents. Preserve the workspace if loading, validation or storage fails.
+- Replace the entire home/ source set in one IndexedDB transaction. Restore deleted files, overwrite modified files and remove files absent from the snapshot. Preserve all other workspace paths and the server checkout. Prevent pending saves from reapplying discarded edits.
+- After commit, notify workspace subscribers and same-origin tabs. Use the restored source revision for compilation and reject stale responses. Keep restored files available when the compiler is offline.
 - Permit file operations only within home/. Reject attempts to delete or rename the required entry and enforce restrictions through programmatic file operations.
 - Preserve existing local source files outside home/ while excluding them from editor listings, page discovery and compilation.
-- %indexedDB [./src/editor/workspace.ts][10] [./src/editor/local-storage.ts][55] [./src/editor/local-compiler.ts][24]
+- %indexedDB [./src/editor/workspace.ts][10] [./src/editor/workspace.ts][59] [./src/editor/local-storage.ts][56] [./src/editor/local-compiler.ts][24]
   - Store each user's source files, compiled ES module bodies, entry URLs and revision metadata in local IndexedDB. Scope records to the browser workspace and normalized paths.
   - Restore source and compatible last successful compiled revisions on reopening.
   - Discover available pages from local index.tsx entries without contacting the backend.
@@ -19,7 +24,7 @@
   - Retain saved source edits and the last successful compiled revision if compilation fails. Show diagnostics from the latest relevant response.
   - On deletion of a page entry, remove its route and cached compiled revisions and ignore in-flight compilation responses for that page.
   - Retain local edits while disconnected and retry compilation of affected pages when connectivity returns. Reuse an existing compatible compiled revision when available.
-- %filesystem [./src/editor/workspace.ts][116] [./src/hmr/source-provider.ts][20]
+- %filesystem [./src/editor/workspace.ts][125] [./src/hmr/source-provider.ts][20]
   - Use @FileSystemSourceProvider through backend file operation endpoints.
   - Read, create, update, rename and delete page files within the backend source root. Validate filesystem ownership and prevent path traversal, including symlink escapes.
   - Persist edits directly to disk and report write failures to the editor.
@@ -30,6 +35,6 @@
 - On failed compilation, retain the last successful preview, preserve all saved source edits and show the latest diagnostics.
 - %assumptions
   - Browser storage is isolated by origin and browser profile. Multiple same-origin tabs share local workspace changes; simultaneous editing conflict resolution is outside the initial implementation.
-  - An IndexedDB workspace receives the fixed Home starter when missing; the browser owns subsequent source edits independently.
+  - An IndexedDB workspace receives the published Home snapshot when the entry is missing; the browser owns subsequent source edits independently.
   - Filesystem mode uses the existing backend src/pages source root.
   - When an external filesystem change conflicts with an unsaved editor edit, surface the conflict and preserve the local edit until resolved.

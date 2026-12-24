@@ -181,10 +181,53 @@ document.getElementById('delete')!.onclick = async () => {
   try { unwrap(await editorAPI.deleteFile(file)); forget(file); }
   catch (error) { status.textContent = String(error); }
 };
+function addResetHome(browser: BrowserWorkspace) {
+  const button = document.createElement('button');
+  button.textContent = 'Reset Home';
+  document.querySelector('.file-actions')!.append(button);
+  const dialog = document.createElement('dialog');
+  dialog.setAttribute('aria-labelledby', 'reset-title');
+  dialog.innerHTML = `<form method="dialog">
+    <strong id="reset-title">Reset Home?</strong>
+    <p>This will replace your Home files in this browser with the published version.
+    Local edits and files you added to Home will be lost.</p>
+    <button value="cancel" autofocus>Cancel</button>
+    <button value="reset">Reset Home</button>
+  </form>`;
+  root.append(dialog);
+  button.onclick = () => {
+    dialog.returnValue = 'cancel';
+    dialog.showModal();
+  };
+  dialog.onclose = async () => {
+    if (dialog.returnValue !== 'reset') return;
+    const panel = document.querySelector<HTMLElement>('.workspace')!;
+    panel.inert = true;
+    editor.updateOptions({ readOnly: true });
+    status.textContent = 'Restoring Home…';
+    try {
+      await browser.resetHome();
+      editor.setModel(null);
+      for (const model of models.values()) model.dispose();
+      models.clear();
+      conflicts.clear();
+      for (const file of browser.listFiles()) modelFor(file);
+      open(HOME_ENTRY);
+      document.querySelector('iframe')!.src = '/workspace-preview/';
+    } catch (error) {
+      status.textContent = 'Reset failed: ' + String(error);
+    } finally {
+      editor.updateOptions({ readOnly: false });
+      panel.inert = false;
+    }
+  };
+}
+
 const workspaceReady = workspace.initialize();
 bindEditorWorkspace(workspace, filesystem ? 'filesystem' : 'indexeddb', workspaceReady);
 void registerWebMCP().catch(console.error);
 workspaceReady.then(() => {
+  if (workspace instanceof BrowserWorkspace) addResetHome(workspace);
   document.querySelector('iframe')!.src = '/workspace-preview/';
   for (const file of workspace.listFiles()) modelFor(file);
   (document.getElementById('create') as HTMLButtonElement).disabled = false;

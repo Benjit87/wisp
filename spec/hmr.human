@@ -35,7 +35,8 @@
 - filesystem mode -> retain source dependency graph and compiled module cache on backend
 - indexeddb mode -> isolate compilation requests and persist source files, compiled modules and revision metadata in the user's local IndexedDB
 - share the prebuilt core across workspaces
-- use esbuild transform() for each page ES module independently with no page bundling
+- transform each page module independently without bundling
+- Node, Cloudflare Workers and static Home builds share Babel for TypeScript and JSX and pass CSS through unchanged
 - produce browser-loadable ES modules and resolve imports to shared core or page-local modules
 - filesystem mode -> cache transformed modules on backend and notify connected browsers of updates
 - indexeddb mode -> return complete compiled page module output to browser and reuse unchanged cached module revisions locally

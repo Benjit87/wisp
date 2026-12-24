@@ -6,6 +6,9 @@
 - indexeddb and filesystem source modes are mutually exclusive for the running application
 - expose the same file operations to the editor and programmatic callers in either mode
 - initialize home/index.tsx from the starter template when missing and preserve previously saved Home source
+- npm run build:static captures the current source files under src/pages/home/ including uncommitted changes as /__workspace-template
+- confirmed IndexedDB reset -> atomically replace home/ with that snapshot, restoring missing files, overwriting edits and removing extra files
+- preserve files outside home/ and leave the server checkout untouched
 - restrict file operations to home/ and protect the required entry from deletion or renaming
 - preserve existing local files outside home/ while excluding them from the editor, routes and compilation
 - %indexedDB

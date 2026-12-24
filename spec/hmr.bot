@@ -3,7 +3,7 @@
 - import page.human
 - @ModuleServer transforms each @Page module independently and @HotReload updates the running page
 - keep @Core loaded across page updates
-@SourceProvider [./src/hmr/source-provider.ts][6]
+@SourceProvider [./src/hmr/browser-source.ts][4]
 - Define a common source interface for workspace-relative paths, independent of storage location.
 - Normalize paths consistently and reject paths that escape the selected workspace. Preserve page-local import boundaries.
 - %readFile [./src/hmr/source-provider.ts][7]
@@ -15,16 +15,16 @@
 - %watch [./src/hmr/source-provider.ts][10]
   - Subscribe to source creations, updates and deletions. Emit the affected paths after the changes are readable through the provider.
   - Return an unsubscribe function and release associated resources when the workspace closes.
-@FileSystemSourceProvider [./src/hmr/source-provider.ts][20]
+@FileSystemSourceProvider [./src/hmr/source-provider.ts][9]
 - Implement @SourceProvider with backend filesystem reads and directory traversal rooted in the configured source directory.
 - Use chokidar to report file changes. Apply source ownership checks when resolving real paths, including symlink targets.
-@BrowserSourceProvider [./src/hmr/source-provider.ts][108] [./src/hmr/workspaces.ts][5]
+@BrowserSourceProvider [./src/hmr/browser-source.ts][18] [./src/hmr/workspaces.ts][5]
 - Implement the source read, listing and existence operations of @SourceProvider using the complete page source snapshot supplied in a compilation request.
 - Validate every source path against the requested page boundary and reject invalid paths or cross-page imports.
 - Create the provider and compiler state per request. Do not retain user source, dependency graphs, compiled modules or revision state after returning the response.
 - Return the compiled ES module outputs, entry module URL, source revision, core build identity and structured diagnostics to the requesting browser.
 - Resolve page-local imports within the submitted snapshot and shared library imports against the prebuilt core.
-@ModuleServer [./src/hmr/compiler.ts][53] [./src/hmr/server.ts][13]
+@ModuleServer [./src/hmr/compiler.ts][55] [./src/hmr/server.ts][13]
 - Read WISP_SOURCE_PROVIDER once at application startup and select exactly one provider type for the running application.
 - WISP_SOURCE_PROVIDER=filesystem -> initialize @FileSystemSourceProvider and its filesystem watcher; expose filesystem-backed editing and HMR operations.
 - WISP_SOURCE_PROVIDER=indexeddb -> expose a stateless compilation API and construct @BrowserSourceProvider only for the duration of each browser compilation request.
@@ -36,9 +36,10 @@
 - %watch [./src/hmr/server.ts][181] [./src/editor/workspace.ts][10]
   - In filesystem mode subscribe to provider events for source additions, edits and removals and group related events by page.
   - In IndexedDB mode the browser groups persisted workspace changes by the owning page directory, debounces them and sends each affected page snapshot to the compilation API.
-- %transform [./src/hmr/compiler.ts][85]
-  - Use esbuild transform() to compile each requested JS, JSX, TS or TSX module independently into browser-compatible ESM with source maps.
-  - Keep each page source module as a separate browser module; skip page bundling.
+- %transform [./src/hmr/compiler.ts][91] [./src/hmr/transform.ts][5] [./src/hmr/workspaces.ts][5]
+  - Compile each page file independently through the same Babel transform in Node, Cloudflare Workers and static Home builds. Strip TypeScript syntax, transform JSX with the automatic runtime and preserve source maps.
+  - Pass CSS unchanged to the style module wrapper. Use esbuild for bundling core, editor and library assets.
+  - Apply React Refresh to transformed scripts in both runtimes and validate imports and exports before publishing module revisions.
   - Preserve module imports and rewrite specifiers to valid browser URLs for page-local files, core modules and shared npm dependencies.
   - Support page-local CSS imports through a browser module that installs the corresponding stylesheet and participates in hot reload.
 - %cache [./src/hmr/compiler.ts][150]

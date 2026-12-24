@@ -1,50 +1,33 @@
 body:has(.personal-home) { margin: 0; }
 
 .personal-home {
+  box-sizing: border-box;
   min-height: 100vh;
-  background: #f5f6fa;
-  color: #1d2939;
+  padding: 24px clamp(16px, 4vw, 56px) 48px;
+  background: color-mix(in srgb, currentColor 6%, white);
   font-family: system-ui, -apple-system, sans-serif;
 }
-.personal-header { background: #fff; border-bottom: 1px solid #e5e8ef; }
-.personal-header-inner {
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 14px 28px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.personal-brand { font-size: 18px; }
-.personal-content { max-width: 1120px; margin: 0 auto; padding: 34px 28px 48px; }
-.personal-greeting { margin-bottom: 26px; }
-.personal-greeting h1.ant-typography { margin: 0 0 6px; font-size: clamp(26px, 4vw, 36px); letter-spacing: -0.035em; }
-.personal-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-.home-widget { border-color: #e6e9f0; border-radius: 12px; box-shadow: 0 2px 7px rgba(32, 48, 69, 0.04); min-width: 0; }
-.home-widget .ant-card-head { min-height: 54px; }
-.home-widget .ant-card-head-title { font-size: 16px; font-weight: 650; }
-.home-widget .ant-card-body { padding: 20px; }
-.home-widget .ant-alert { margin-bottom: 12px; }
-.widget-muted { font-size: 12px; color: #667085; margin-top: 2px; }
-.widget-actions { margin-top: 14px; }
-.widget-select { flex: 1; min-width: 115px; }
-.clock-list { display: flex; flex-direction: column; gap: 8px; }
-.clock-row { padding: 12px 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; background: #f8f9fc; border-radius: 8px; }
-.clock-value { font-size: 28px; font-variant-numeric: tabular-nums; font-weight: 650; letter-spacing: -0.04em; color: #18396a; }
-.calendar-widget .ant-picker-calendar-header { padding-top: 0; }
-.calendar-widget .ant-picker-calendar { border-radius: 8px; }
-.calendar-events { border-top: 1px solid #eef0f3; padding-top: 14px; margin-top: 10px; }
-.event-row { padding: 8px 0; border-bottom: 1px solid #f0f1f3; gap: 12px; }
-.empty-events { margin: 8px 0 14px !important; font-size: 13px; }
-.todo-widget { grid-column: 1 / -1; }
-.task-list { margin-top: 12px; }
-.task-row { display: flex; align-items: center; gap: 12px; min-height: 47px; border-bottom: 1px solid #edf0f4; }
-.task-row:last-child { border-bottom: 0; }
-.task-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-@media (max-width: 760px) {
-  .personal-header-inner { padding: 12px 16px; }
-  .personal-content { padding: 24px 16px; }
-  .personal-grid { grid-template-columns: minmax(0, 1fr); }
-  .todo-widget { grid-column: auto; }
-  .home-widget .ant-card-body { padding: 14px; }
+
+.theme-picker { display: flex; gap: 12px; padding: 4px; }
+.theme-picker button { width: 24px; height: 24px; border: 2px solid white; border-radius: 50%; cursor: pointer; }
+.theme-picker button[aria-pressed=true] { outline: 2px solid currentColor; outline-offset: 2px; color: inherit; }
+.personal-home header { text-align: center; margin: clamp(32px, 7vh, 88px) auto 44px; }
+.personal-home h1.ant-typography { color: inherit; font-size: clamp(28px, 5vw, 42px); letter-spacing: -0.035em; }
+.personal-home header div.ant-typography { max-width: 44ch; margin: 0 auto 24px; color: #475467; font-size: 17px; }
+.home-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 20px; max-width: 1160px; margin: auto; }
+.home-cards .ant-card { min-width: 0; box-shadow: 0 4px 18px #17223c08; }
+.home-muted, .empty-tasks, .task-row s { color: #667085; font-size: 13px; }
+.task-form, .task-row, .clock-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.task-form { margin-bottom: 12px; }
+.empty-tasks { text-align: center; margin: 48px 0 0; }
+.task-row { overflow-wrap: anywhere; padding: 4px 0; }
+.clock-row { padding: 16px 0; }
+.clock-row + .clock-row { border-top: 1px solid #eee; }
+.clock-row time { font-variant-numeric: tabular-nums; font-size: clamp(17px, 1.6vw, 22px); font-weight: 600; white-space: nowrap; }
+.sales-chart { display: flex; gap: 6px; height: 172px; }
+.sales-column { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; font-size: 12px; }
+.personal-home .sales-bar { width: 76%; max-width: 34px; border-radius: 5px 5px 0 0; }
+@media (max-width: 480px) {
+  .home-cards .ant-card-body { padding: 16px; }
+  .personal-home header { margin-bottom: 28px; }
 }

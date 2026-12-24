@@ -1,3 +1,4 @@
+import { FileSystemSourceProvider } from './source-provider';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -32,7 +33,7 @@ test('ModuleCompiler compiles a page and publishes consistent hot reload revisio
   await writeFile(path.join(page, 'constants.ts'), 'export const step: number = 1;');
 
   // Initial compilation converts TSX to ESM and rewrites imports to browser URLs.
-  const compiler = new ModuleCompiler(root);
+  const compiler = new ModuleCompiler(new FileSystemSourceProvider(root));
   const firstEntry = await compiler.compile('home');
   assert.equal(firstEntry, '/__modules/home/index.tsx?v=1');
   const firstOutput = compiler.getOutput(firstEntry)!;
@@ -94,7 +95,6 @@ test('stateless browser compilation returns stable module revisions for unchange
 });
 
 test('filesystem provider writes, renames and deletes contained source files with conflict detection', async t => {
-  const { FileSystemSourceProvider } = await import('./source-provider');
   const root = await realpath(await mkdtemp(path.join(tmpdir(), 'wisp-source-')));
   t.after(() => rm(root, {recursive: true, force: true}));
   const provider = new FileSystemSourceProvider(root);
@@ -139,4 +139,26 @@ test('page registry exposes only Home and protects its entry', async () => {
   assert.throws(() => assertHomeFile('home/index.tsx', 'rename'), /cannot be deleted or renamed/);
   assert.throws(() => assertHomeFile('tables/index.tsx', 'write'), /Only files within home/);
   assert.throws(() => assertHomeFile('home/../tables/index.tsx', 'write'), /Only files within home/);
+});
+
+test('Shared compiler compiles TSX and CSS edits into versioned browser modules', async () => {
+  const { compileBrowserPage } = await import('./workspaces');
+  const files = {
+    'home/index.tsx': `import './style.css';
+      type Props = { title: string };
+      export default function Home({ title }: Props) { return <h1>{title}</h1>; }`,
+    'home/style.css': 'h1 { color: red; }',
+  };
+  const compile = () => compileBrowserPage('home', files, 'test-core');
+  const first = await compile();
+  assert.match(first.modules[first.entry!], /__shared\/jsx-runtime.js\?v=test-core/);
+  assert.match(first.modules[first.entry!], /__wispRefresh.register/);
+  assert.doesNotMatch(first.modules[first.entry!], /type Props/);
+
+  files['home/style.css'] = 'h1 { color: blue; }';
+  const second = await compile();
+  assert.notEqual(first.entry, second.entry);
+  assert.ok(Object.values(second.modules).some(code => code.includes('color: blue')));
+  files['home/index.tsx'] = 'export default function Home( {';
+  await assert.rejects(compile(), /home\/index.tsx/);
 });

@@ -1,11 +1,11 @@
-import { FileSystemSourceProvider, type SourceProvider } from './source-provider';
+import type { SourceProvider } from './browser-source';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { transform } from 'esbuild';
+import { transformScript } from './transform';
 import { parseSync, transformAsync } from '@babel/core';
 import { aliases, coreExports, sharedModules } from './shared';
 import refreshPlugin from 'react-refresh/babel';
-import { init, parse } from 'es-module-lexer';
+import { parse } from 'es-module-lexer/js';
 import MagicString from 'magic-string';
 import remapping, { type SourceMapInput } from '@jridgewell/remapping';
 
@@ -34,9 +34,9 @@ function moduleURL(prefix: string, file: string, revision: number | string) {
 }
 
 function diagnostic(file: string, cause: unknown) {
-  const error = cause as { errors?: { text: string; location?: { line: number; column: number } }[]; message?: string };
-  const first = error.errors?.[0];
-  return new Error(first ? `${file}:${first.location?.line ?? 1}:${first.location?.column ?? 0}: ${first.text}` : `${file}: ${error.message ?? String(cause)}`);
+  const error = cause as { loc?: { line: number; column: number }; message?: string };
+  const location = error.loc ? `:${error.loc.line}:${error.loc.column}` : '';
+  return new Error(`${file}${location}: ${error.message ?? String(cause)}`);
 }
 
 async function resolveLocal(provider: SourceProvider, owner: string, importer: string, specifier: string) {
@@ -51,11 +51,13 @@ async function resolveLocal(provider: SourceProvider, owner: string, importer: s
 }
 
 export class ModuleCompiler {
-  private readonly provider: SourceProvider;
-  constructor(provider: SourceProvider | string = new FileSystemSourceProvider(), private readonly prefix = '/__modules/', private readonly identity = '', private readonly contentVersion?: string,
-    private readonly outputURL = moduleURL) {
-    this.provider = typeof provider === 'string' ? new FileSystemSourceProvider(provider) : provider;
-  }
+  constructor(
+    private readonly provider: SourceProvider,
+    private readonly prefix = '/__modules/',
+    private readonly identity = '',
+    private readonly contentVersion?: string,
+    private readonly outputURL = moduleURL,
+  ) {}
 
   private readonly pages = new Map<string, PageRevision>();
   private readonly outputs = new Map<string, string>();
@@ -92,30 +94,25 @@ export class ModuleCompiler {
     try {
       if (code === undefined) {
         if (file.endsWith('.css')) {
-          const result = await transform(source, { loader: 'css', sourcefile: file });
           code = `const id = ${JSON.stringify(this.identity + file)};
 let style = [...document.querySelectorAll('style[data-wisp]')].find(node => node.dataset.wisp === id);
 if (!style) { style = document.createElement('style'); style.dataset.wisp = id; document.head.append(style); }
-style.textContent = ${JSON.stringify(result.code)};
+style.textContent = ${JSON.stringify(source)};
 export default style;`;
         } else {
-          const result = await transform(source, {
-            loader: path.extname(file).slice(1) as 'ts' | 'tsx' | 'js' | 'jsx',
-            format: 'esm', jsx: 'automatic', sourcemap: 'inline', sourcefile: file,
-          });
+          const script = await transformScript(source, file);
           const relative = this.identity + file;
-          const refreshed = await transformAsync(result.code, {
+          const refreshed = await transformAsync(script, {
             filename: file, plugins: [[refreshPlugin, { skipEnvCheck: true }]],
             babelrc: false, configFile: false, sourceMaps: true,
           });
           code = `import { Refresh as __wispRefresh } from "@core";
 const $RefreshReg$ = (type, id) => __wispRefresh.register(type, ${JSON.stringify(relative + ':')} + id);
 const $RefreshSig$ = __wispRefresh.createSignatureFunctionForTransform;
-${refreshed?.code ?? result.code}`;
+${refreshed?.code ?? script}`;
           if (refreshed?.map) map = JSON.stringify({ ...refreshed.map, mappings: ';;;' + refreshed.map.mappings });
         }
       }
-      await init;
       const [imports, exports] = parse(code);
       const syntax = parseSync(code, { sourceType: 'module', babelrc: false, configFile: false })!.program.body;
       const resolved: SourceModule['imports'] = [];

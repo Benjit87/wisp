@@ -2,7 +2,7 @@
 - import hmr.human
 - import browser-workspace.human
 - Use @Editor to edit page source files in @BrowserWorkspace and preview changes through @HotReload.
-@Editor [./src/editor/editor.ts][64]
+@Editor [./src/editor/editor.ts][64] [./src/editor/editor.ts][184]
 - Integrate Monaco Editor for TypeScript, TSX, JavaScript, JSX and CSS files.
 - Use @EditorAPI for source file operations and compilation diagnostics. Obtain the application-configured source mode from the backend. Use the selected mode for all file operations and preview requests. Display a workspace file list and the selected file's source. Open and switch between files without losing persisted edits.
 - List and open only source files within home/. Allow changes to Home and its page-local dependencies.
@@ -13,6 +13,9 @@
 - Automatically persist edits through the active workspace source mode and debounce backend compilation requests while the user types. In filesystem mode, refresh open editor models and the file list on external filesystem changes.
 - Display a live preview of the selected route alongside the editor and surface compilation diagnostics with source file and line information. Refresh available preview routes from local IndexedDB source changes in IndexedDB mode or backend registry updates in filesystem mode.
 - Provide a link to / to open the personal Home page.
+- Show Reset Home only in IndexedDB mode. Ask the user to confirm replacing all browser Home files with the published snapshot. Explain that local edits and browser-only files will be lost. Offer Cancel and Reset Home.
+- On cancellation preserve open models and pending edits. If the snapshot cannot be loaded or saved, report the error and retain the current workspace.
+- After a successful reset, clear stale editor models, rebuild the file list from the restored snapshot and open home/index.tsx. Refresh the preview when compilation is available. Report compilation failures separately from source restoration.
 - Keep the latest successfully rendered preview visible when compilation fails; clear compilation diagnostics when a later revision succeeds.
 - %assumptions
   - The editor and preview are presented together in a browser workspace.
