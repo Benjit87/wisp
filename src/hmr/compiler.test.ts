@@ -1,3 +1,5 @@
+import { FileSystemSourceProvider } from './source-provider';
+import { transform } from 'esbuild';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -32,7 +34,7 @@ test('ModuleCompiler compiles a page and publishes consistent hot reload revisio
   await writeFile(path.join(page, 'constants.ts'), 'export const step: number = 1;');
 
   // Initial compilation converts TSX to ESM and rewrites imports to browser URLs.
-  const compiler = new ModuleCompiler(root);
+  const compiler = new ModuleCompiler(new FileSystemSourceProvider(root), transform);
   const firstEntry = await compiler.compile('home');
   assert.equal(firstEntry, '/__modules/home/index.tsx?v=1');
   const firstOutput = compiler.getOutput(firstEntry)!;
@@ -81,20 +83,19 @@ test('stateless browser compilation returns stable module revisions for unchange
     'home/Label.tsx': 'export function Label({count}: {count:number}) { return <p>' + label + ' {count}</p>; }',
     'home/constant.ts': 'export const x = 1;',
   });
-  const first = await compileBrowserPage('home', source('First'), 'core-a');
-  const second = await compileBrowserPage('home', source('Second'), 'core-a');
+  const first = await compileBrowserPage('home', source('First'), 'core-a', transform);
+  const second = await compileBrowserPage('home', source('Second'), 'core-a', transform);
   assert.notEqual(first.entry, second.entry);
   const constant = (result: typeof first) => Object.keys(result.modules).find(url => url.includes('/constant.ts?'));
   assert.equal(constant(first), constant(second));
   assert.match(first.modules[first.entry!], /__local-modules\/home\/Label/);
   assert.match(second.modules[second.entry!], /__shared\/jsx-runtime.js\?v=core-a/);
-  assert.deepEqual(await compileBrowserPage('home', source('First'), 'core-a'), first);
-  await assert.rejects(compileBrowserPage('home', {...source('First'), 'other/index.tsx': ''}, 'core-a'), /escapes requested page/);
-  await assert.rejects(compileBrowserPage('other', {'other/index.tsx': ''}, 'core-a'), /Invalid page name/);
+  assert.deepEqual(await compileBrowserPage('home', source('First'), 'core-a', transform), first);
+  await assert.rejects(compileBrowserPage('home', {...source('First'), 'other/index.tsx': ''}, 'core-a', transform), /escapes requested page/);
+  await assert.rejects(compileBrowserPage('other', {'other/index.tsx': ''}, 'core-a', transform), /Invalid page name/);
 });
 
 test('filesystem provider writes, renames and deletes contained source files with conflict detection', async t => {
-  const { FileSystemSourceProvider } = await import('./source-provider');
   const root = await realpath(await mkdtemp(path.join(tmpdir(), 'wisp-source-')));
   t.after(() => rm(root, {recursive: true, force: true}));
   const provider = new FileSystemSourceProvider(root);
@@ -118,10 +119,10 @@ test('compiler resolves registered library exports and rejects unknown exports',
   const provider = new BrowserSourceProvider({
     'home/index.tsx': "import Library, { Button } from 'test-library'; import * as Namespace from 'test-library'; export default function Home() { return <Button title={String(Library === Namespace)} />; }",
   });
-  const compiler = new ModuleCompiler(provider);
+  const compiler = new ModuleCompiler(provider, transform);
   const entry = await compiler.compile('home');
   assert.match(compiler.getOutput(entry!)!, /\/__shared\/test-library\.js/);
-  const bad = new ModuleCompiler(new BrowserSourceProvider({'home/index.tsx': "import { Missing } from 'test-library'; export default function Home() { return <Missing />; }"}));
+  const bad = new ModuleCompiler(new BrowserSourceProvider({'home/index.tsx': "import { Missing } from 'test-library'; export default function Home() { return <Missing />; }"}), transform);
   await assert.rejects(bad.compile('home'), /Module does not export Missing/);
   assert.equal(compiler.getEntry('home'), entry);
 });

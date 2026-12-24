@@ -5,13 +5,15 @@
   "scripts": {
     "build": "node scripts/build-core.mjs",
     "dev": "tsx watch --clear-screen=false --include .env --include dist/core.js --include dist/libraries.json --env-file-if-exists=.env src/hmr/server.ts",
-    "test": "node --import tsx --test src/hmr/compiler.test.ts",
+    "test": "node --import tsx --test src/hmr/compiler.test.ts worker/transform.test.js",
     "check": "tsc --noEmit",
     "build:static": "npm run build && node --import tsx --env-file-if-exists=.env scripts/build-static.ts",
     "start:static": "node --import tsx --env-file-if-exists=.env src/hmr/server.ts --static"
   },
   "dependencies": {
     "@babel/core": "^7.26.0",
+    "@babel/plugin-transform-react-jsx": "^7.29.17",
+    "@babel/plugin-transform-typescript": "^7.29.20",
     "@jridgewell/remapping": "^2.3.5",
     "antd": "^6.7.4",
     "chokidar": "^4.0.3",

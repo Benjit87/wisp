@@ -1,3 +1,4 @@
+import { transform } from 'esbuild';
 import { ModuleCompiler } from '../src/hmr/compiler';
 import { BrowserSourceProvider } from '../src/hmr/source-provider';
 import { HOME_PAGE } from '../src/core/page-source';
@@ -9,11 +10,11 @@ const root = 'dist/static';
 await rm(root, { recursive: true, force: true });
 await mkdir(root + '/__shared', { recursive: true });
 await cp('dist/editor', root + '/editor-assets', { recursive: true });
-for (const file of ['core.js', 'llms.txt']) {
+for (const file of ['core.js', 'llms.txt', 'favicon.svg']) {
   await cp(file === 'core.js' ? 'dist/core.js' : file, root + '/' + file);
 }
 const sources = await workspaceTemplate();
-const compiler = new ModuleCompiler(new BrowserSourceProvider(sources, HOME_PAGE),
+const compiler = new ModuleCompiler(new BrowserSourceProvider(sources, HOME_PAGE), transform,
   '/static-pages/' + coreVersion + '/', 'static/', coreVersion,
   (prefix, file) => prefix + file + '.js');
 const entry = await compiler.compile(HOME_PAGE);

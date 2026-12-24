@@ -1,3 +1,4 @@
+import { transform } from 'esbuild';
 import { discoverPageRoutes, isPageName } from '../core/routes';
 import { assertHomeFile, isHomeSource } from '../core/page-source';
 import { createServer } from 'node:http';
@@ -13,7 +14,7 @@ import { EditorOperationError } from '../editor/source-operations';
 import { sourceMode, filesystemMode, coreVersion, coreCode, coreURL, sharedCode, html, editorHTML, workspaceTemplate } from './site';
 
 const filesystem = filesystemMode ? new FileSystemSourceProvider() : undefined;
-const compiler = filesystem ? new ModuleCompiler(filesystem) : undefined;
+const compiler = filesystem ? new ModuleCompiler(filesystem, transform) : undefined;
 const errors = new Map<string, string>();
 const pending = new Map<string, Promise<void>>();
 let filesystemStatus: CompilationStatus = {status:'idle', diagnostics:[]};
@@ -87,6 +88,7 @@ const server = createServer(async (request, response) => {
     response.writeHead(status, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-store' });
     response.end(content);
   };
+  if (url.pathname === '/favicon.svg') return send(200, await readFile('favicon.svg', 'utf8'), 'image/svg+xml');
   if (url.pathname === '/llms.txt') {
     try {
       return send(200, await readFile('llms.txt', 'utf8'), 'text/markdown');
@@ -166,7 +168,7 @@ const server = createServer(async (request, response) => {
       for await (const chunk of request) chunks.push(Buffer.from(chunk));
       const input = JSON.parse(Buffer.concat(chunks).toString());
       if (input.coreVersion !== coreVersion) return send(409, JSON.stringify({error:'Core build changed; reload the application'}), 'application/json');
-      const output = await compileBrowserPage(input.page, input.files, coreVersion);
+      const output = await compileBrowserPage(input.page, input.files, coreVersion, transform);
       return send(200, JSON.stringify({...output, sourceRevision: input.sourceRevision, coreVersion}), 'application/json');
     } catch (error) {
       return send(422, JSON.stringify({error:String(error)}), 'application/json');
