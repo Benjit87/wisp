@@ -1,6 +1,6 @@
 # Hot module replacement
-- import core.human
-- import page.human
+- import core/core.human
+- import core/page.human
 - @ModuleServer transforms each @Page module independently and @HotReload updates the running page
 - keep @Core loaded across page updates
 @SourceProvider

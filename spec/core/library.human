@@ -1,5 +1,5 @@
 # Shared libraries
-- import core.human
+- import core/core.human
 - use @LibraryRegistry to preload registered npm libraries in @Core for future page modules
 @LibraryRegistry
 - declare the library registry in a standalone src/core/library.ts file

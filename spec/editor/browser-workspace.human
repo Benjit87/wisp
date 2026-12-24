@@ -1,5 +1,5 @@
 # Browser workspace
-- import hmr.human
+- import hmr/hmr.human
 - manage page sources through @BrowserWorkspace
 @BrowserWorkspace
 - use IndexedDB for the deployed application and allow filesystem mode for local development through WISP_SOURCE_PROVIDER
