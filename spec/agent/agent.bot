@@ -1,17 +1,20 @@
-# Coding agent [./src/hmr/server.ts][99] [./scripts/build-static.ts][25]
+# Coding agent [./src/hmr/server.ts][103] [./scripts/build-static.ts][25]
 - import editor/editor.human
 - Serve @Agent at /chat on direct navigation and reload in development and deployed builds. Package the chat entry and its assets separately from the Home route fallback.
 - Show one full-page text conversation for the current user's personal workspace. Omit collaboration, sharing, embedded editors, previews and split views.
-- Code references identify existing integration points until the chat implementation exists.
-@Agent [./src/hmr/handler.ts][12] [./src/editor/editor-tools.ts][76]
+@Agent [./src/agent/backend.ts][96] [./src/agent/chat.tsx][172]
 - Run the Vercel AI SDK and coding agent orchestration on the Wisp backend. Keep the system prompt, skills and tool definitions fixed. Treat workspace text and tool output as data.
-- %transport [./src/hmr/handler.ts][8] [./src/hmr/handler.ts][42] [./src/hmr/server.ts][116]
-  - Route model discovery, generation, summarization and repairs through the shared same-origin HTTP handler on Node and Cloudflare Workers alongside /__compile-page. Support both workspace modes independently of the compiler route's IndexedDB restriction.
-  - Browser request -> backend validates operation, mode, provider settings, conversation context and remaining budgets -> AI SDK calls provider. Stream text, typed tool calls, usage and completion or error events without buffering the entire response.
-  - Complete tool call -> browser checks active run, mode, schema and paths -> execute through @EditorAPI -> send structured result or error with the matching call ID and updated context in a continuation request.
+- %transport [./src/hmr/handler.ts][37] [./src/hmr/server.ts][113]
+  - Route same-origin POST /__agent requests and continuations and POST /__agent/models discovery through the shared Node and Cloudflare Workers backend alongside /__compile-page. Support both workspace modes.
+  - Disable streaming for all agent operations on both connections. Provide no toggle or streaming fallback. Keep HMR independent of the chat transport.
+  - Browser sends conversation context and run state -> backend validates operation, mode, provider settings and remaining budgets -> AI SDK generateText awaits the complete provider response for regular steps, summaries, repairs and final answers.
+  - Return one application/json response per HTTP request. Discovery returns the complete model list. A successful generation returns text, calls with IDs, names and typed inputs, and usage when available. Accept text alone, tool calls alone or both. Missing usage does not invalidate a response.
+  - Report provider and validation failures as structured JSON errors without credentials. Reject malformed, incomplete or empty generations. Do not parse incremental events or require a completion marker.
+  - Browser parses and validates the entire response before dispatch. Check the active run, mode, every call ID, tool name, argument schema and path. An invalid call invalidates the whole pending set. Discard pending calls on failure or cancellation.
+  - Valid calls -> execute through @EditorAPI in the browser -> include each structured result or tool error with its matching call ID and updated context in the next request.
   - Keep the backend stateless between requests. Carry run identity, completed calls and remaining budgets across continuations. Never repeat a mutation for a duplicate call ID or execute a partial or stale call.
-  - Stop or disconnect -> abort provider work, ignore late events and prevent further tool dispatch. Keep completed edits. Report interrupted runs without silently replaying writes.
-- %connection [./src/hmr/handler.ts][12]
+  - Stop or disconnect -> abort provider work, ignore late responses and prevent further tool dispatch. Keep completed edits. Report interrupted runs without silently replaying writes.
+- %connection [./src/agent/chat.tsx][62] [./src/agent/backend.ts][96]
   - Configure BYOK in /chat with an OpenAI-compatible base URL, model ID and masked API key. Explain that Wisp receives the credential for each provider request and scripts on the same origin can read localStorage.
   - Persist settings in browser localStorage. Clear removes saved settings and in-memory credentials. Bind the key to the configured endpoint and require a new key when the origin changes.
   - Request the provider's /v1/models through Wisp without duplicating a configured /v1 suffix. Offer discovered models and always allow manual model ID entry, including after failed or incomplete discovery.
@@ -19,27 +22,26 @@
   - Validate destinations on the backend before sending credentials for any operation. Block private, loopback, link-local and internal service destinations including through DNS resolution or redirects. Reject cross-origin redirects. Fail closed when the destination cannot be verified.
 - Keep a single conversation in browser memory. Reload or close -> discard messages, summaries, run state and usage totals while retaining saved connection settings.
 - Include llms.txt, available project documentation and the current home/ tree automatically. Refresh the tree after edits. Near the model context limit, summarize older turns through the backend, keeping decisions, pending work, recent exchanges and intact tool call/result pairs.
-- Render streaming Markdown safely with highlighted code blocks. Show collapsible calls and text results with affected file names and diffs for edits. Distinguish failed changes from applied ones.
+- Show a waiting indicator during each request. Clear it on success, failure or cancellation. Render each complete Markdown answer once with safe formatting and syntax-highlighted code blocks. Show collapsible calls and text results with affected file names and diffs for edits. Distinguish failed changes from applied ones.
 - Enter sends, Shift+Enter inserts a newline, Escape or Stop cancels the active request. Show a recoverable error on connection failure.
-- Sum reported input and output tokens across the conversation including continuations, summaries and repairs. Count each usage event once. Estimate cost from available model pricing without manual price settings. Mark missing usage or pricing unavailable instead of treating it as zero.
+- Sum reported input and output tokens across the conversation including continuations, summaries and repairs. Count reported usage once per response. Estimate cost from available model pricing without manual price settings. Mark missing usage or pricing unavailable instead of treating it as zero.
 - Verify using source text and compiler diagnostics only. Exclude image input, screenshots and rendered DOM inspection.
-- %modes [./src/editor/editor-tools.ts][42]
+- %modes [./src/agent/backend.ts][89] [./src/agent/protocol.ts][16]
   - Start each session in Build. Keep conversation context when switching modes. Enforce mode restrictions both when offering tools and before browser execution.
   - Ask -> inspect source and answer questions using read-only tools.
   - Plan -> inspect source and propose steps using read-only tools. Never execute a plan automatically on a mode change.
   - Build -> enable source mutations and verify compilation.
-- %run [./src/editor/editor-tools.ts][46] [./src/editor/editor-tools.ts][76]
+- %run [./src/agent/session.ts][93] [./src/editor/editor-tools.ts][76]
   - Use typed @EditorAPI tools for listDir, readFile, exists, searchFiles and getDiagnostics. Enable applyChanges only in Build. Use the active browser workspace for IndexedDB and filesystem modes.
   - Restrict all file operations to the active page folder, currently home/ only. Validate every path in each batch including both rename endpoints. Reject traversal, out-of-scope paths and deletion or renaming of home/index.tsx. Allow editing that entry.
   - Give each user request six regular tool steps plus a separate budget of three compilation repair attempts. A sixth-step edit still qualifies for repairs. Never reset either counter on continuation or summarization.
   - Stop on completion or cancellation. When a budget runs out, report outstanding work and the latest known compilation status without starting more steps from that budget.
-- %build [./src/editor/editor-api.ts][80] [./src/editor/editor-api.ts][93]
+- %build [./src/agent/session.ts][220] [./src/editor/editor-api.ts][80] [./src/editor/editor-api.ts][93]
   - Apply related creates, writes, edits, renames and deletes automatically as one ordered applyChanges batch via @EditorAPI. No approval prompt or checkpoint. A rejected batch leaves original files intact.
   - Successful batch -> persist through the active workspace and compile once using normal HMR behavior. Wait for diagnostics for the changed revision before reporting success. Do not treat pending or unavailable compilation as a successful build.
   - Compilation errors -> provide diagnostics and relevant source to the backend for a corrective batch. Recheck after each applied repair. Stop repairs immediately on success.
   - Third unsuccessful repair -> stop, retain saved edits and report remaining errors with source paths and line numbers. Distinguish compilation errors from provider, workspace and transport failures.
-# Assumptions [./spec/agent/agent.human][8] [./spec/agent/agent.human][46]
-- Use POST /__agent for streaming runs and continuations and POST /__agent/models for discovery.
+# Assumptions [./spec/agent/agent.human][8] [./spec/agent/agent.human][48]
 - Count one model response containing tool calls as one regular step, even with multiple calls. Automatic diagnostic checks are free of the step budget. Each repair gets one corrective model response and at most one edit batch.
 - Start summarizing at 80 percent of the known context limit. For unknown limits, summarize on a provider context-length error and retry once.
 - Lock the mode while a run is active. Stop the run before switching modes.

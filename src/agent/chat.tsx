@@ -218,7 +218,6 @@ function Chat() {
       await run(history.current, text, mode, settings, model.current?.limit, active.signal, {
         add,
         status: show,
-        update: (text) => set((prev) => [...prev.slice(0, -1), { kind: 'assistant', text }]),
         usage: ({ input, output }) =>
           total((prev) => ({
             input: prev.input + (input ?? NaN),

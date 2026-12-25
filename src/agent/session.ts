@@ -1,8 +1,15 @@
 import { createPatch } from 'diff';
-import { editorAPI, type EditorResult, type MutationResult } from '../editor/editor-api';
+import { editorAPI, type MutationResult } from '../editor/editor-api';
 import { executeEditorTool } from '../editor/editor-tools';
 import type { CompilationStatus } from '../editor/diagnostics';
-import { allowed, type Call, type Event, type Message, type Mode, type Settings, type Usage } from './protocol';
+import {
+  validateGeneration,
+  type Operation,
+  type Message,
+  type Mode,
+  type Settings,
+  type Usage,
+} from './protocol';
 
 export async function post(settings: Settings, body: object, signal: AbortSignal, path = '/__agent') {
   const response = await fetch(path, {
@@ -14,8 +21,11 @@ export async function post(settings: Settings, body: object, signal: AbortSignal
     },
     body: JSON.stringify({ url: settings.url, model: settings.model, ...body }),
   });
-  if (!response.ok)
-    throw new Error((await response.json().catch(() => null))?.error || 'Wisp backend unavailable.');
+  if (!response.ok) {
+    const failure = await response.json().catch(() => null);
+    if (failure?.context === true) throw new ContextError(failure.error);
+    throw new Error(failure?.error || 'Wisp backend unavailable.');
+  }
   return response;
 }
 
@@ -55,40 +65,10 @@ async function diagnostics(revision: string, signal: AbortSignal) {
 export type Item = { kind: 'user' | 'assistant' | 'notice' | 'tool'; text: string; title?: string };
 type View = {
   add: (item: Item) => void;
-  update: (text: string) => void;
   usage: (usage: Usage) => void;
   status: (value: string) => void;
 };
-type Operation = 'step' | 'summary' | 'repair' | 'finish';
 class ContextError extends Error {}
-
-async function stream(response: Response, update: (text: string) => void) {
-  const calls: Call[] = [];
-  let text = '',
-    buffer = '',
-    usage: Usage | undefined;
-  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
-  while (true) {
-    const chunk = await reader.read();
-    if (chunk.done) break;
-    buffer += chunk.value;
-    const lines = buffer.split('\n');
-    buffer = lines.pop()!;
-    for (const line of lines) {
-      const event: Event = JSON.parse(line);
-      if (event.type === 'error') throw event.context ? new ContextError(event.message) : new Error(event.message);
-      if (event.type === 'call') calls.push(event.call);
-      if (event.type === 'text') {
-        text += event.text;
-        update(text);
-      }
-      if (event.type === 'done') usage = event.usage;
-    }
-  }
-  if (!usage || buffer.trim() || (!text && !calls.length))
-    throw new Error('Incomplete provider response. No pending tools were executed.');
-  return { text, calls, usage };
-}
 
 export async function run(
   history: Message[],
@@ -125,15 +105,11 @@ export async function run(
       summary ? 'Summarizing' : operation === 'repair' ? 'Repair ' + (repairs + 1) + ' of 3' : 'Thinking',
     );
     const response = await post(settings, { run, mode, operation, steps, repairs, context, messages }, signal);
-    let started = false;
-    const result = await stream(response, (text) => {
-      if (summary) return;
-      if (!started) view.add({ kind: 'assistant', text });
-      else view.update(text);
-      started = true;
-    });
+    const body = await response.json().catch(() => null);
     signal.throwIfAborted();
-    view.usage(result.usage);
+    const result = validateGeneration(body, mode, operation, seen);
+    if (!summary && result.text) view.add({ kind: 'assistant', text: result.text });
+    view.usage(result.usage ?? {});
     return result;
   }
 
@@ -188,18 +164,9 @@ export async function run(
     if (operation === 'repair') repairs++;
     else steps++;
     const exchange: Extract<Message, { role: 'exchange' }> = { role: 'exchange', text, calls: [] };
-    let wrote = false;
     for (const call of calls) {
       signal.throwIfAborted();
       const write = call.name === 'applyChanges';
-      if (
-        seen.has(call.id) ||
-        !allowed(mode, call.name) ||
-        (write && wrote) ||
-        operation === 'finish' ||
-        (operation === 'repair' && !write)
-      )
-        throw new Error('Duplicate or disallowed tool call blocked.');
       seen.add(call.id);
       view.status(call.name);
       const before = write ? await snapshot(tree) : {};
@@ -208,7 +175,6 @@ export async function run(
       exchange.calls.push({ ...call, result });
       let detail = JSON.stringify({ input: call.input, result }, null, 2);
       let title = call.name + ' ' + (call.input.path ?? '');
-      if (write) wrote = true;
       if (write && result.success) {
         const { changedPaths, sourceRevision } = result.data as MutationResult;
         tree = await files(signal);
