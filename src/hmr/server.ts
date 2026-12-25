@@ -11,7 +11,6 @@ import { ModuleCompiler } from './compiler';
 import { compilationError, type CompilationStatus } from '../editor/diagnostics';
 import { EditorOperationError } from '../editor/source-operations';
 import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import { agentResponse, isAgentRoute } from '../agent/backend';
 import { providerFetch } from '../agent/node-fetch';
 import { chatHTML, sourceMode, filesystemMode, coreVersion, coreCode, coreURL, sharedCode, html, editorHTML, workspaceTemplate } from './site';
@@ -112,8 +111,7 @@ const server = createServer(async (request, response) => {
       };
       const result = await agentResponse(new Request(url, init), providerFetch);
       response.writeHead(result.status, Object.fromEntries(result.headers));
-      if (result.body) await pipeline(Readable.fromWeb(result.body as import('node:stream/web').ReadableStream), response);
-      else response.end();
+      response.end(await result.text());
     } catch {
       if (!response.headersSent) response.writeHead(400);
       response.end();

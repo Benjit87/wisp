@@ -57,7 +57,7 @@ export const editorTools = {
   getDiagnostics: {description:'Get the current Home compilation status and diagnostics.', inputSchema:object({}), outputSchema:resultSchema(diagnostics), readOnly:true, invoke:()=>editorAPI.getDiagnostics()},
 } satisfies Record<string, Tool>;
 
-function matches(value: unknown, schema: Schema): boolean {
+export function matches(value: unknown, schema: Schema): boolean {
   if (schema.oneOf) return schema.oneOf.filter(option => matches(value, option)).length === 1;
   if (schema.const !== undefined) return value === schema.const;
   if (schema.type === 'array') return Array.isArray(value) && !!schema.items && value.every(item => matches(item,schema.items!));

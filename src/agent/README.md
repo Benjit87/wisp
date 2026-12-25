@@ -2,7 +2,7 @@
 
 Run `npm run build` and `npm run dev`, then visit `/chat`. For the static frontend with a Node backend use `npm run build:static` and `npm run start:static`. The agent requires a backend even when the frontend is served from static assets.
 
-Enter the public HTTPS base URL for an OpenAI-compatible provider, including its API version if applicable. A bare origin defaults to /v1. The provider must support streaming chat completions and function tools. Model discovery uses the same base URL. Usage, context limits and per-token USD pricing depend on provider metadata.
+Enter the public HTTPS base URL for an OpenAI-compatible provider, including its API version if applicable. A bare origin defaults to /v1. The provider must support non-streaming chat completions and function tools. Model discovery uses the same base URL. Usage, context limits and per-token USD pricing depend on provider metadata.
 
 The browser stores the provider settings and key in localStorage. Any same-origin Home script can read them. Keep the workspace trusted. Wisp forwards the key per request and sends conversation context, documentation and requested source to the configured provider. A new provider receives the existing conversation on the next turn. Reload to start fresh.
 

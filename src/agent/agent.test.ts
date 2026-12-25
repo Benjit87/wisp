@@ -41,16 +41,10 @@ test('Model discovery never follows a provider redirect', async () => {
   assert.doesNotMatch(await response.text(), /sample-key|other.example/);
 });
 
-function sse(delta: object, reason = 'stop') {
-  const chunks = [
-    { choices: [{ index: 0, delta, finish_reason: null }] },
-    {
-      choices: [{ index: 0, delta: {}, finish_reason: reason }],
-      usage: { prompt_tokens: 5, completion_tokens: 2, total_tokens: 7 },
-    },
-  ];
-  return new Response(chunks.map((c) => 'data: ' + JSON.stringify(c) + '\n\n').join('') + 'data: [DONE]\n\n', {
-    headers: { 'content-type': 'text/event-stream' },
+function completion(message: object, reason = 'stop') {
+  return Response.json({
+    choices: [{ index: 0, message, finish_reason: reason }],
+    usage: { prompt_tokens: 5, completion_tokens: 2, total_tokens: 7 },
   });
 }
 const state = {
@@ -62,17 +56,18 @@ const state = {
   run: 'r',
   messages: [{ role: 'user', text: 'Hello' }],
 };
-test('AI SDK streams text and usage without offering mutations to Ask', async () => {
+test('AI SDK returns a single JSON answer and usage without offering mutations to Ask', async () => {
   let sent = '';
   const response = await agentResponse(request(state), async (url, init) => {
     sent = String(init?.body);
-    return sse({ role: 'assistant', content: 'Hello' });
+    return completion({ role: 'assistant', content: 'Hello' });
   });
-  const output = await response.text();
+  assert.match(response.headers.get('content-type')!, /application\/json/);
+  assert.deepEqual(await response.json(), { text: 'Hello', calls: [], usage: { input: 5, output: 2 } });
+  assert.notEqual(JSON.parse(sent).stream, true);
+  assert.equal(JSON.parse(sent).stream_options, undefined);
   assert.match(sent, /readFile/);
   assert.doesNotMatch(sent, /applyChanges|sample-key/);
-  assert.match(output, /Hello/);
-  assert.match(output, /"input":5,"output":2/);
   assert.equal((await agentResponse(request({ ...state, steps: 6 }))).status, 400);
   assert.equal((await agentResponse(request({ ...state, operation: 'repair' }))).status, 400);
 });
@@ -102,7 +97,7 @@ test('Sixth step can trigger three separate repairs and stop with diagnostics', 
     const name = write ? 'applyChanges' : 'listDir';
     const args = write ? { changes: [{ type: 'writeFile', path: 'home/index.tsx', content: 'test' }] } : {};
     return agentResponse(request(body), async () =>
-      sse(
+      completion(
         {
           role: 'assistant',
           tool_calls: [
@@ -120,7 +115,6 @@ test('Sixth step can trigger three separate repairs and stop with diagnostics', 
   });
   await run([], 'change', 'Build', settings, undefined, new AbortController().signal, {
     add: (item) => items.push(item),
-    update() {},
     status() {},
     usage() {},
   });
@@ -128,6 +122,12 @@ test('Sixth step can trigger three separate repairs and stop with diagnostics', 
   assert.equal(writes, 4);
   assert.match(items.at(-1)!.text, /home\/index.tsx:4/);
 });
+
+const writeCall = {
+  id: 'id',
+  name: 'applyChanges',
+  input: { changes: [{ type: 'writeFile', path: 'home/index.tsx', content: 'edit' }] },
+};
 
 test('Cancellation after receiving a tool call never executes it', async (t) => {
   const cancel = new AbortController();
@@ -138,15 +138,11 @@ test('Cancellation after receiving a tool call never executes it', async (t) => 
   t.mock.method(globalThis, 'fetch', async (url: string) => {
     if (url === '/llms.txt') return new Response('docs');
     cancel.abort();
-    return new Response(
-      JSON.stringify({ type: 'call', call: { id: 'id', name: 'applyChanges', input: { changes: [] } } }) +
-        '\n{"type":"done","usage":{}}\n',
-    );
+    return Response.json({ text: '', calls: [writeCall] });
   });
   await assert.rejects(
     run([], 'test', 'Build', settings, undefined, cancel.signal, {
       add() {},
-      update() {},
       usage() {},
       status() {},
     }),
@@ -166,21 +162,95 @@ test('A duplicate call ID cannot apply a batch twice', async (t) => {
     data: { status: 'succeeded', sourceRevision: '1', diagnostics: [] },
   }));
   t.mock.method(globalThis, 'fetch', async (url: string) =>
-    url === '/llms.txt'
-      ? new Response('docs')
-      : new Response(
-          JSON.stringify({ type: 'call', call: { id: 'id', name: 'applyChanges', input: { changes: [] } } }) +
-            '\n{"type":"done","usage":{}}\n',
-        ),
+    url === '/llms.txt' ? new Response('docs') : Response.json({ text: '', calls: [writeCall] }),
   );
   await assert.rejects(
     run([], 'test', 'Build', settings, undefined, new AbortController().signal, {
       add() {},
-      update() {},
       usage() {},
       status() {},
     }),
     /Duplicate/,
   );
   assert.equal(writer.mock.callCount(), 1);
+});
+
+test('A bad later call blocks the entire response before any edit', async (t) => {
+  t.mock.method(editorAPI, 'listDir', async () => ({ success: true, data: [] }));
+  const writer = t.mock.method(editorAPI, 'applyChanges', async () => {
+    throw new Error('unexpected write');
+  });
+  let calls: unknown[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string) =>
+    url === '/llms.txt' ? new Response('docs') : Response.json({ text: '', calls }),
+  );
+  for (const invalid of [
+    writeCall,
+    { id: '2', name: 'readFile', input: { path: '../outside' } },
+    { id: '2', name: 'readFile', input: {} },
+    { id: '2', name: 'deleteFile', input: { path: 'home/item' } },
+  ]) {
+    calls = [writeCall, invalid];
+    await assert.rejects(
+      run([], 'test', 'Build', settings, undefined, new AbortController().signal, {
+        add() {},
+        usage() {},
+        status() {},
+      }),
+    );
+  }
+  assert.equal(writer.mock.callCount(), 0);
+});
+
+test('Summary and final answer each use one complete response without requiring usage', async (t) => {
+  const items: Item[] = [];
+  const operations: string[] = [];
+  t.mock.method(editorAPI, 'listDir', async () => ({ success: true, data: [] }));
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    if (url === '/llms.txt') return new Response('docs');
+    const body = JSON.parse(String(init.body));
+    operations.push(body.operation);
+    return agentResponse(request(body), async () =>
+      Response.json({
+        choices: [
+          {
+            index: 0,
+            message: { role: 'assistant', content: body.operation === 'summary' ? 'brief' : 'answer' },
+            finish_reason: 'stop',
+          },
+        ],
+      }),
+    );
+  });
+  await run(
+    [
+      { role: 'user', text: 'previous' },
+      { role: 'assistant', text: 'reply' },
+    ],
+    'test',
+    'Ask',
+    settings,
+    1,
+    new AbortController().signal,
+    {
+      add: (item) => items.push(item),
+      usage() {},
+      status() {},
+    },
+  );
+  assert.deepEqual(operations, ['summary', 'step']);
+  assert.deepEqual(items, [{ kind: 'assistant', text: 'answer' }]);
+});
+
+test('Empty or truncated answers return a structured error', async () => {
+  for (const [content, reason] of [
+    ['', 'stop'],
+    ['partial', 'length'],
+  ]) {
+    const result = await agentResponse(request(state), async () =>
+      completion({ role: 'assistant', content }, reason),
+    );
+    assert.equal(result.status, 502);
+    assert.equal(typeof (await result.json()).error, 'string');
+  }
 });

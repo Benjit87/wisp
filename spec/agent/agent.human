@@ -6,10 +6,13 @@
 @Agent
 - run the coding agent harness and Vercel AI SDK on the Wisp backend
 - %transport
-  - use same-origin streaming HTTP requests through the shared Node and Cloudflare Worker handler alongside /__compile-page
+  - use same-origin HTTP requests through the shared Node and Cloudflare Worker handler alongside /__compile-page
+  - disable streaming between browser, backend and provider for all agent operations with no toggle or streaming fallback
+  - use AI SDK generateText for model responses, summaries and repairs
   - route all provider requests including model discovery, summarization and repairs through the backend
   - send conversation context and run state with each request and keep the backend stateless between requests
-  - stream text, tool calls and usage back to the requesting browser
+  - return one complete JSON response per request containing text, tool calls and available usage or a structured error
+  - validate the complete response before executing any tool calls and discard pending calls on error or cancellation
   - browser validates mode and paths, executes tools through @EditorAPI and returns results with matching call IDs to resume the run
   - preserve step and repair budgets across continuations and propagate cancellation to the backend and provider
 - %connection
@@ -25,10 +28,10 @@
 - keep one conversation in memory and discard it on reload or page close
 - automatically include llms.txt, available project documentation and the current home/ file tree as context
 - automatically summarize older messages as the model context limit approaches, preserving decisions, pending work and recent messages
-- stream Markdown answers with syntax-highlighted code blocks
+- show a waiting indicator during each request and render complete Markdown answers with syntax-highlighted code blocks
 - show tool calls and text results in collapsible sections with affected file names and edit diffs
 - Enter sends, Shift+Enter inserts a newline and Escape stops the active request
-- provide a Stop button to cancel streaming and prevent further tool calls
+- provide a Stop button to cancel the active request and prevent further tool calls
 - show cumulative input and output tokens and estimated cost for the temporary conversation
 - include repair attempts in usage totals and mark missing usage or pricing as unavailable
 - use available pricing data without manual price configuration
