@@ -21,6 +21,7 @@
 - route / renders the hot-reloadable page at src/pages/home/index.tsx
 - route /editor opens the source editor
 - provide a link to /editor from the starter Home page
+- provide a Chat link to /chat alongside the editor link on the starter Home page
 - other application page routes are unavailable
 - dynamically import the registered page on navigation
 - indexeddb mode -> load the compatible compiled page revision from the user's IndexedDB or request compilation when needed

@@ -38,3 +38,8 @@ export async function workspaceTemplate() {
   const sources = Object.fromEntries(await Promise.all(files.filter(file => isHomeSource(file) && /\.(tsx?|jsx?|css)$/.test(file)).map(async file => [file, await template.readFile(file)])));
   return sources;
 }
+
+export const chatHTML = `<!doctype html><html lang="en" data-source-mode="${sourceMode}" data-core-version="${coreVersion}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/favicon.svg"><title>Wisp Chat</title><link rel="stylesheet" href="/editor-assets/chat.css"></head>
+<body><div id="chat"></div><script type="module" src="/editor-assets/chat.js"></script></body></html>`;

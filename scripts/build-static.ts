@@ -2,7 +2,7 @@ import { ModuleCompiler } from '../src/hmr/compiler';
 import { BrowserSourceProvider } from '../src/hmr/source-provider';
 import { HOME_PAGE } from '../src/core/page-source';
 import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
-import { coreVersion, editorHTML, filesystemMode, html, sharedCode, sourceMode, workspaceTemplate } from '../src/hmr/site';
+import { chatHTML, coreVersion, editorHTML, filesystemMode, html, sharedCode, sourceMode, workspaceTemplate } from '../src/hmr/site';
 import { sharedModules } from '../src/hmr/shared';
 
 const root = 'dist/static';
@@ -22,6 +22,7 @@ for (const [url, code] of Object.entries(compiler.getCompiledOutputs())) {
   await writeFile(root + url, code);
 }
 await writeFile(root + '/index.html', html.replace('<html ', `<html data-static-home="${entry}" `));
+await writeFile(root + '/chat.html', chatHTML);
 await writeFile(root + '/editor.html', editorHTML);
 await writeFile(root + '/__source-mode', JSON.stringify({ mode: sourceMode, coreVersion }));
 for (const name of new Set(sharedModules.values())) {

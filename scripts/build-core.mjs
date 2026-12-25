@@ -23,6 +23,7 @@ await writeFile('dist/libraries.json', JSON.stringify(libraries));
 
 await build({
   entryPoints: {
+    chat: 'src/agent/chat.tsx',
     editor: 'src/editor/editor.ts',
     'editor.worker': 'node_modules/monaco-editor/esm/vs/editor/editor.worker.js',
     'ts.worker': 'node_modules/monaco-editor/esm/vs/language/typescript/ts.worker.js',

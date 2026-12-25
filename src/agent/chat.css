@@ -1,0 +1,270 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: dark;
+  font:
+    15px/1.55 system-ui,
+    sans-serif;
+  background: #101416;
+  color: #ecf1f1;
+  --line: #30393d;
+  --muted: #9ba8ad;
+  --accent: #8ce8de;
+}
+body,
+h1,
+h2,
+p {
+  margin: 0;
+}
+#chat {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100dvh;
+}
+header,
+.row,
+.brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+header {
+  padding: 16px 4vw;
+  border-bottom: 1px solid #232b2e;
+}
+.brand {
+  font-weight: 600;
+  font-size: 17px;
+  gap: 9px;
+}
+.brand img {
+  width: 30px;
+}
+span,
+small,
+p[role='status'],
+.welcome p,
+dialog p {
+  color: var(--muted);
+}
+button,
+select,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 14px;
+}
+button,
+select {
+  cursor: pointer;
+  font-size: 14px;
+}
+button:hover:not(:disabled),
+select:hover {
+  background: #253033;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.model {
+  max-width: 52vw;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+main {
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+section,
+footer {
+  width: min(92%, 760px);
+  margin: 0 auto;
+}
+.welcome {
+  margin: auto;
+  text-align: center;
+  padding: 36px 0;
+}
+.welcome img {
+  width: 72px;
+  filter: drop-shadow(0 0 32px #58ffe655);
+}
+h1 {
+  font-size: clamp(28px, 5vw, 42px);
+  font-weight: 550;
+  letter-spacing: -0.045em;
+  margin: 10px 0 2px;
+}
+.starters {
+  display: flex;
+  gap: 12px;
+  margin: 36px auto 0;
+  max-width: 630px;
+}
+.starters button {
+  flex: 1;
+  text-align: left;
+  padding: 16px;
+  background: #171d20;
+  border-radius: 14px;
+}
+.starters small {
+  display: block;
+  color: var(--accent);
+  margin-bottom: 9px;
+}
+footer {
+  text-align: center;
+  padding: 14px 0 20px;
+}
+.composer,
+dialog {
+  background: #1a2024;
+  border: 1px solid #384348;
+  border-radius: 20px;
+  box-shadow: 0 8px 30px #0002;
+}
+.composer {
+  padding: 14px;
+  margin-bottom: 10px;
+}
+.composer:focus-within,
+input:focus {
+  border-color: #619891;
+}
+textarea {
+  resize: none;
+  border: none;
+  outline: none;
+  width: 100%;
+  padding: 4px 6px;
+}
+select {
+  background: #20292d;
+}
+.composer span {
+  font-size: 12px;
+  margin-right: auto;
+}
+button.primary {
+  background: var(--accent);
+  color: #112423;
+  font-weight: 600;
+}
+button.primary:hover:not(:disabled) {
+  background: #b4fff5;
+}
+.send {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-size: 22px;
+  padding: 0;
+}
+.feed {
+  padding: 26px 0;
+  overflow-wrap: anywhere;
+}
+article,
+details {
+  margin: 14px 0;
+}
+article p {
+  margin: 12px 0;
+}
+.user,
+.notice {
+  white-space: pre-wrap;
+}
+.user {
+  margin-left: auto;
+  background: #243438;
+  border-radius: 18px 18px 3px 18px;
+  padding: 11px 18px;
+  width: fit-content;
+  max-width: 88%;
+}
+.notice {
+  color: #ffc892;
+}
+a {
+  color: var(--accent);
+}
+details,
+pre,
+table {
+  overflow: auto;
+  background: #151b1e;
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 13px;
+}
+summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+pre {
+  background: #0d1117;
+}
+dialog {
+  color: inherit;
+  width: min(92%, 460px);
+  padding: 26px;
+}
+dialog::backdrop {
+  background: #0009;
+}
+dialog form,
+label {
+  display: grid;
+  gap: 14px;
+}
+label {
+  gap: 5px;
+  font-size: 14px;
+}
+input {
+  background: #101416;
+  min-width: 0;
+  width: 100%;
+}
+dialog p {
+  font-size: 13px;
+}
+@media (max-width: 540px) {
+  .starters {
+    flex-direction: column;
+    gap: 7px;
+    margin-top: 18px;
+  }
+  .starters button {
+    padding: 10px;
+  }
+  .starters small {
+    display: inline-block;
+    width: 82px;
+    margin: 0;
+  }
+  .welcome {
+    padding: 12px 0;
+  }
+  .welcome img {
+    width: 46px;
+  }
+  .composer span {
+    font-size: 11px;
+  }
+  .row {
+    gap: 6px;
+  }
+}
