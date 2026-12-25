@@ -112,10 +112,16 @@ export async function agentResponse(request: Request, send: typeof fetch = fetch
   const abort = new AbortController();
   const signal = AbortSignal.any([request.signal, abort.signal]);
   // Workers use the public fetch binding. Node injects its address-checking dispatcher.
-  const safeFetch: typeof fetch = (input, init) => {
+  const safeFetch: typeof fetch = async (input, init) => {
     const url = new URL(String(input));
     if (url.origin !== new URL(baseURL).origin) throw new Error('Provider origin changed');
-    return send(url.href, { ...init, redirect: 'error', signal });
+    // Workers only supports manual or follow. Never follow a provider redirect with the key.
+    const response = await send(url.href, { ...init, redirect: 'manual', signal });
+    if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel();
+      throw new Error('Provider redirect blocked');
+    }
+    return response;
   };
   if (new URL(request.url).pathname === '/__agent/models') {
     try {

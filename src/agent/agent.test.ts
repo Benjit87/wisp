@@ -22,12 +22,23 @@ test('Discovery forwards credentials separately and rejects private endpoints', 
   const response = await agentResponse(request({}, '/__agent/models'), async (url, init) => {
     assert.equal(url, 'https://example.com/v1/models');
     assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer sample-key');
-    assert.equal(init?.redirect, 'error');
+    assert.equal(init?.redirect, 'manual');
     return Response.json({
       data: [{ id: 'test', pricing: { prompt: '0.01', completion: '0.02' }, context_length: 5000 }],
     });
   });
   assert.deepEqual(await response.json(), [{ id: 'test', input: 0.01, output: 0.02, limit: 5000 }]);
+});
+
+test('Model discovery never follows a provider redirect', async () => {
+  const destinations: string[] = [];
+  const response = await agentResponse(request({}, '/__agent/models'), async (url) => {
+    destinations.push(String(url));
+    return Response.redirect('https://other.example/models', 307);
+  });
+  assert.deepEqual(destinations, ['https://example.com/v1/models']);
+  assert.equal(response.status, 502);
+  assert.doesNotMatch(await response.text(), /sample-key|other.example/);
 });
 
 function sse(delta: object, reason = 'stop') {
