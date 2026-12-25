@@ -1,4 +1,5 @@
 import './libraries';
+import { agentResponse, isAgentRoute } from '../agent/backend';
 import { compileBrowserPage } from './workspaces';
 
 type Config = { mode: string; coreVersion: string };
@@ -33,6 +34,7 @@ export async function handleApi(
 export default {
   async fetch(request: Request, env: { ASSETS: Assets }) {
     const url = new URL(request.url);
+    if (isAgentRoute(url.pathname)) return agentResponse(request);
     if (!isApiRoute(url.pathname)) return env.ASSETS.fetch(request);
     const asset = await env.ASSETS.fetch(new URL('/__source-mode', url));
     const config = await asset.json();

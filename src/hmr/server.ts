@@ -10,7 +10,11 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { ModuleCompiler } from './compiler';
 import { compilationError, type CompilationStatus } from '../editor/diagnostics';
 import { EditorOperationError } from '../editor/source-operations';
-import { sourceMode, filesystemMode, coreVersion, coreCode, coreURL, sharedCode, html, editorHTML, workspaceTemplate } from './site';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { agentResponse, isAgentRoute } from '../agent/backend';
+import { providerFetch } from '../agent/node-fetch';
+import { chatHTML, sourceMode, filesystemMode, coreVersion, coreCode, coreURL, sharedCode, html, editorHTML, workspaceTemplate } from './site';
 
 const filesystem = filesystemMode ? new FileSystemSourceProvider() : undefined;
 const compiler = filesystem ? new ModuleCompiler(filesystem) : undefined;
@@ -96,6 +100,26 @@ const server = createServer(async (request, response) => {
     }
   }
   response.setHeader('Link', '</llms.txt>; rel="describedby"; type="text/markdown"');
+  if (url.pathname === '/chat') return send(200, chatHTML, 'text/html');
+  if (isAgentRoute(url.pathname)) {
+    const controller = new AbortController();
+    response.on('close', () => controller.abort());
+    try {
+      const init = {
+        method: request.method, headers: new Headers(request.headers as Record<string,string>),
+        signal: controller.signal, duplex: 'half',
+        body: request.method === 'POST' ? Readable.toWeb(request) as ReadableStream : undefined,
+      };
+      const result = await agentResponse(new Request(url, init), providerFetch);
+      response.writeHead(result.status, Object.fromEntries(result.headers));
+      if (result.body) await pipeline(Readable.fromWeb(result.body as import('node:stream/web').ReadableStream), response);
+      else response.end();
+    } catch {
+      if (!response.headersSent) response.writeHead(400);
+      response.end();
+    }
+    return;
+  }
   if (url.pathname === '/editor') {
     return send(200, editorHTML, 'text/html');
   }

@@ -27,6 +27,7 @@ export async function serveStatic(port: number, backendPort: number) {
         if (!res.headersSent) res.writeHead(502);
         res.end();
       });
+      res.on('close', () => upstream.destroy());
       req.pipe(upstream);
       return;
     }
@@ -35,7 +36,7 @@ export async function serveStatic(port: number, backendPort: number) {
       return;
     }
     const asset = json || pathname.startsWith('/editor-assets/') || pathname.startsWith('/__shared/') || /\.[^/]+$/.test(pathname);
-    const file = pathname === '/editor' ? '/editor.html' : asset ? pathname : '/index.html';
+    const file = pathname === '/editor' || pathname === '/chat' ? pathname + '.html' : asset ? pathname : '/index.html';
     try {
       const data = await readFile(root + file);
       res.writeHead(200, {

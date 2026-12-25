@@ -90,6 +90,7 @@ export default function Home() {
           Each browser stores your data locally. Use the Editor to customize this page or build your own widgets.
         </Typography.Paragraph>
         <Button href="/editor" target="_top">Open Editor</Button>
+        <Button href="/chat" target="_top" style={{ marginInlineStart: 8 }}>Chat</Button>
       </header>
       <div className="home-cards">
         <TodoList />

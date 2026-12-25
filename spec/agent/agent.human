@@ -1,0 +1,62 @@
+# Coding agent
+- import editor/editor.human
+- open @Agent at /chat in development and deployed builds
+- operate on the current user's personal workspace only, without sharing or collaboration
+- use a full-page text conversation without a split view, embedded editor or preview
+@Agent
+- run the coding agent harness and Vercel AI SDK on the Wisp backend
+- %transport
+  - use same-origin streaming HTTP requests through the shared Node and Cloudflare Worker handler alongside /__compile-page
+  - route all provider requests including model discovery, summarization and repairs through the backend
+  - send conversation context and run state with each request and keep the backend stateless between requests
+  - stream text, tool calls and usage back to the requesting browser
+  - browser validates mode and paths, executes tools through @EditorAPI and returns results with matching call IDs to resume the run
+  - preserve step and repair budgets across continuations and propagate cancellation to the backend and provider
+- %connection
+  - use BYOK with an OpenAI-compatible endpoint reachable from the backend
+  - configure the endpoint base URL, model ID and API key in /chat
+  - fetch models from the configured endpoint using /v1/models and allow manual model ID entry if discovery fails or is incomplete
+  - persist these settings in browser localStorage and allow the user to clear them
+  - bind the key to its endpoint and require a new key when changing origins
+  - warn that scripts running on the same origin can read stored credentials
+  - send the key to the Wisp backend as a request credential over HTTPS in deployment
+  - use the key only for the configured provider during the request and never persist it on the backend
+  - validate provider destinations before forwarding credentials and prevent redirects to other origins or access to private backend services
+- keep one conversation in memory and discard it on reload or page close
+- automatically include llms.txt, available project documentation and the current home/ file tree as context
+- automatically summarize older messages as the model context limit approaches, preserving decisions, pending work and recent messages
+- stream Markdown answers with syntax-highlighted code blocks
+- show tool calls and text results in collapsible sections with affected file names and edit diffs
+- Enter sends, Shift+Enter inserts a newline and Escape stops the active request
+- provide a Stop button to cancel streaming and prevent further tool calls
+- show cumulative input and output tokens and estimated cost for the temporary conversation
+- include repair attempts in usage totals and mark missing usage or pricing as unavailable
+- use available pricing data without manual price configuration
+- use source text and compiler diagnostics only for verification
+- exclude screenshots, image input and rendered DOM inspection
+- keep the system prompt, skills and tools fixed
+- keep credentials out of prompts, tool results, logs and workspace files
+- %modes
+  - start each session in Build mode
+  - Ask -> inspect sources and answer questions without modifying files
+  - Plan -> inspect sources and propose implementation steps without modifying files
+  - Build -> edit Home and verify compilation
+  - switching modes preserves conversation context
+- %run
+  - expose typed tools backed by the existing @EditorAPI in the browser
+  - sandbox all file tools to the active page folder, currently home/ only
+  - validate every path including rename destinations before execution
+  - inspect relevant files and search source within the sandbox
+  - respect workspace restrictions including protection of home/index.tsx
+  - expose mutation tools only in Build mode
+  - allow six regular tool steps per request and a separate budget of three compilation repair attempts
+  - allow repairs even when the sixth regular step causes a compilation error
+  - stop on cancellation or completion and report unfinished work when a budget runs out
+- %build
+  - automatically apply edits without prompting for diff approval
+  - submit related edits together through applyChanges on @EditorAPI
+  - use normal workspace persistence without creating checkpoints
+  - check compilation diagnostics after each applied batch
+  - compilation errors -> automatically attempt up to three repairs per request after the initial edit
+  - stop repairs as soon as compilation succeeds
+  - third repair still fails -> stop and report remaining diagnostics with file paths and line numbers
