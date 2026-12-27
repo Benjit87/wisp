@@ -3,10 +3,10 @@
 - Publish the filesystem page registry.
 
 # Filesystem page registry
-- import storage/file.human
+- import storage/file.human as @File
 - provide @FilesystemPageRegistry in filesystem mode
 @FilesystemPageRegistry
-- filesystem mode -> read source entries from @FileSystemSourceProvider on the backend
+- filesystem mode -> read source entries from @File.FileSystemSourceProvider on the backend
 - discover Home using home/index.tsx
 - expose only the fixed home page and root route /
 - scope the registry to the selected workspace

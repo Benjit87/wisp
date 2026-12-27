@@ -4,12 +4,12 @@
 - Recover from compilation errors.
 
 # Browser hot reload
-- import core/frontend-core.human
+- import shell/frontend-shell.human as @Shell
 - apply updates through @HotReload
-- keep @Core loaded across page updates
+- keep @Shell.ApplicationShell loaded across page updates
 @HotReload
 - use React Fast Refresh for compatible state preservation
-- update affected modules of the active page without rebuilding core or refreshing the browser
+- update affected modules of the active page without rebuilding the shell or refreshing the browser
 - indexeddb mode
   - reuse compatible compiled revisions from browser storage
   - serve compiled modules from IndexedDB through browser-local versioned module URLs using a Service Worker

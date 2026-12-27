@@ -5,8 +5,8 @@
 - Resolve conflicts with files on disk.
 
 # Editor workspace
-- import storage/shared-contracts.human
-- import storage/frontend-indexeddb.human
+- import storage/shared-contracts.human as @Contracts
+- import storage/frontend-indexeddb.human as @DB
 - expose one active @EditorWorkspace to the editor and programmatic callers
 - indexeddb mode -> use @BrowserWorkspace for the deployed application
 - filesystem mode -> use @FilesystemWorkspace for local development
@@ -29,7 +29,7 @@
   - return the text of an existing file from the current view
 - %snapshot
   - snapshot(): Promise<SourceSnapshot>
-  - wait for pending writes then read a fresh $SourceSnapshot from storage
+  - wait for pending writes then read a fresh @Contracts.$SourceSnapshot from storage
 - %createFile
   - createFile(file: string, content: string): Promise<void>
   - create a new file with the supplied text at an unused path
@@ -44,7 +44,7 @@
   - delete an existing file
 - %applyChanges
   - applyChanges(changes: FileOperation[]): Promise<{ changedPaths: string[], sourceRevision: string }>
-  - accept an ordered list of $FileOperation values
+  - accept an ordered list of @Contracts.$FileOperation values
   - validate each operation against the result of preceding operations before persisting the batch
   - invalid operation -> reject the batch without saving any changes
   - serialize writes and apply the same rules to single file mutations
@@ -54,7 +54,7 @@
 - compilation failure -> preserve saved edits and the last working preview and report diagnostics
 - successful compilation -> update the preview
 @BrowserWorkspace
-- implement @EditorWorkspace using @IndexedDBStorage without modifying the server checkout
+- implement @EditorWorkspace using @DB.IndexedDBStorage without modifying the server checkout
 - initialize the workspace from saved sources and discover available pages from local entries
 - refresh the file view and page registry on local or cross-tab source changes
 - changed page or missing compatible compiled revision -> submit the complete page snapshot to the stateless compilation API

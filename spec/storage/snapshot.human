@@ -4,11 +4,11 @@
 - Keep reads independent of the original workspace.
 
 # Snapshot storage
-- import storage/common.human
-- import storage/shared-contracts.human
+- import storage/common.human as @Storage
+- import storage/shared-contracts.human as @Contracts
 - use @SnapshotSourceProvider for browser compilation requests and static Home builds
 @SnapshotSourceProvider
-- implement @SourceProvider over an immutable in-memory copy of one page's $SourceSnapshot
+- implement @Storage.SourceProvider over an immutable in-memory copy of one page's @Contracts.$SourceSnapshot
 - validate workspace-relative paths and string contents and reject files outside the requested page
 - serve reads, listings and existence checks exclusively from the snapshot without filesystem or IndexedDB access
 - watch emits no events and returns a no-op unsubscribe function

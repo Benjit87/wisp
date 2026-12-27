@@ -1,19 +1,19 @@
 #Background
 - Register npm packages for editable pages.
-- Bundle their exports into core.
+- Bundle their exports into the shell bundle.
 - Generate type declarations for registered packages.
 
 # Shared libraries
-- import core/core.human
-- use @LibraryRegistry to preload registered npm libraries in @CoreBuild for future page modules
+- import shell/build.human as @Build
+- use @LibraryRegistry to preload registered npm libraries in @Build.ShellBuild for future page modules
 @LibraryRegistry
 - declare the library registry in a standalone src/shared/library.ts file
 - explicit list of npm package import specifiers available to pages
-- npm install installs the registered packages before building core
-- include registered libraries in the core bundle even when no page currently imports them
+- npm install installs the registered packages before building the shell
+- include registered libraries in the shell bundle even when no page currently imports them
 - automatically discover public library exports and generate shared import mappings during npm run build
 - support normal named, default and namespace imports from registered libraries in page source
-- resolve each library import to the prebuilt core's shared module instance
+- resolve each library import to the prebuilt shell's shared module instance
 - package library type declarations with the editor build
 - unsupported package or export -> compilation diagnostic
-- adding or upgrading a library -> npm install + rebuild core + restart application
+- adding or upgrading a library -> npm install + rebuild the shell + restart application

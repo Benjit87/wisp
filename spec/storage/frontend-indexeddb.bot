@@ -4,12 +4,12 @@
 - Restore Home from the deployed template.
 
 # IndexedDB storage [./src/frontend/runtime/local-storage.ts][15]
-- import storage/shared-contracts.human
+- import storage/shared-contracts.human as @Contracts
 - use @IndexedDBStorage in indexeddb mode
 @IndexedDBStorage [./src/frontend/runtime/local-storage.ts][15]
-- persist $SourceSnapshot values and compiled revisions in the browser's IndexedDB database wisp-browser-workspace
+- persist @Contracts.$SourceSnapshot values and compiled revisions in the browser's IndexedDB database wisp-browser-workspace
 - store source text in workspace, compiled modules in modules and revision metadata in revisions
-- Open database version 2. Keep the source map under files, compiled code by module URL and revision records by page and core version. [./src/frontend/runtime/local-storage.ts][15]
+- Open database version 2. Keep the source map under files, compiled code by module URL and revision records by page and shell version. [./src/frontend/runtime/local-storage.ts][15]
 - reopen saved sources and initialize a missing Home entry from the starter template without overwriting edits
 - After fetching a missing template, reread the workspace inside the transaction so edits from another tab take precedence. [./src/frontend/runtime/local-storage.ts][70]
 - apply each batch to the latest stored sources in one read-write transaction
@@ -18,7 +18,7 @@
 - Publish the affected page names after saving. Other tabs reload the committed snapshot. [./src/frontend/runtime/local-storage.ts][44]
 - retain edits offline and preserve files outside home/ without exposing them in Home snapshots
 - page deletion -> remove cached revisions and modules for that page
-- reuse compiled output only when the source revision and core build match
+- reuse compiled output only when the source revision and shell build match
 - successful compilation of current sources -> save modules and revision together and notify subscribers after commit
 - Recheck the saved page snapshot in the same transaction that writes modules, the entry revision and success status. Discard a stale response before writing. [./src/frontend/runtime/local-storage.ts][166]
 - discard stale compilation results and retain the last successful revision on failure

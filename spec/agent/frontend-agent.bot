@@ -4,7 +4,7 @@
 - Check edits and request repairs.
 
 # Agent chat [./src/frontend/agent/chat.tsx][172]
-- import editor/frontend-editor.human
+- import editor/frontend-editor.human as @Editor
 - open @AgentChat at /chat in development and deployed builds
 - operate on the current user's personal workspace only, without sharing or collaboration
 - use a full-page text conversation without a split view, embedded editor or preview
@@ -14,7 +14,7 @@
   - Send the selected mode, operation, history, context, step count and repair count together. Pass the active cancellation signal to every continuation. [./src/frontend/agent/session.ts][107]
   - wait for one complete JSON response without streaming or a streaming fallback
   - validate the complete response before executing any tool calls and discard pending calls on error or cancellation
-  - browser validates mode and paths, executes tools through @EditorAPI and returns results with matching call IDs to resume the run
+  - browser validates mode and paths, executes tools through @Editor.EditorAPI and returns results with matching call IDs to resume the run
   - preserve step and repair budgets across continuations and propagate cancellation to the backend and provider
 - %connection [./src/frontend/agent/chat.tsx][62]
   - configure the endpoint base URL, model ID and API key in /chat
@@ -44,7 +44,7 @@
   - Build -> edit Home and verify compilation
   - switching modes preserves conversation context
 - %run [./src/frontend/agent/session.ts][73]
-  - expose typed tools backed by the existing @EditorAPI in the browser
+  - expose typed tools backed by the existing @Editor.EditorAPI in the browser
   - sandbox all file tools to the active page folder, currently home/ only
   - validate every path including rename destinations before execution
   - inspect relevant files and search source within the sandbox
@@ -55,7 +55,7 @@
   - stop on cancellation or completion and report unfinished work when a budget runs out
 - %build [./src/frontend/agent/session.ts][126]
   - automatically apply edits without prompting for diff approval
-  - submit related edits together through applyChanges on @EditorAPI
+  - submit related edits together through applyChanges on @Editor.EditorAPI
   - use normal workspace persistence without creating checkpoints
   - check compilation diagnostics after each applied batch
   - Match diagnostics to the saved sourceRevision before offering a repair. Include the current source and errors in the repair request. [./src/frontend/agent/session.ts][53]

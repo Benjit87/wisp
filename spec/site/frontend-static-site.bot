@@ -6,7 +6,7 @@
 - use @StaticSiteClient when loading the published site
 @StaticSiteClient [./src/frontend/router.tsx][26]
 - IndexedDB mode keeps edits in the browser and sends source snapshots to /__compile-page
-- check /__health for the active mode and core version
+- check /__health for the active mode and shell version
 - Use an uncached request with a three-second timeout. Treat a failed request, invalid response, mode mismatch or version mismatch as unavailable. [./src/frontend/router.tsx][29]
 - show precompiled Home with a notice when the backend is unavailable and retry every 15 seconds
 - resume live loading when the backend matches the published build

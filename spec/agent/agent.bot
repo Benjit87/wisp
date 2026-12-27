@@ -1,12 +1,12 @@
-#Background [./src/backend/agent/service.ts][94] [./src/backend/agent/service.ts][133]
+#Background [./src/backend/agent/service.ts][94]
 - Run the coding agent on the server.
 - Validate provider requests and return complete responses.
 
-# Coding agent service [./src/backend/agent/service.ts][94] [./src/backend/agent/service.ts][133]
+# Coding agent service [./src/backend/agent/service.ts][94]
 - serve @Agent requests from the personal workspace
-@Agent [./src/backend/agent/service.ts][94] [./src/backend/agent/service.ts][133]
+@Agent [./src/backend/agent/service.ts][94]
 - run the coding agent harness and Vercel AI SDK on the Wisp backend
-- %transport [./src/backend/api/agent.ts][5] [./src/backend/server.ts][112]
+- %transport [./src/backend/api/agent.ts][5]
   - use same-origin HTTP requests through the shared Node and Cloudflare Worker handler alongside /__compile-page
   - Accept JSON POST requests at /__agent and /__agent/models. Reject unsupported methods, missing bearer credentials and cross-site requests. [./src/backend/api/agent.ts][5]
   - disable streaming between browser, backend and provider for all agent operations with no toggle or streaming fallback
@@ -15,7 +15,7 @@
   - accept conversation context and run state with each request and keep no session state between requests
   - return one complete JSON response per request containing text, tool calls and available usage or a structured error
   - propagate cancellation to the provider
-- %connection [./src/backend/api/agent.ts][17] [./src/backend/agent/service.ts][99]
+- %connection [./src/backend/agent/network.ts][11] [./src/backend/agent/service.ts][99]
   - use BYOK with an OpenAI-compatible endpoint reachable from the backend
   - query the configured provider through /v1/models for model discovery
   - use the key only for the configured provider during the request and never persist it on the backend

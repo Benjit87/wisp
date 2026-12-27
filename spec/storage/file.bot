@@ -4,10 +4,10 @@
 - Detect conflicting edits before saving.
 
 # Filesystem storage [./src/backend/storage/file.ts][12]
-- import storage/common.human
+- import storage/common.human as @Storage
 - use @FileSystemSourceProvider for disk access in filesystem mode
 @FileSystemSourceProvider [./src/backend/storage/file.ts][12]
-- implement @SourceProvider on the Node backend using src/pages/ as the source root
+- implement @Storage.SourceProvider on the Node backend using src/pages/ as the source root
 - read files from disk and use chokidar to report creation, update and deletion until unsubscribed
 - keep write operations outside the compiler read interface
 - validate paths on the server and reject any operation that escapes the editable directory src/pages/home/

@@ -2,17 +2,17 @@
 - Bundle the application shell and dependencies.
 - Serve the same asset throughout a build.
 
-# Core build [./scripts/build-core.mjs][10] [./src/backend/site.ts][17]
-- generate and serve @CoreBuild
-@CoreBuild [./scripts/build-core.mjs][10] [./src/backend/site.ts][17]
+# Shell build [./scripts/build-core.mjs][10] [./src/backend/site.ts][17]
+- generate and serve @ShellBuild
+@ShellBuild [./scripts/build-core.mjs][10] [./src/backend/site.ts][17]
 - npm run build uses esbuild build() to generate a single JavaScript ES module core.js ahead of time
 - Bundle as ESM with splitting disabled. Write dist/core.js and the generated library manifest in the same build. [./scripts/build-core.mjs][10]
 - serve the generated core.js file directly from build output
-- serve core.js via a stable URL for the lifetime of the core build
+- serve core.js via a stable URL for the lifetime of the shell build
 - Derive the URL version from the built content. Fail startup with build instructions if the artifact is missing. [./src/backend/site.ts][10]
 - build once and cache across pages and page updates
 - never import hot-reloadable pages under src/pages/
-- core page edits require rebuilding core
-- adding a new npm dependency requires rebuilding core
+- changes to the application shell require rebuilding the shell bundle
+- adding a new npm dependency requires rebuilding the shell
 # Assumptions [./scripts/build-core.mjs][10] [./src/backend/site.ts][17]
-- Refresh the server and browser after rebuilding core so both use the same manifest and version.
+- Refresh the server and browser after rebuilding the shell so both use the same manifest and version.

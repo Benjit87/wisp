@@ -3,27 +3,27 @@
 - Publish updates to connected browsers.
 
 # Module server [./src/backend/compiler/compiler.ts][53] [./src/backend/server.ts][58]
-- import core/core.human
-- import storage/common.human
-- import storage/file.human
-- import storage/snapshot.human
-- use @ModuleServer to compile pages against the shared @CoreBuild output
+- import shell/build.human as @Build
+- import storage/common.human as @Storage
+- import storage/file.human as @File
+- import storage/snapshot.human as @Snapshot
+- use @ModuleServer to compile pages against the shared @Build.ShellBuild output
 @ModuleServer [./src/backend/compiler/compiler.ts][53] [./src/backend/server.ts][58]
-- static Home build -> compile the build template through @SnapshotSourceProvider regardless of runtime storage mode
-- use @SourceProvider for source reads, directory listings and existence checks during import resolution
-- resolve imports within the page or the shared prebuilt core
+- static Home build -> compile the build template through @Snapshot.SnapshotSourceProvider regardless of runtime storage mode
+- use @Storage.SourceProvider for source reads, directory listings and existence checks during import resolution
+- resolve imports within the page or the shared prebuilt shell
 - use the same compilation and hot reload pipeline for both source providers
-- share the prebuilt core across workspaces
+- share the prebuilt shell across workspaces
 - transform each page module independently without bundling
 - Node, Cloudflare Workers and static Home builds share Babel for TypeScript and JSX and pass CSS through unchanged
-- produce browser-loadable ES modules and resolve imports to shared core or page-local modules
+- produce browser-loadable ES modules and resolve imports to shared shell or page-local modules
 - indexeddb mode
-  - create a fresh @SnapshotSourceProvider for each complete page snapshot submitted to the stateless compilation API
+  - create a fresh @Snapshot.SnapshotSourceProvider for each complete page snapshot submitted to the stateless compilation API
   - return compiled ES modules, entry identity and source revision on success or diagnostics on failure
-  - POST /__compile-page accepts page, files, sourceRevision and coreVersion. Return 409 for stale core versions and 422 for invalid snapshots or compilation failures. [./src/backend/api/compile.ts][8]
+  - POST /__compile-page accepts page, files, sourceRevision and coreVersion. Return 409 for stale shell versions and 422 for invalid snapshots or compilation failures. [./src/backend/api/compile.ts][8]
   - release the request snapshot, dependency graph and compiled output after responding without maintaining a backend synchronization session
 - filesystem mode
-  - subscribe to @FileSystemSourceProvider changes and publish HMR updates
+  - subscribe to @File.FileSystemSourceProvider changes and publish HMR updates
   - Use filesystem change events to invalidate affected modules and publish updated URLs or diagnostics through /__hmr. [./src/backend/server.ts][246]
   - retain source dependency graph and compiled module cache on backend
   - cache transformed modules on backend and notify connected browsers of updates

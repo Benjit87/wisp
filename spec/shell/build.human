@@ -2,13 +2,13 @@
 - Bundle the application shell and dependencies.
 - Serve the same asset throughout a build.
 
-# Core build
-- generate and serve @CoreBuild
-@CoreBuild
+# Shell build
+- generate and serve @ShellBuild
+@ShellBuild
 - npm run build uses esbuild build() to generate a single JavaScript ES module core.js ahead of time
 - serve the generated core.js file directly from build output
-- serve core.js via a stable URL for the lifetime of the core build
+- serve core.js via a stable URL for the lifetime of the shell build
 - build once and cache across pages and page updates
 - never import hot-reloadable pages under src/pages/
-- core page edits require rebuilding core
-- adding a new npm dependency requires rebuilding core
+- changes to the application shell require rebuilding the shell bundle
+- adding a new npm dependency requires rebuilding the shell

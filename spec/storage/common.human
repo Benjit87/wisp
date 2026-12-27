@@ -3,7 +3,7 @@
 - Give the compiler one interface for disk and snapshot reads.
 
 # Source providers
-- import storage/shared-contracts.human
+- import storage/shared-contracts.human as @Contracts
 - expose @SourceProvider to the compiler for read-only source access
 - select indexeddb or filesystem through WISP_SOURCE_PROVIDER at startup, default to indexeddb and restart to change modes
 @SourceProvider
@@ -20,5 +20,5 @@
   - return whether the requested source file exists
 - %watch
   - watch(listener: (changes: SourceChange[]) => void): () => void
-  - deliver batches of $SourceChange events for live sources and return a function that stops delivery
+  - deliver batches of @Contracts.$SourceChange events for live sources and return a function that stops delivery
   - immutable sources emit no events and return a no-op unsubscribe function

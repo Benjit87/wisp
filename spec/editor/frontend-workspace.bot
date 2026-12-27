@@ -5,8 +5,8 @@
 - Resolve conflicts with files on disk.
 
 # Editor workspace [./src/frontend/editor/workspace.ts][109]
-- import storage/shared-contracts.human
-- import storage/frontend-indexeddb.human
+- import storage/shared-contracts.human as @Contracts
+- import storage/frontend-indexeddb.human as @DB
 - expose one active @EditorWorkspace to the editor and programmatic callers
 - indexeddb mode -> use @BrowserWorkspace for the deployed application
 - filesystem mode -> use @FilesystemWorkspace for local development
@@ -30,7 +30,7 @@
   - Validate the path before reading the cache. Report INVALID_PATH for an invalid path and NOT_FOUND for an absent file. [./src/frontend/editor/workspace.ts][13]
 - %snapshot [./src/frontend/editor/workspace.ts][111]
   - snapshot(): Promise<SourceSnapshot>
-  - wait for pending writes then read a fresh $SourceSnapshot from storage
+  - wait for pending writes then read a fresh @Contracts.$SourceSnapshot from storage
 - %createFile [./src/frontend/editor/workspace.ts][116]
   - createFile(file: string, content: string): Promise<void>
   - create a new file with the supplied text at an unused path
@@ -45,7 +45,7 @@
   - delete an existing file
 - %applyChanges [./src/frontend/editor/workspace.ts][112]
   - applyChanges(changes: FileOperation[]): Promise<{ changedPaths: string[], sourceRevision: string }>
-  - accept an ordered list of $FileOperation values
+  - accept an ordered list of @Contracts.$FileOperation values
   - validate each operation against the result of preceding operations before persisting the batch
   - Stage changes against a copy and compare the final contents with the starting snapshot. Omit paths with no net change. [./src/shared/source-operations.ts][52]
   - invalid operation -> reject the batch without saving any changes
@@ -56,7 +56,7 @@
 - compilation failure -> preserve saved edits and the last working preview and report diagnostics
 - successful compilation -> update the preview
 @BrowserWorkspace [./src/frontend/editor/workspace.ts][19]
-- implement @EditorWorkspace using @IndexedDBStorage without modifying the server checkout
+- implement @EditorWorkspace using @DB.IndexedDBStorage without modifying the server checkout
 - initialize the workspace from saved sources and discover available pages from local entries
 - refresh the file view and page registry on local or cross-tab source changes
 - Wait for pending writes before reloading changed sources and notifying editor models. [./src/frontend/editor/workspace.ts][34]

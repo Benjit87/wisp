@@ -1,12 +1,12 @@
-#Background [./src/backend/server.ts][82] [./src/backend/server.ts][236]
+#Background [./src/backend/server.ts][82]
 - Discover Home on disk.
 - Publish the filesystem page registry.
 
-# Filesystem page registry [./src/backend/server.ts][82] [./src/backend/server.ts][236]
-- import storage/file.human
+# Filesystem page registry [./src/backend/server.ts][82]
+- import storage/file.human as @File
 - provide @FilesystemPageRegistry in filesystem mode
-@FilesystemPageRegistry [./src/backend/server.ts][82] [./src/backend/server.ts][236]
-- filesystem mode -> read source entries from @FileSystemSourceProvider on the backend
+@FilesystemPageRegistry [./src/backend/server.ts][82]
+- filesystem mode -> read source entries from @File.FileSystemSourceProvider on the backend
 - discover Home using home/index.tsx
 - List workspace-relative paths from the filesystem root. Return an empty registry when the required entry is absent. [./src/backend/server.ts][82]
 - expose only the fixed home page and root route /

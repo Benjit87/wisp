@@ -1,15 +1,15 @@
 #Background [./src/frontend/main.tsx][11] [./src/frontend/main.tsx][16]
 - Load the browser shell once.
-- Share React and core APIs across page updates.
+- Share React and shell APIs across page updates.
 
-# Browser core [./src/frontend/main.tsx][11] [./src/frontend/main.tsx][16]
-- load @Core once and reuse across page navigation and updates
-@Core [./src/frontend/main.tsx][11] [./src/frontend/main.tsx][16]
+# Application shell [./src/frontend/main.tsx][11] [./src/frontend/main.tsx][16]
+- load @ApplicationShell once and reuse across page navigation and updates
+@ApplicationShell [./src/frontend/main.tsx][11] [./src/frontend/main.tsx][16]
 - browser entry point at src/frontend/main.tsx
 - private personal application without authentication
 - use browser-local storage and bring-your-own-key AI
 - includes React, npm dependencies, shared components, hooks, runtime, app shell and routing
-- expose Home and the editor through the core shell and open chat separately
+- expose Home and the editor through the application shell and open chat separately
 - frontend imports core.js via its URL and keeps the same module instance across page navigation and hot reloads
 - explicitly export shared APIs and npm dependencies including React and JSX runtime
 - Expose React DOM, the JSX runtimes, editor API and tool dispatcher from the same browser module. [./src/frontend/main.tsx][11]
