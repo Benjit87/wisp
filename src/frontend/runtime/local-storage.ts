@@ -1,8 +1,8 @@
 import { discoverPageRoutes } from '../../shared/routes';
 import type { CompilationStatus } from '../../shared/diagnostics';
 import { assertHomeFile, HOME_ENTRY, isHomeSource } from '../../shared/page-source';
+import { workingSources, type SourceSnapshot } from '../../shared/source-operations';
 
-export type SourceSnapshot = Record<string, string>;
 export type LocalEvent = { type: 'sources'; pages: string[] } | { type: 'compiled'; page: string; coreVersion: string; sourceRevision: string; url?: string; error?: string };
 export interface LocalRevision {
   page: string;
@@ -92,6 +92,34 @@ export async function readSources(database?: IDBDatabase): Promise<SourceSnapsho
     if (changed) publishLocal({type:'sources', pages:['home']});
     return next;
   } finally { if (!database) db.close(); }
+}
+
+export type SourceUpdate = (latest: SourceSnapshot) => { files: SourceSnapshot; changedPaths: string[] };
+
+export async function updateSources(database: IDBDatabase, update: SourceUpdate) {
+  // Read and stage in the same transaction so a second tab cannot interleave a write.
+  const transaction = database.transaction('workspace', 'readwrite');
+  const completion = transactionDone(transaction);
+  const store = transaction.objectStore('workspace');
+  try {
+    const latest = (await resultOf(store.get('files')) as SourceSnapshot | undefined) ?? {};
+    const result = update(latest);
+    if (result.changedPaths.length) store.put(result.files, 'files');
+    await completion;
+    return result;
+  } catch (error) {
+    await completion.catch(() => {});
+    throw error;
+  }
+}
+
+export function replaceHome(template: SourceSnapshot): SourceUpdate {
+  return latest => {
+    const other = Object.fromEntries(Object.entries(latest).filter(([path]) => !isHomeSource(path)));
+    const files = { ...other, ...template };
+    const paths = new Set([...Object.keys(workingSources(latest)), ...Object.keys(template)]);
+    return { files, changedPaths: [...paths].filter(path => latest[path] !== files[path]).sort() };
+  };
 }
 
 export function sourcePages(files: SourceSnapshot) {

@@ -1,0 +1,24 @@
+#Background
+- Define source snapshots and file operations.
+- Describe file change notifications.
+
+# Shared source data
+- represent workspace source text as a $SourceSnapshot
+- describe each change in an ordered mutation batch with a $FileOperation
+- describe each file notification with a $SourceChange
+$SourceSnapshot
+- type SourceSnapshot = Record<string, string>
+- map each workspace-relative file path to its complete text
+$FileOperation
+- define FileOperation as a discriminated union with a required type field and string arguments
+  - { type: 'createFile' | 'writeFile', path: string, content: string }
+  - { type: 'renameFile', from: string, to: string }
+  - { type: 'deleteFile', path: string }
+  - { type: 'editFile', path: string, oldText: string, newText: string }
+- deleteFile follows the removeFile rules
+- editFile replaces exactly one occurrence of nonempty oldText with newText
+- missing or ambiguous text match -> reject the edit
+$SourceChange
+- path is the workspace-relative file path
+- type is create, update or delete
+- content is optional source text

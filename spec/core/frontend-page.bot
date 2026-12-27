@@ -1,0 +1,37 @@
+#Background [./src/pages/home/index.tsx][73]
+- Discover Home and map it to /.
+- Load the compiled page on demand.
+- Link Home to the editor and chat.
+
+# Browser pages [./src/pages/home/index.tsx][73]
+- import core/frontend-core.human
+- load each hot-reloadable @Page on demand through @Router using native ES modules
+- @Core supplies shared APIs and runtime dependencies
+@Page [./src/pages/home/index.tsx][73]
+- source under src/pages/home/ with index.tsx as the required entry point
+- may contain local components, hooks, styles and utilities
+- may import core and its own local modules only
+- use the same React instance as core
+@PageRegistry [./src/shared/routes.ts][12] [./src/frontend/runtime/local-storage.ts][125]
+- expose only the fixed home page and root route /
+- discover Home using home/index.tsx
+- indexeddb mode -> read the user's local IndexedDB source entries directly
+- filesystem mode -> receive the page registry from the server
+- home -> route /
+- source initialization and changes -> update the registry through local or backend notifications
+- keep the registry scoped to the selected source workspace
+- use the same registry for the editor preview and routing
+- Resolve the preview path against the same Home route as the main window. Ignore entries from other source modes. [./src/frontend/router.tsx][19]
+@Router [./src/frontend/router.tsx][11]
+- use @PageRegistry to resolve page routes dynamically without rebuilding core
+- route / renders the hot-reloadable page at src/pages/home/index.tsx
+- route /editor opens the source editor
+- provide a link to /editor from the starter Home page
+- provide a Chat link to /chat alongside the editor link on the starter Home page
+- other application page routes are unavailable
+- dynamically import the registered page on navigation
+- Load the versioned module URL and verify that the default export is a React component. [./src/frontend/runtime/hmr-client.ts][11]
+- indexeddb mode -> load the compatible compiled page revision from the user's IndexedDB or request compilation when needed
+- deleted or unknown route -> page not found
+# Assumptions [./src/pages/home/index.tsx][73]
+- Treat registered libraries supplied by core as core imports. Require the entry to export a default React component.

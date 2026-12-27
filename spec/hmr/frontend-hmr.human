@@ -1,0 +1,20 @@
+#Background
+- Update the active page without reloading it.
+- Preserve compatible React state.
+- Recover from compilation errors.
+
+# Browser hot reload
+- import core/frontend-core.human
+- apply updates through @HotReload
+- keep @Core loaded across page updates
+@HotReload
+- use React Fast Refresh for compatible state preservation
+- update affected modules of the active page without rebuilding core or refreshing the browser
+- indexeddb mode
+  - reuse compatible compiled revisions from browser storage
+  - serve compiled modules from IndexedDB through browser-local versioned module URLs using a Service Worker
+  - trigger hot reload from successful local compiled module revisions
+- filesystem mode -> receive updated module URLs over the development server WebSocket
+- ignore compilation responses superseded by newer source edits or page deletion
+- compilation failure -> keep the last working page + display error overlay with file, line and message
+- successful fix -> clear error overlay + apply update

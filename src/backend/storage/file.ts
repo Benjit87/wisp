@@ -1,10 +1,13 @@
 import { readFile, readdir, realpath, stat, lstat, mkdir, writeFile, rename, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import chokidar from 'chokidar';
-import { applySourceOperations, workingSources, EditorOperationError, type FileOperation, type SourceSnapshot } from '../../shared/source-operations';
+import { applySourceOperations, workingSources, EditorOperationError, type FileOperation, type SourceChange, type SourceSnapshot } from '../../shared/source-operations';
+import { assertHomeFile } from '../../shared/page-source';
+import { normalizeSourcePath, type SourceProvider } from './common';
 
-import { normalizeSourcePath, type SourceChange, type SourceProvider } from './browser-source';
-export * from './browser-source';
+function conflict(file: string) {
+  return new EditorOperationError('CONFLICT', 'Source changed on disk: ' + file, file);
+}
 
 export class FileSystemSourceProvider implements SourceProvider {
   constructor(private readonly root = path.resolve('src/pages')) {}
@@ -43,9 +46,14 @@ export class FileSystemSourceProvider implements SourceProvider {
     await walk(directory);
     return files;
   }
-  private async writablePath(file: string, createParents = false) {
+  private validateWrite(file: string) {
     normalizeSourcePath(file);
-    if (!/^[a-zA-Z0-9_-]+\/.*\.(tsx?|jsx?|css)$/.test(file)) throw new Error('Invalid page source file');
+    assertHomeFile(file, 'write');
+    if (!/\.(tsx?|jsx?|css)$/.test(file)) throw new Error('Invalid page source file');
+  }
+
+  private async writablePath(file: string, createParents = false) {
+    this.validateWrite(file);
     const root = await realpath(this.root);
     const parts = file.split('/');
     let current = root;
@@ -68,20 +76,39 @@ export class FileSystemSourceProvider implements SourceProvider {
     }
     return target;
   }
-  async write(file: string, content: string, expected: string | null) {
+  private async checkExpected(file: string, expected: string | null) {
     const current = await this.exists(file) ? await this.readFile(file) : null;
-    if (current !== expected) throw new Error('Source changed on disk: ' + file);
-    await writeFile(await this.writablePath(file, true), content, { flag: expected === null ? 'wx' : 'w' });
+    if (current !== expected) throw conflict(file);
+  }
+
+  async write(file: string, content: string, expected: string | null) {
+    const target = await this.writablePath(file, true);
+    await this.checkExpected(file, expected);
+    try {
+      await writeFile(target, content, { flag: expected === null ? 'wx' : 'w' });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw conflict(file);
+      throw error;
+    }
   }
   async remove(file: string, expected: string) {
-    if (await this.readFile(file) !== expected) throw new Error('Source changed on disk: ' + file);
-    await unlink(await this.writablePath(file));
+    assertHomeFile(file, 'delete');
+    await this.removeExpected(file, expected);
+  }
+
+  private async removeExpected(file: string, expected: string) {
+    const target = await this.writablePath(file);
+    await this.checkExpected(file, expected);
+    await unlink(target);
   }
   async rename(from: string, to: string, expected: string) {
-    if (await this.readFile(from) !== expected) throw new Error('Source changed on disk: ' + from);
+    assertHomeFile(from, 'rename');
+    assertHomeFile(to, 'rename');
+    const source = await this.writablePath(from);
     const destination = await this.writablePath(to, true);
-    if (await this.exists(to)) throw new Error('File already exists: ' + to);
-    await rename(await this.writablePath(from), destination);
+    await this.checkExpected(from, expected);
+    await this.checkExpected(to, null);
+    await rename(source, destination);
   }
   async readHomeSources() {
     const files = (await this.listFiles('home')).filter(file => /\.(tsx?|jsx?|css)$/.test(file));
@@ -94,20 +121,31 @@ export class FileSystemSourceProvider implements SourceProvider {
       throw new EditorOperationError('CONFLICT', 'Source changed on disk. Reload the workspace and retry.');
     }
     const result = applySourceOperations(current, changes);
+    for (const file of result.changedPaths) this.validateWrite(file);
     const applied: string[] = [];
     try {
       for (const file of result.changedPaths) {
-        applied.push(file);
         if (Object.hasOwn(result.files, file)) await this.write(file, result.files[file], current[file] ?? null);
         else await this.remove(file, current[file]);
+        applied.push(file);
       }
     } catch (error) {
+      // Undo only completed changes, and only while our version is still on disk.
+      const failures: unknown[] = [];
       for (const file of applied.reverse()) {
-        const exists = await this.exists(file);
-        const actual = exists ? await this.readFile(file) : null;
-        if (Object.hasOwn(current, file)) {
-          if (actual !== current[file]) await this.write(file, current[file], actual);
-        } else if (exists) await this.remove(file, actual!);
+        try {
+          if (Object.hasOwn(current, file)) {
+            await this.write(file, current[file], result.files[file] ?? null);
+          } else {
+            // A failed batch may have created a previously missing Home entry.
+            await this.removeExpected(file, result.files[file]);
+          }
+        } catch (failure) {
+          failures.push(failure);
+        }
+      }
+      if (failures.length) {
+        throw new EditorOperationError('CONFLICT', 'Could not restore every file. Refresh before retrying. ' + [error, ...failures].join(' '));
       }
       throw error;
     }

@@ -1,4 +1,4 @@
-import type { SourceProvider } from '../hmr/browser-source';
+import type { SourceProvider } from '../storage/common';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { transformScript } from './transform';

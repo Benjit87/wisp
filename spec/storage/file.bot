@@ -1,0 +1,20 @@
+#Background [./src/backend/storage/file.ts][12]
+- Read and watch source files on disk.
+- Limit writes to the Home directory.
+- Detect conflicting edits before saving.
+
+# Filesystem storage [./src/backend/storage/file.ts][12]
+- import storage/common.human
+- use @FileSystemSourceProvider for disk access in filesystem mode
+@FileSystemSourceProvider [./src/backend/storage/file.ts][12]
+- implement @SourceProvider on the Node backend using src/pages/ as the source root
+- read files from disk and use chokidar to report creation, update and deletion until unsubscribed
+- keep write operations outside the compiler read interface
+- validate paths on the server and reject any operation that escapes the editable directory src/pages/home/
+- Check parent directories and both rename paths on the server. Reject links that escape Home. [./src/backend/storage/file.ts][55]
+- check for conflicting disk changes before writing and never silently overwrite a conflict
+- Compare the expected snapshot before starting. Recheck each target before writing and preserve concurrent changes during recovery. [./src/backend/storage/file.ts][118]
+- conflict -> reject the batch and report the conflict to the workspace
+- Roll back completed changes in reverse order. Skip any target whose contents have changed since this batch wrote it, continue restoring other files and report incomplete recovery. [./src/backend/storage/file.ts][135]
+# Assumptions [./src/backend/storage/file.ts][12]
+- A mismatch anywhere in the expected Home snapshot invalidates the entire batch.

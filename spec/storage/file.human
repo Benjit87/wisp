@@ -1,0 +1,15 @@
+#Background
+- Read and watch source files on disk.
+- Limit writes to the Home directory.
+- Detect conflicting edits before saving.
+
+# Filesystem storage
+- import storage/common.human
+- use @FileSystemSourceProvider for disk access in filesystem mode
+@FileSystemSourceProvider
+- implement @SourceProvider on the Node backend using src/pages/ as the source root
+- read files from disk and use chokidar to report creation, update and deletion until unsubscribed
+- keep write operations outside the compiler read interface
+- validate paths on the server and reject any operation that escapes the editable directory src/pages/home/
+- check for conflicting disk changes before writing and never silently overwrite a conflict
+- conflict -> reject the batch and report the conflict to the workspace

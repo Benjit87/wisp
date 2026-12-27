@@ -1,4 +1,5 @@
-import { FileSystemSourceProvider } from '../src/backend/hmr/source-provider';
+import { FileSystemSourceProvider } from '../src/backend/storage/file';
+import { SnapshotSourceProvider } from '../src/backend/storage/snapshot';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -98,11 +99,11 @@ test('filesystem provider writes, renames and deletes contained source files wit
   const root = await realpath(await mkdtemp(path.join(tmpdir(), 'wisp-source-')));
   t.after(() => rm(root, {recursive: true, force: true}));
   const provider = new FileSystemSourceProvider(root);
-  await provider.write('home/index.tsx', 'first', null);
-  assert.equal(await provider.readFile('home/index.tsx'), 'first');
-  await assert.rejects(provider.write('home/index.tsx', 'stale', null), /changed on disk/);
-  await provider.write('home/index.tsx', 'second', 'first');
-  await provider.rename('home/index.tsx', 'home/renamed.tsx', 'second');
+  await provider.write('home/child.tsx', 'first', null);
+  assert.equal(await provider.readFile('home/child.tsx'), 'first');
+  await assert.rejects(provider.write('home/child.tsx', 'stale', null), /changed on disk/);
+  await provider.write('home/child.tsx', 'second', 'first');
+  await provider.rename('home/child.tsx', 'home/renamed.tsx', 'second');
   assert.deepEqual(await provider.listFiles(''), ['home/renamed.tsx']);
   await assert.rejects(provider.write('../outside.tsx', 'bad', null), /Invalid workspace source path/);
   await provider.remove('home/renamed.tsx', 'second');
@@ -111,17 +112,16 @@ test('filesystem provider writes, renames and deletes contained source files wit
 
 test('compiler resolves registered library exports and rejects unknown exports', async () => {
   const { configureLibraries } = await import('../src/backend/compiler/module-registry');
-  const { BrowserSourceProvider } = await import('../src/backend/hmr/source-provider');
   configureLibraries({
     'test-library': { id: 'test-library', namespace: '__test_library', names: ['Button'], defaultExport: true, defaultProperty: true },
   });
-  const provider = new BrowserSourceProvider({
+  const provider = new SnapshotSourceProvider({
     'home/index.tsx': "import Library, { Button } from 'test-library'; import * as Namespace from 'test-library'; export default function Home() { return <Button title={String(Library === Namespace)} />; }",
   });
   const compiler = new ModuleCompiler(provider);
   const entry = await compiler.compile('home');
   assert.match(compiler.getOutput(entry!)!, /\/__shared\/test-library\.js/);
-  const bad = new ModuleCompiler(new BrowserSourceProvider({'home/index.tsx': "import { Missing } from 'test-library'; export default function Home() { return <Missing />; }"}));
+  const bad = new ModuleCompiler(new SnapshotSourceProvider({'home/index.tsx': "import { Missing } from 'test-library'; export default function Home() { return <Missing />; }"}));
   await assert.rejects(bad.compile('home'), /Module does not export Missing/);
   assert.equal(compiler.getEntry('home'), entry);
 });
@@ -161,4 +161,91 @@ test('Shared compiler compiles TSX and CSS edits into versioned browser modules'
   assert.ok(Object.values(second.modules).some(code => code.includes('color: blue')));
   files['home/index.tsx'] = 'export default function Home( {';
   await assert.rejects(compile(), /home\/index.tsx/);
+});
+
+test('snapshot storage isolates each page and does not observe later edits', async () => {
+  const files = { 'home/index.tsx': 'original', 'home/lib/empty.ts': '' };
+  const snapshot = new SnapshotSourceProvider(files);
+  files['home/index.tsx'] = 'changed';
+  assert.equal(await snapshot.readFile('home/index.tsx'), 'original');
+  assert.equal(await snapshot.readFile('home/lib/empty.ts'), '');
+  assert.deepEqual(await snapshot.listFiles('home/lib'), ['home/lib/empty.ts']);
+  assert.equal(await snapshot.exists('home/missing.ts'), false);
+  await assert.rejects(snapshot.readFile('home/missing.ts'), /not found/);
+  await assert.rejects(snapshot.listFiles('../home'), /Invalid workspace/);
+  assert.throws(() => new SnapshotSourceProvider({'other/index.tsx': ''}), /escapes requested page/);
+  assert.throws(() => new SnapshotSourceProvider({'home/../file.ts': ''}), /Invalid workspace/);
+});
+
+test('both editor workspaces validate direct reads before accessing cached files', async () => {
+  const { BrowserWorkspace, FilesystemWorkspace } = await import('../src/frontend/editor/workspace');
+  const noop = () => {};
+  for (const workspace of [new BrowserWorkspace(noop), new FilesystemWorkspace(noop, noop)]) {
+    assert.throws(() => workspace.readFile('other/secret.ts'), {code: 'INVALID_PATH'});
+    assert.throws(() => workspace.readFile('home/../other.ts'), {code: 'INVALID_PATH'});
+    assert.throws(() => workspace.readFile('home/missing.ts'), {code: 'NOT_FOUND'});
+  }
+});
+
+test('Home reset restores the template and preserves unrelated local files', async () => {
+  const { replaceHome } = await import('../src/frontend/runtime/local-storage');
+  const reset = replaceHome({'home/index.tsx': 'starter', 'home/style.css': ''});
+  const latest = {'other/data.ts': 'keep', 'home/index.tsx': 'edited', 'home/extra.ts': 'remove'};
+  assert.deepEqual(reset(latest), {
+    files: {'other/data.ts': 'keep', 'home/index.tsx': 'starter', 'home/style.css': ''},
+    changedPaths: ['home/extra.ts', 'home/index.tsx', 'home/style.css'],
+  });
+  assert.equal(latest['home/index.tsx'], 'edited');
+});
+
+test('failed batch restores only completed writes that still match its output', async t => {
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), 'wisp-rollback-')));
+  t.after(() => rm(root, {recursive: true, force: true}));
+  const provider = new FileSystemSourceProvider(root);
+  const files = ['home/a.ts', 'home/b.ts', 'home/c.ts'];
+  for (const file of files) await provider.write(file, 'before', null);
+  const expected = await provider.readHomeSources();
+  const write = provider.write.bind(provider);
+  t.mock.method(provider, 'write', async (file: string, content: string, previous: string | null) => {
+    if (file === 'home/c.ts') {
+      await writeFile(path.join(root, 'home/b.ts'), 'external');
+      await writeFile(path.join(root, 'home/c.ts'), 'external');
+    }
+    await write(file, content, previous);
+  });
+  await assert.rejects(provider.applyBatch(files.map(path => ({
+    type: 'writeFile', path, content: 'batch',
+  })), expected), {code: 'CONFLICT'});
+  assert.deepEqual(await provider.readHomeSources(), {
+    'home/a.ts': 'before', 'home/b.ts': 'external', 'home/c.ts': 'external',
+  });
+});
+
+test('filesystem writes are scoped to Home and protect the required entry', async t => {
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), 'wisp-home-')));
+  t.after(() => rm(root, {recursive: true, force: true}));
+  const provider = new FileSystemSourceProvider(root);
+  await provider.write('home/index.tsx', 'entry', null);
+  await assert.rejects(provider.write('other/file.ts', 'bad', null), /within home/);
+  await assert.rejects(provider.remove('home/index.tsx', 'entry'), /cannot be deleted/);
+  await assert.rejects(provider.rename('home/index.tsx', 'home/new.tsx', 'entry'), /cannot be deleted/);
+  assert.equal(await provider.readFile('home/index.tsx'), 'entry');
+});
+
+test('a failed initial batch restores an empty workspace and permits a retry', async t => {
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), 'wisp-initial-')));
+  t.after(() => rm(root, {recursive: true, force: true}));
+  const provider = new FileSystemSourceProvider(root);
+  const entry = {type: 'createFile', path: 'home/index.tsx', content: 'starter'} as const;
+  const write = provider.write.bind(provider);
+  t.mock.method(provider, 'write', async (file: string, content: string, expected: string | null) => {
+    if (file === 'home/style.css') throw new Error('Disk write failed');
+    await write(file, content, expected);
+  });
+  await assert.rejects(provider.applyBatch([
+    entry, {type: 'createFile', path: 'home/style.css', content: ''},
+  ], {}), /Disk write failed/);
+  assert.deepEqual(await provider.readHomeSources(), {});
+  const result = await provider.applyBatch([entry], {});
+  assert.deepEqual(result.files, {'home/index.tsx': 'starter'});
 });

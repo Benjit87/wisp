@@ -1,21 +1,30 @@
 import { type PageRoute } from '../../shared/routes';
 import { isHomeSource } from '../../shared/page-source';
-export type FileChange = { path: string; type: 'create' | 'update' | 'delete'; content?: string };
-type Snapshot = Record<string, string>;
-
-import { loadHomeTemplate, openDatabase, readSources, resultOf, transactionDone, publishLocal, subscribeLocal, sourcePages, revisionOf } from '../runtime/local-storage';
+import {
+  loadHomeTemplate, openDatabase, readSources, updateSources, replaceHome,
+  publishLocal, subscribeLocal, sourcePages, revisionOf, type SourceUpdate,
+} from '../runtime/local-storage';
 import { compileLocalPage } from '../runtime/local-compiler';
-import { applySourceOperations, workingSources, type FileOperation } from '../../shared/source-operations';
+import {
+  applySourceOperations, workingSources, normalizeEditorPath, EditorOperationError,
+  type FileOperation, type SourceSnapshot,
+} from '../../shared/source-operations';
 
-export class BrowserWorkspace {
-  private files: Snapshot = {};
+function readWorkspaceFile(files: SourceSnapshot, file: string) {
+  normalizeEditorPath(file);
+  if (!Object.hasOwn(files, file)) throw new EditorOperationError('NOT_FOUND', 'File not found: ' + file, file);
+  return files[file];
+}
+
+export class BrowserWorkspace implements EditorWorkspace {
+  private files: SourceSnapshot = {};
   private database!: IDBDatabase;
   private writes = Promise.resolve();
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
   constructor(
     private readonly onStatus: (message: string) => void,
     private readonly onRegistry: (pages: PageRoute[]) => void = () => {},
-    private readonly onChange: (previous: Snapshot, current: Snapshot) => void = () => {},
+    private readonly onChange: (previous: SourceSnapshot, current: SourceSnapshot) => void = () => {},
   ) {}
 
   async initialize() {
@@ -28,7 +37,7 @@ export class BrowserWorkspace {
         const previous = this.files;
         this.files = await readSources(this.database);
         this.onRegistry(sourcePages(this.files));
-        this.onChange(Object.fromEntries(Object.entries(previous).filter(([file]) => isHomeSource(file))), Object.fromEntries(Object.entries(this.files).filter(([file]) => isHomeSource(file))));
+        this.onChange(workingSources(previous), workingSources(this.files));
       });
       this.writes = refresh.catch(error => this.onStatus(String(error)));
     });
@@ -38,7 +47,7 @@ export class BrowserWorkspace {
   }
 
   listFiles() { return Object.keys(this.files).filter(isHomeSource).sort(); }
-  readFile(file: string) { return this.files[file]; }
+  readFile(file: string) { return readWorkspaceFile(this.files, file); }
   async snapshot() {
     await this.writes;
     return workingSources(await readSources(this.database));
@@ -58,25 +67,12 @@ export class BrowserWorkspace {
 
   async resetHome() {
     const template = await loadHomeTemplate();
-    await this.commitSources(latest => {
-      const other = Object.fromEntries(Object.entries(latest).filter(([path]) => !isHomeSource(path)));
-      const files = { ...other, ...template };
-      const paths = new Set([...Object.keys(workingSources(latest)), ...Object.keys(template)]);
-      return { files, changedPaths: [...paths].filter(path => latest[path] !== files[path]) };
-    }, true);
+    await this.commitSources(replaceHome(template), true);
   }
 
-  private commitSources(update: (latest: Snapshot) => { files: Snapshot; changedPaths: string[] }, reset = false) {
+  private commitSources(update: SourceUpdate, reset = false) {
     const operation = this.writes.then(async () => {
-      const transaction = this.database.transaction('workspace', 'readwrite');
-      const completion = transactionDone(transaction);
-      const store = transaction.objectStore('workspace');
-      const latest = (await resultOf(store.get('files')) as Snapshot | undefined) ?? {};
-      let result;
-      try { result = update(latest); }
-      catch (error) { await completion; throw error; }
-      if (result.changedPaths.length) store.put(result.files, 'files');
-      await completion;
+      const result = await updateSources(this.database, update);
       const previous = this.files;
       this.files = result.files;
       const sourceRevision = await revisionOf(workingSources(result.files));
@@ -112,7 +108,7 @@ export class BrowserWorkspace {
 
 export interface EditorWorkspace {
   initialize(): Promise<void>;
-  snapshot(): Promise<Snapshot>;
+  snapshot(): Promise<SourceSnapshot>;
   applyChanges(changes: FileOperation[]): Promise<{changedPaths: string[]; sourceRevision: string}>;
   listFiles(): string[];
   readFile(file: string): string;
@@ -123,12 +119,12 @@ export interface EditorWorkspace {
 }
 
 export class FilesystemWorkspace implements EditorWorkspace {
-  private files: Snapshot = {};
+  private files: SourceSnapshot = {};
   private queue = Promise.resolve();
   private blocked = new Set<string>();
   constructor(
     private readonly onStatus: (message: string) => void,
-    private readonly onChange: (previous: Snapshot, current: Snapshot) => void,
+    private readonly onChange: (previous: SourceSnapshot, current: SourceSnapshot) => void,
     private readonly onRegistry: (pages: PageRoute[]) => void = () => {},
   ) {}
   async initialize() {
@@ -136,7 +132,7 @@ export class FilesystemWorkspace implements EditorWorkspace {
     this.connect();
   }
   listFiles() { return Object.keys(this.files).filter(isHomeSource).sort(); }
-  readFile(file: string) { return this.files[file]; }
+  readFile(file: string) { return readWorkspaceFile(this.files, file); }
   async snapshot() {
     await this.queue;
     const response = await fetch('/__filesystem-files');
@@ -175,7 +171,8 @@ export class FilesystemWorkspace implements EditorWorkspace {
           for (const file of proposed.changedPaths) this.blocked.add(file);
           await this.refresh();
         }
-        throw new Error(result.error);
+        throw new EditorOperationError(result.code ?? 'IO_ERROR', result.error,
+          result.path ?? proposed.changedPaths[0]);
       }
       const previous = this.files;
       this.files = result.files;
@@ -187,7 +184,7 @@ export class FilesystemWorkspace implements EditorWorkspace {
   private async refresh() {
     const response = await fetch('/__filesystem-files');
     if (!response.ok) throw new Error('Could not read filesystem workspace');
-    const current: Snapshot = await response.json();
+    const current: SourceSnapshot = await response.json();
     const previous = this.files;
     this.files = current;
     this.onChange(previous, current);

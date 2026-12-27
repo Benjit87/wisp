@@ -1,50 +1,27 @@
-# Hot module replacement
+#Background
+- Compile page modules independently.
+- Publish updates to connected browsers.
+
+# Module server
 - import core/core.human
-- import core/page.human
-- @ModuleServer transforms each @Page module independently and @HotReload updates the running page
-- keep @Core loaded across page updates
-@SourceProvider
-- common interface for filesystem and browser-managed page sources
-- %readFile
-  - read source by workspace-relative path
-- %listFiles
-  - list source files in a directory
-- %exists
-  - check whether a source file exists
-- %watch
-  - emit file creation, update and deletion events
-@FileSystemSourceProvider
-- implement @SourceProvider using the backend filesystem
-- read source files from disk and detect changes using chokidar
-@BrowserSourceProvider
-- implement source reads from the complete source snapshot of one page supplied with each compilation request
-- stateless backend provider scoped to a single request
-- discard source snapshot, dependency graph and compiled modules after responding to each request
-- no persistent backend browser workspace or source synchronization session
-- return compiled ES modules, entry module identity, source revision and compilation diagnostics to the requesting browser
-- resolve imports within the submitted page snapshot or the shared prebuilt core
+- import storage/common.human
+- import storage/file.human
+- import storage/snapshot.human
+- use @ModuleServer to compile pages against the shared @CoreBuild output
 @ModuleServer
-- select exactly one source provider type at application startup using WISP_SOURCE_PROVIDER; default to indexeddb
-- WISP_SOURCE_PROVIDER=filesystem -> @FileSystemSourceProvider
-- WISP_SOURCE_PROVIDER=indexeddb -> @BrowserSourceProvider
-- filesystem mode -> subscribe to filesystem source change events and publish HMR updates
-- indexeddb mode -> compile the submitted page snapshot on demand through a stateless compilation API
-- changing provider type requires application restart
-- use @SourceProvider for all source file reads, listing and import resolution
+- static Home build -> compile the build template through @SnapshotSourceProvider regardless of runtime storage mode
+- use @SourceProvider for source reads, directory listings and existence checks during import resolution
+- resolve imports within the page or the shared prebuilt core
 - use the same compilation and hot reload pipeline for both source providers
-- filesystem mode -> retain source dependency graph and compiled module cache on backend
-- indexeddb mode -> isolate compilation requests and persist source files, compiled modules and revision metadata in the user's local IndexedDB
 - share the prebuilt core across workspaces
 - transform each page module independently without bundling
 - Node, Cloudflare Workers and static Home builds share Babel for TypeScript and JSX and pass CSS through unchanged
 - produce browser-loadable ES modules and resolve imports to shared core or page-local modules
-- filesystem mode -> cache transformed modules on backend and notify connected browsers of updates
-- indexeddb mode -> return complete compiled page module output to browser and reuse unchanged cached module revisions locally
-- indexeddb mode -> serve compiled modules from IndexedDB through browser-local versioned module URLs using a Service Worker
-@HotReload
-- use React Fast Refresh for compatible state preservation
-- update affected modules of the active page without rebuilding core or refreshing the browser
-- indexeddb mode -> trigger hot reload from successful local compiled module revisions
-- ignore compilation responses superseded by newer source edits or page deletion
-- compilation failure -> keep the last working page + display error overlay with file, line and message
-- successful fix -> clear error overlay + apply update
+- indexeddb mode
+  - create a fresh @SnapshotSourceProvider for each complete page snapshot submitted to the stateless compilation API
+  - return compiled ES modules, entry identity and source revision on success or diagnostics on failure
+  - release the request snapshot, dependency graph and compiled output after responding without maintaining a backend synchronization session
+- filesystem mode
+  - subscribe to @FileSystemSourceProvider changes and publish HMR updates
+  - retain source dependency graph and compiled module cache on backend
+  - cache transformed modules on backend and notify connected browsers of updates

@@ -1,10 +1,17 @@
+#Background
+- Organize browser, server and shared code.
+- Keep editable pages separate from the application shell.
+- Define which imports are allowed.
+
 # Source layout
+- separate browser code in @Frontend from server code in @Backend
+- keep runtime-independent contracts in @Shared and editable sources in @Pages
 @Frontend
 - src/frontend/ owns browser rendering, routing, editor actions, chat sessions, WebMCP and the browser runtime
 - main.tsx, editor/editor.ts, agent/chat.tsx and runtime/module-worker.ts are browser build entry points
 @Backend
 - src/backend/server.ts starts the local Node server and src/backend/worker.ts handles Cloudflare requests
-- keep HTTP handlers in api/, provider access in agent/, page compilation in compiler/ and source providers in hmr/
+- keep HTTP handlers in api/, AI provider access in agent/, page compilation in compiler/ and filesystem and snapshot source providers in storage/
 @Shared
 - src/shared/ holds runtime-independent contracts and logic used across environments, including agent messages, tool schemas, source operations and diagnostics
 - keep editor tool execution in the browser and provider calls on the server

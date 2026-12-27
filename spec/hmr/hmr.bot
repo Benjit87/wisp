@@ -1,77 +1,29 @@
-# Hot module replacement [./src/hmr/server.ts][49]
+#Background [./src/backend/compiler/compiler.ts][53] [./src/backend/server.ts][58]
+- Compile page modules independently.
+- Publish updates to connected browsers.
+
+# Module server [./src/backend/compiler/compiler.ts][53] [./src/backend/server.ts][58]
 - import core/core.human
-- import core/page.human
-- @ModuleServer transforms each @Page module independently and @HotReload updates the running page
-- keep @Core loaded across page updates
-@SourceProvider [./src/hmr/browser-source.ts][4]
-- Define a common source interface for workspace-relative paths, independent of storage location.
-- Normalize paths consistently and reject paths that escape the selected workspace. Preserve page-local import boundaries.
-- %readFile [./src/hmr/source-provider.ts][7]
-  - Return the source text at the requested path or a file-not-found error.
-- %listFiles [./src/hmr/source-provider.ts][8]
-  - Return source paths under the requested workspace directory.
-- %exists [./src/hmr/source-provider.ts][9]
-  - Report whether the requested source file exists.
-- %watch [./src/hmr/source-provider.ts][10]
-  - Subscribe to source creations, updates and deletions. Emit the affected paths after the changes are readable through the provider.
-  - Return an unsubscribe function and release associated resources when the workspace closes.
-@FileSystemSourceProvider [./src/hmr/source-provider.ts][9]
-- Implement @SourceProvider with backend filesystem reads and directory traversal rooted in the configured source directory.
-- Use chokidar to report file changes. Apply source ownership checks when resolving real paths, including symlink targets.
-@BrowserSourceProvider [./src/hmr/browser-source.ts][18] [./src/hmr/workspaces.ts][5]
-- Implement the source read, listing and existence operations of @SourceProvider using the complete page source snapshot supplied in a compilation request.
-- Validate every source path against the requested page boundary and reject invalid paths or cross-page imports.
-- Create the provider and compiler state per request. Do not retain user source, dependency graphs, compiled modules or revision state after returning the response.
-- Return the compiled ES module outputs, entry module URL, source revision, core build identity and structured diagnostics to the requesting browser.
-- Resolve page-local imports within the submitted snapshot and shared library imports against the prebuilt core.
-@ModuleServer [./src/hmr/compiler.ts][55] [./src/hmr/server.ts][13]
-- Read WISP_SOURCE_PROVIDER once at application startup and select exactly one provider type for the running application.
-- WISP_SOURCE_PROVIDER=filesystem -> initialize @FileSystemSourceProvider and its filesystem watcher; expose filesystem-backed editing and HMR operations.
-- WISP_SOURCE_PROVIDER=indexeddb -> expose a stateless compilation API and construct @BrowserSourceProvider only for the duration of each browser compilation request.
-- Enable source routes, subscriptions and compilation only for the configured provider type. Disable source operations for the inactive type.
-- Changing provider type requires an application restart.
-- Use @SourceProvider for all page source reads, directory listings and import resolution. Subscribe to filesystem change events in filesystem mode. In IndexedDB mode, receive compilation requests initiated by browser-local source changes.
-- Maintain the filesystem compiler and its revision cache in filesystem mode. In IndexedDB mode, compile the submitted page snapshot with request-scoped compiler state and return the complete output for local storage.
-- Reuse the same compilation and HMR pipeline for both providers and share the prebuilt core bundle across workspaces.
-- %watch [./src/hmr/server.ts][181] [./src/editor/workspace.ts][10]
-  - In filesystem mode subscribe to provider events for source additions, edits and removals and group related events by page.
-  - In IndexedDB mode the browser groups persisted workspace changes by the owning page directory, debounces them and sends each affected page snapshot to the compilation API.
-- %transform [./src/hmr/compiler.ts][91] [./src/hmr/transform.ts][5] [./src/hmr/workspaces.ts][5]
-  - Compile each page file independently through the same Babel transform in Node, Cloudflare Workers and static Home builds. Strip TypeScript syntax, transform JSX with the automatic runtime and preserve source maps.
-  - Pass CSS unchanged to the style module wrapper. Use esbuild for bundling core, editor and library assets.
-  - Apply React Refresh to transformed scripts in both runtimes and validate imports and exports before publishing module revisions.
-  - Preserve module imports and rewrite specifiers to valid browser URLs for page-local files, core modules and shared npm dependencies.
-  - Support page-local CSS imports through a browser module that installs the corresponding stylesheet and participates in hot reload.
-- %cache [./src/hmr/compiler.ts][150]
-  - In filesystem mode cache transformed output by file identity and source revision, track dependencies and invalidate changed modules and affected importers.
-  - In IndexedDB mode return a complete compiled page module set with stable content-derived module identities that reflect the module's dependency revisions. Handle cyclic imports consistently.
-  - The browser persists module bodies, entry identities and source/core revision metadata in IndexedDB and reuses compatible unchanged module URLs.
-  - Publish a successful page revision atomically after validating its complete outputs; retain the previous successful revision after a failure.
-  - Serve browser-local versioned module URLs from IndexedDB using a Service Worker scoped to the application's local compiled-module URL path.
-- %notify [./src/hmr/server.ts][49] [./src/editor/local-compiler.ts][24]
-  - In filesystem mode send WebSocket update notifications and compilation diagnostics.
-  - In IndexedDB mode the compilation response returns modules or diagnostics to the requesting browser; after persisting the successful result, notify local subscribers and same-origin tabs.
-  - Ignore stale responses for deleted pages or superseded source/core revisions. Keep the last successful revision accessible to the browser.
-@HotReload [./src/hmr/client.ts][11]
-- %initialize [./src/core/refresh.ts][3]
-  - Initialize the React Refresh runtime in core before loading any page.
-  - Instrument page modules with React Refresh component registration and signature tracking as part of transformation.
-- %update [./src/core/router.tsx][25]
-  - Receive server update notifications in filesystem mode or locally published compiled revision notifications in IndexedDB mode. Dynamically import revisioned URLs to bypass the native browser module cache.
-  - Propagate updates through dependent page modules until reaching a compatible React Refresh boundary.
-  - Apply a React Refresh after all modules in the update have been evaluated.
-  - Preserve compatible component state and remount components when their signatures are incompatible.
-  - If a change cannot be accepted at a refresh boundary, remount the affected page without reloading the browser or core.
-  - Apply stylesheet updates without reloading the page.
-- %recover [./src/core/router.tsx][27]
-  - On compilation failure retain the currently rendered successful page revision.
-  - Display an error overlay showing the affected file, line and diagnostic message.
-  - When a subsequent revision succeeds, clear the relevant overlay and apply the update.
-- %assumptions
-  - Page-local styles are plain CSS.
-  - A persistent WebSocket carries update and diagnostic notifications in filesystem mode. IndexedDB compilation uses a stateless HTTP POST endpoint.
-  - Source file deletion that breaks a page import is handled as a compilation failure.
-  - The client supplies the page name, complete page source snapshot and source/core revision for each IndexedDB compilation request. No backend browser workspace session is needed.
-  - A compatible browser supports Service Workers and IndexedDB on localhost or another secure origin.
-  - Default WISP_SOURCE_PROVIDER to indexeddb when unset and fail startup on unsupported values.
-  - In IndexedDB mode, existing initial page templates may be read once for workspace initialization; they are never watched or used as the active compilation source.
+- import storage/common.human
+- import storage/file.human
+- import storage/snapshot.human
+- use @ModuleServer to compile pages against the shared @CoreBuild output
+@ModuleServer [./src/backend/compiler/compiler.ts][53] [./src/backend/server.ts][58]
+- static Home build -> compile the build template through @SnapshotSourceProvider regardless of runtime storage mode
+- use @SourceProvider for source reads, directory listings and existence checks during import resolution
+- resolve imports within the page or the shared prebuilt core
+- use the same compilation and hot reload pipeline for both source providers
+- share the prebuilt core across workspaces
+- transform each page module independently without bundling
+- Node, Cloudflare Workers and static Home builds share Babel for TypeScript and JSX and pass CSS through unchanged
+- produce browser-loadable ES modules and resolve imports to shared core or page-local modules
+- indexeddb mode
+  - create a fresh @SnapshotSourceProvider for each complete page snapshot submitted to the stateless compilation API
+  - return compiled ES modules, entry identity and source revision on success or diagnostics on failure
+  - POST /__compile-page accepts page, files, sourceRevision and coreVersion. Return 409 for stale core versions and 422 for invalid snapshots or compilation failures. [./src/backend/api/compile.ts][8]
+  - release the request snapshot, dependency graph and compiled output after responding without maintaining a backend synchronization session
+- filesystem mode
+  - subscribe to @FileSystemSourceProvider changes and publish HMR updates
+  - Use filesystem change events to invalidate affected modules and publish updated URLs or diagnostics through /__hmr. [./src/backend/server.ts][246]
+  - retain source dependency graph and compiled module cache on backend
+  - cache transformed modules on backend and notify connected browsers of updates

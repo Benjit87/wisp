@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { isHomeSource } from '../shared/page-source';
-import { FileSystemSourceProvider } from './hmr/source-provider';
+import { FileSystemSourceProvider } from './storage/file';
 import { aliases } from './compiler/module-registry';
 import './compiler/libraries';
 
@@ -33,10 +32,7 @@ export const html = `<!doctype html><html lang="en" data-source-mode="${sourceMo
 export const editorHTML = '<!doctype html><html data-core-version="' + coreVersion + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><title>Wisp Editor</title><link rel="stylesheet" href="/editor-assets/editor.css"></head><body><div id="editor-root"></div><script type="module" src="/editor-assets/editor.js"></script></body></html>';
 
 export async function workspaceTemplate() {
-  const template = new FileSystemSourceProvider();
-  const files = await template.listFiles('');
-  const sources = Object.fromEntries(await Promise.all(files.filter(file => isHomeSource(file) && /\.(tsx?|jsx?|css)$/.test(file)).map(async file => [file, await template.readFile(file)])));
-  return sources;
+  return new FileSystemSourceProvider().readHomeSources();
 }
 
 export const chatHTML = `<!doctype html><html lang="en" data-source-mode="${sourceMode}" data-core-version="${coreVersion}">

@@ -1,8 +1,9 @@
 import '../compiler/libraries';
+import type { SourceSnapshot } from '../../shared/source-operations';
 import { compileBrowserPage } from '../compiler/workspaces';
 
 export type Config = { mode: string; coreVersion: string };
-export type CompileInput = { page: string; files: Record<string, string>; coreVersion: string; sourceRevision: string };
+export type CompileInput = { page: string; files: SourceSnapshot; coreVersion: string; sourceRevision: string };
 
 export async function compileResponse(readJson: () => Promise<CompileInput>, config: Config) {
   if (config.mode !== 'indexeddb') return new Response('Source mode unavailable', { status: 404 });

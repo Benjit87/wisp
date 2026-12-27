@@ -1,0 +1,73 @@
+#Background
+- Provide the same file operations in both storage modes.
+- Keep the editor in sync with saved changes.
+- Reset Home in IndexedDB.
+- Resolve conflicts with files on disk.
+
+# Editor workspace
+- import storage/shared-contracts.human
+- import storage/frontend-indexeddb.human
+- expose one active @EditorWorkspace to the editor and programmatic callers
+- indexeddb mode -> use @BrowserWorkspace for the deployed application
+- filesystem mode -> use @FilesystemWorkspace for local development
+@EditorWorkspace
+- export the TypeScript interface EditorWorkspace as the common contract for BrowserWorkspace (IndexedDB) and FilesystemWorkspace (filesystem)
+- listFiles and readFile use the current in-memory view synchronously after initialization
+- asynchronous mutations resolve after persistence and reject on failure
+- keep the interface and file operation rules independent of browser and server APIs
+- restrict all reads and changes to workspace-relative paths under home/
+- preserve files outside home/ and exclude them from listings and snapshots
+- never delete or rename home/index.tsx or replace it through a rename
+- %initialize
+  - initialize(): Promise<void>
+  - load the active workspace and subscribe to changes before reporting readiness
+- %listFiles
+  - listFiles(): string[]
+  - return sorted paths from the current workspace view
+- %readFile
+  - readFile(file: string): string
+  - return the text of an existing file from the current view
+- %snapshot
+  - snapshot(): Promise<SourceSnapshot>
+  - wait for pending writes then read a fresh $SourceSnapshot from storage
+- %createFile
+  - createFile(file: string, content: string): Promise<void>
+  - create a new file with the supplied text at an unused path
+- %writeFile
+  - writeFile(file: string, content: string): Promise<void>
+  - replace the text of an existing file
+- %renameFile
+  - renameFile(from: string, to: string): Promise<void>
+  - move an existing file to an unused path without changing its text
+- %removeFile
+  - removeFile(file: string): Promise<void>
+  - delete an existing file
+- %applyChanges
+  - applyChanges(changes: FileOperation[]): Promise<{ changedPaths: string[], sourceRevision: string }>
+  - accept an ordered list of $FileOperation values
+  - validate each operation against the result of preceding operations before persisting the batch
+  - invalid operation -> reject the batch without saving any changes
+  - serialize writes and apply the same rules to single file mutations
+  - successful save -> refresh the workspace view and return sorted unique changedPaths and the resulting sourceRevision
+  - storage failure -> report the error to the caller and allow subsequent writes
+- saved changes -> notify subscribers and request compilation of affected sources
+- compilation failure -> preserve saved edits and the last working preview and report diagnostics
+- successful compilation -> update the preview
+@BrowserWorkspace
+- implement @EditorWorkspace using @IndexedDBStorage without modifying the server checkout
+- initialize the workspace from saved sources and discover available pages from local entries
+- refresh the file view and page registry on local or cross-tab source changes
+- changed page or missing compatible compiled revision -> submit the complete page snapshot to the stateless compilation API
+- reconnect -> retry compilation for affected pages
+- successful compilation -> trigger local hot reload after the current revision is persisted
+- page deletion -> remove its route and request removal of cached revisions
+- %resetHome
+  - after confirmation request a Home reset from storage and refresh the workspace on success
+@FilesystemWorkspace
+- implement @EditorWorkspace through the Node backend with src/pages/home/ as the editable directory
+- request disk reads through the filesystem API and listen for external change notifications
+- fetch the current workspace from /__filesystem-files and submit ordered changes with the expected snapshot to /__filesystem-batch
+- conflict -> report affected paths and block further saves to those files until resolved
+- external disk change -> refresh the editor view and trigger HMR through the development server
+- %resolveConflict
+  - accept the disk version or explicitly save the chosen text against the refreshed workspace

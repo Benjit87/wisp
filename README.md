@@ -21,7 +21,7 @@ Rebuild after changing browser entry points or the library registry.
 | Cloudflare Worker | [src/backend/worker.ts](src/backend/worker.ts) |
 | HTTP endpoints | [src/backend/api/](src/backend/api/) |
 | AI provider calls | [src/backend/agent/](src/backend/agent/) |
-| Page compilation and source providers | [src/backend/compiler/](src/backend/compiler/) and [hmr/](src/backend/hmr/) |
+| Page compilation and source providers | [src/backend/compiler/](src/backend/compiler/) and [storage/](src/backend/storage/) |
 | Contracts and logic used on both sides | [src/shared/](src/shared/) |
 
 For example, to add an editor tool, define its schema in [tool-definitions.ts](src/shared/agent/tool-definitions.ts)

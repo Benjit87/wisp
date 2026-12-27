@@ -1,17 +1,23 @@
-# Shared libraries [./src/core/library.ts][2]
+#Background [./src/shared/library.ts][2] [./scripts/build-libraries.mjs][19] [./src/backend/compiler/module-registry.ts][30]
+- Register npm packages for editable pages.
+- Bundle their exports into core.
+- Generate type declarations for registered packages.
+
+# Shared libraries [./src/shared/library.ts][2] [./scripts/build-libraries.mjs][19] [./src/backend/compiler/module-registry.ts][30]
 - import core/core.human
-- Use @LibraryRegistry to preload registered npm libraries in @Core for future page modules.
-@LibraryRegistry [./src/core/library.ts][2] [./scripts/build-libraries.mjs][17] [./src/hmr/shared.ts][30]
-- Define a standalone TypeScript registry in src/core/library.ts containing the explicit package import specifiers that pages may consume.
-- Install the corresponding npm packages through npm install and retain their dependency versions in package.json and package-lock.json.
-- During npm run build, resolve each registered specifier using the browser-compatible package entry point and bundle its public exports into core.js even when no existing page uses the package.
-- Generate a shared library manifest from the same resolved exports used in the core build. Include the package import specifier, unique core export identity, available named exports and default export availability.
-- Generate browser-loadable shared module mappings from the manifest. Support named, default and namespace imports and preserve the semantics of exports with conflicting names across packages.
-- The page compiler resolves registered package imports through the generated shared module mapping. All page imports of a package reuse its instance in the prebuilt core bundle. Preserve the single React instance used by core and pages.
-- Use the generated public export information to reject unsupported package specifiers or unavailable exports with compilation diagnostics. Fail the core build when a registered package cannot be resolved.
-- Expose TypeScript declarations for registered libraries and their required type dependencies to Monaco Editor, including applicable package-provided declarations or installed type packages.
-- Adding or upgrading a library requires installing the corresponding npm package, rebuilding core and restarting the application. Existing pages can then import the library without further core changes.
-- %assumptions
-  - Registry entries are explicit package specifiers. Additional package subpaths are registered individually.
-  - Libraries must have browser-compatible entry points.
-  - The generated manifest is part of the core build output and is loaded by the backend at startup.
+- use @LibraryRegistry to preload registered npm libraries in @CoreBuild for future page modules
+@LibraryRegistry [./src/shared/library.ts][2] [./scripts/build-libraries.mjs][19] [./src/backend/compiler/module-registry.ts][30]
+- declare the library registry in a standalone src/shared/library.ts file
+- explicit list of npm package import specifiers available to pages
+- npm install installs the registered packages before building core
+- include registered libraries in the core bundle even when no page currently imports them
+- automatically discover public library exports and generate shared import mappings during npm run build
+- Generate a manifest mapping package names and named or default exports to the namespaces bundled into core. [./scripts/build-libraries.mjs][19]
+- support normal named, default and namespace imports from registered libraries in page source
+- resolve each library import to the prebuilt core's shared module instance
+- package library type declarations with the editor build
+- Write the registered declarations to dist/editor/library-types.json for the editor build. [./scripts/build-libraries.mjs][56]
+- unsupported package or export -> compilation diagnostic
+- adding or upgrading a library -> npm install + rebuild core + restart application
+# Assumptions [./src/shared/library.ts][2] [./scripts/build-libraries.mjs][19] [./src/backend/compiler/module-registry.ts][30]
+- Register package subpaths individually and require browser-compatible entry points.

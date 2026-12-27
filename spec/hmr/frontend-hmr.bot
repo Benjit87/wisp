@@ -1,0 +1,22 @@
+#Background [./src/frontend/router.tsx][57] [./src/frontend/runtime/hmr-client.ts][20]
+- Update the active page without reloading it.
+- Preserve compatible React state.
+- Recover from compilation errors.
+
+# Browser hot reload [./src/frontend/router.tsx][57] [./src/frontend/runtime/hmr-client.ts][20]
+- import core/frontend-core.human
+- apply updates through @HotReload
+- keep @Core loaded across page updates
+@HotReload [./src/frontend/router.tsx][57] [./src/frontend/runtime/hmr-client.ts][20]
+- use React Fast Refresh for compatible state preservation
+- update affected modules of the active page without rebuilding core or refreshing the browser
+- Ignore inactive pages and superseded imports. Keep the component instance when its refresh family matches, otherwise mount the new component. [./src/frontend/router.tsx][57]
+- indexeddb mode
+  - reuse compatible compiled revisions from browser storage
+  - Match the active core version and current source revision before using a stored entry URL. [./src/frontend/runtime/local-compiler.ts][25]
+  - serve compiled modules from IndexedDB through browser-local versioned module URLs using a Service Worker
+  - trigger hot reload from successful local compiled module revisions
+- filesystem mode -> receive updated module URLs over the development server WebSocket
+- ignore compilation responses superseded by newer source edits or page deletion
+- compilation failure -> keep the last working page + display error overlay with file, line and message
+- successful fix -> clear error overlay + apply update

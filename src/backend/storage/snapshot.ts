@@ -1,0 +1,28 @@
+import { HOME_PAGE } from '../../shared/page-source';
+import type { SourceSnapshot } from '../../shared/source-operations';
+import { normalizeSourcePath, type SourceProvider } from './common';
+
+export class SnapshotSourceProvider implements SourceProvider {
+  private readonly files = new Map<string, string>();
+
+  constructor(files: SourceSnapshot, page = HOME_PAGE) {
+    normalizeSourcePath(page);
+    for (const [file, content] of Object.entries(files)) {
+      const normalized = normalizeSourcePath(file);
+      if (!normalized.startsWith(page + '/')) throw new Error('Source escapes requested page');
+      if (typeof content !== 'string') throw new Error('Invalid source content');
+      this.files.set(normalized, content);
+    }
+  }
+  async readFile(file: string) {
+    const content = this.files.get(normalizeSourcePath(file));
+    if (content === undefined) throw new Error('Source file not found: ' + file);
+    return content;
+  }
+  async exists(file: string) { return this.files.has(normalizeSourcePath(file)); }
+  async listFiles(directory: string) {
+    const prefix = directory === '' ? '' : normalizeSourcePath(directory) + '/';
+    return [...this.files.keys()].filter(file => file.startsWith(prefix));
+  }
+  watch() { return () => {}; }
+}

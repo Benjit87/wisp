@@ -1,5 +1,5 @@
 import { ModuleCompiler } from '../src/backend/compiler/compiler';
-import { BrowserSourceProvider } from '../src/backend/hmr/source-provider';
+import { SnapshotSourceProvider } from '../src/backend/storage/snapshot';
 import { HOME_PAGE } from '../src/shared/page-source';
 import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { chatHTML, coreVersion, editorHTML, filesystemMode, html, sharedCode, sourceMode, workspaceTemplate } from '../src/backend/site';
@@ -13,7 +13,7 @@ for (const file of ['core.js', 'llms.txt', 'favicon.svg']) {
   await cp(file === 'core.js' ? 'dist/core.js' : file, root + '/' + file);
 }
 const sources = await workspaceTemplate();
-const compiler = new ModuleCompiler(new BrowserSourceProvider(sources, HOME_PAGE),
+const compiler = new ModuleCompiler(new SnapshotSourceProvider(sources, HOME_PAGE),
   '/static-pages/' + coreVersion + '/', 'static/', coreVersion,
   (prefix, file) => prefix + file + '.js');
 const entry = await compiler.compile(HOME_PAGE);

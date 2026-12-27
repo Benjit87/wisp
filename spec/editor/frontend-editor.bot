@@ -1,8 +1,13 @@
-# Browser source editor
-- import hmr/hmr.human
-- import editor/browser-workspace.human
-- use @Editor to edit page source files in @BrowserWorkspace and preview changes through @HotReload
-@Editor
+#Background [./src/frontend/editor/editor.ts][64] [./src/frontend/editor/editor.ts][184]
+- Edit and preview Home in the browser.
+- Show compilation errors alongside the source.
+- Share editing tools with applications and agents.
+
+# Browser source editor [./src/frontend/editor/editor.ts][64] [./src/frontend/editor/editor.ts][184]
+- import hmr/frontend-hmr.human
+- import editor/frontend-workspace.human
+- use @Editor to edit page source files in @EditorWorkspace and preview changes through @HotReload
+@Editor [./src/frontend/editor/editor.ts][64] [./src/frontend/editor/editor.ts][184]
 - use Monaco Editor for TypeScript, JSX, JavaScript and CSS source editing
 - use the source mode configured by the application
 - use @EditorAPI for source file operations and compilation diagnostics
@@ -12,6 +17,8 @@
 - hide New Page and reject creation of any additional page
 - protect home/index.tsx from deletion or renaming while allowing source edits
 - support TypeScript syntax highlighting, autocomplete and diagnostics
+- load registered library types for autocomplete and diagnostics
+- Fetch /editor-assets/library-types.json and register the declarations with Monaco alongside React and the application API types. [./src/frontend/editor/editor.ts][43]
 - save source changes automatically through the workspace's active source mode
 - debounce compilation requests while typing
 - display the live page preview and compilation diagnostics
@@ -20,55 +27,63 @@
 - confirm before replacing all browser home/ sources with the deployed build snapshot and explain that browser-only files will be removed
 - cancel or failure to load the snapshot -> keep current files and edits
 - successful reset -> refresh the file list, open home/index.tsx and update the preview when compilation is available
-@EditorAPI
+@EditorAPI [./src/frontend/editor/editor-api.ts][48]
 - shared asynchronous source editing interface for the editor UI, application code and AI agents
-- use the active @BrowserWorkspace as the source of truth
+- use the active @EditorWorkspace as the source of truth
 - restrict all paths to home/ and protect home/index.tsx from deletion or renaming
 - return structured success results or errors with actionable details
+- Resolve each call with success and data or an error containing a code, message and optional path. Mutations return changedPaths and sourceRevision. [./src/frontend/editor/editor-api.ts][6]
 - successful source changes -> persist + compile + HMR
-- %listDir(path)
+- %listDir(path) [./src/frontend/editor/editor-api.ts][49]
   - list immediate files and subdirectories under the requested directory
-- %readFile(path)
+  - Default to home and derive immediate subdirectories from descendant paths. Return name, workspace-relative path and entry type. [./src/frontend/editor/editor-api.ts][49]
+- %readFile(path) [./src/frontend/editor/editor-api.ts][64]
   - return file contents
-- %exists(path)
+- %exists(path) [./src/frontend/editor/editor-api.ts][72]
   - check whether a file or directory exists
-- %createFile(path, content)
+- %createFile(path, content) [./src/frontend/editor/editor-api.ts][75]
   - create a new file and reject existing paths
-- %writeFile(path, content)
+- %writeFile(path, content) [./src/frontend/editor/editor-api.ts][76]
   - replace existing file contents
-- %editFile(path, oldText, newText)
+- %editFile(path, oldText, newText) [./src/frontend/editor/editor-api.ts][77]
   - replace a unique exact match; reject missing or ambiguous matches
-- %renameFile(from, to)
+- %renameFile(from, to) [./src/frontend/editor/editor-api.ts][78]
   - move or rename a file and reject an existing destination
-- %deleteFile(path)
+- %deleteFile(path) [./src/frontend/editor/editor-api.ts][79]
   - delete the specified file
-- %searchFiles(query, path?)
+- %searchFiles(query, path?) [./src/frontend/editor/editor-api.ts][81]
   - search source text and return matching file paths, line numbers and matching text
-- %applyChanges(changes)
+  - Restrict search to the requested path or Home by default. Return each matching line with its path and line number. [./src/frontend/editor/editor-api.ts][81]
+- %applyChanges(changes) [./src/frontend/editor/editor-api.ts][80]
   - validate and apply an ordered batch of file operations atomically
   - failure -> preserve original files
   - successful batch -> trigger compilation once
-- %getDiagnostics()
+- %getDiagnostics() [./src/frontend/editor/editor-api.ts][93]
   - return current compilation status and errors with source paths and line numbers
-- %applicationAccess
+- %applicationAccess [./src/frontend/main.tsx][12]
   - expose the same EditorAPI instance through a typed TypeScript API available to editor and application code
   - callers await methods and receive structured results
-- %agentAccess
+- %agentAccess [./src/frontend/editor/editor-tools.ts][10]
   - expose browser-connected agent tools through @WebMCP
   - expose the same methods as named agent tools with typed argument and result schemas
   - agent sends a tool call with method name, arguments and request ID
   - execute the tool call in the user's browser through EditorAPI and return the result with the same request ID
   - backend agents receive results through a browser tool-call bridge; source operations remain browser-owned in IndexedDB mode
-@WebMCP
+@WebMCP [./src/frontend/webmcp/service.ts][13]
 - run as a frontend service on Home and the editor
-- %register
+- %register [./src/frontend/webmcp/service.ts][13]
   - discover browser WebMCP support and register the named EditorAPI tools once per top-level document
+  - Try document.modelContext first and then navigator.modelContext. Skip duplicate registration in preview frames. [./src/frontend/webmcp/service.ts][13]
   - make the tools discoverable by browser-connected agents such as Codex
   - provide descriptions, input and result schemas, and read-only annotations
-- %execute
+- %execute [./src/frontend/webmcp/service.ts][22] [./src/frontend/editor/editor-tools.ts][26]
   - receive an agent tool call from WebMCP
   - validate tool arguments and invoke the corresponding @EditorAPI method through the editor tool dispatcher
+  - Correlate each result with its request ID and return validation errors without invoking a mutation. [./src/frontend/editor/editor-tools.ts][26]
   - return the structured EditorAPI result to the agent
 - use the active browser workspace and preserve EditorAPI persistence, compilation and HMR behavior
 - support browser-local IndexedDB and filesystem source modes
 - continue normal application operation when WebMCP is unavailable
+# Assumptions [./src/frontend/editor/editor.ts][64] [./src/frontend/editor/editor.ts][184]
+- Use case-sensitive literal search. Return mutation results after persistence while compilation continues asynchronously.
+- Scope WebMCP registration to the current top-level document.

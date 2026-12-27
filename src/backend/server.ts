@@ -4,12 +4,12 @@ import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { FileSystemSourceProvider } from './hmr/source-provider';
+import { FileSystemSourceProvider } from './storage/file';
 import { handleApi, isApiRoute } from './api/routes';
 import { WebSocketServer, WebSocket } from 'ws';
 import { ModuleCompiler } from './compiler/compiler';
 import { compilationError, type CompilationStatus } from '../shared/diagnostics';
-import { EditorOperationError } from '../shared/source-operations';
+import { EditorOperationError, type SourceSnapshot, type SourceChange } from '../shared/source-operations';
 import { Readable } from 'node:stream';
 import { agentResponse, isAgentRoute } from './api/agent';
 import { providerFetch } from './agent/node-fetch';
@@ -24,7 +24,7 @@ let filesystemMutation = Promise.resolve();
 let editingFilesystem = false;
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
-function filesystemRevision(files: Record<string,string>) {
+function filesystemRevision(files: SourceSnapshot) {
   return createHash('sha256').update(JSON.stringify(files)).digest('hex');
 }
 
@@ -163,10 +163,18 @@ const server = createServer(async (request, response) => {
       for await (const chunk of request) chunks.push(Buffer.from(chunk));
       const input = JSON.parse(Buffer.concat(chunks).toString());
       const result = await withFilesystemMutation(() => filesystem!.applyBatch(input.changes, input.expected));
-      if (result.changedPaths.length) broadcast({type:'source-changes', changes:result.changedPaths.map(path => ({path}))});
+      if (result.changedPaths.length) {
+        const changes: SourceChange[] = result.changedPaths.map(path => ({
+          path,
+          type: !Object.hasOwn(result.files, path) ? 'delete' : Object.hasOwn(input.expected, path) ? 'update' : 'create',
+        }));
+        broadcast({ type: 'source-changes', changes });
+      }
       return send(200, JSON.stringify({...result, sourceRevision:filesystemRevision(result.files)}), 'application/json');
     } catch (error) {
-      return send(409, JSON.stringify({error:String(error), code:error instanceof EditorOperationError ? error.code : 'IO_ERROR'}), 'application/json');
+      return send(409, JSON.stringify(error instanceof EditorOperationError
+        ? { error: error.message, code: error.code, path: error.path }
+        : { error: String(error), code: 'IO_ERROR' }), 'application/json');
     }
   }
   if (filesystemMode && url.pathname === '/__filesystem-edit' && request.method === 'POST') {

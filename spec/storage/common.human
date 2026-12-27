@@ -1,0 +1,24 @@
+#Background
+- Select the active source mode.
+- Give the compiler one interface for disk and snapshot reads.
+
+# Source providers
+- import storage/shared-contracts.human
+- expose @SourceProvider to the compiler for read-only source access
+- select indexeddb or filesystem through WISP_SOURCE_PROVIDER at startup, default to indexeddb and restart to change modes
+@SourceProvider
+- export the TypeScript interface SourceProvider for filesystem and immutable snapshot reads
+- use workspace-relative paths and reject absolute paths and traversal outside the source root
+- %readFile
+  - readFile(file: string): Promise<string>
+  - return the complete source text or reject if the file is missing
+- %listFiles
+  - listFiles(directory: string): Promise<string[]>
+  - list workspace-relative file paths recursively under the directory, with an empty directory name selecting the source root
+- %exists
+  - exists(file: string): Promise<boolean>
+  - return whether the requested source file exists
+- %watch
+  - watch(listener: (changes: SourceChange[]) => void): () => void
+  - deliver batches of $SourceChange events for live sources and return a function that stops delivery
+  - immutable sources emit no events and return a no-op unsubscribe function

@@ -1,6 +1,7 @@
 import { assertHomeFile, HOME_ENTRY, isHomeSource } from './page-source';
 
 export type SourceSnapshot = Record<string, string>;
+export type SourceChange = { path: string; type: 'create' | 'update' | 'delete'; content?: string };
 export type FileOperation =
   | { type: 'createFile' | 'writeFile'; path: string; content: string }
   | { type: 'editFile'; path: string; oldText: string; newText: string }
