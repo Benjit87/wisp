@@ -4,7 +4,7 @@
 - Recover from compilation errors.
 
 # Browser hot reload
-- import shell/frontend-shell.human as @Shell
+- import runtime/frontend-runtime.human as @Shell
 - apply updates through @HotReload
 - keep @Shell.ApplicationShell loaded across page updates
 @HotReload

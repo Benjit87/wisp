@@ -3,15 +3,16 @@
 - Publish updates to connected browsers.
 
 # Module server [./src/backend/compiler/compiler.ts][53] [./src/backend/server.ts][58]
-- import shell/build.human as @Build
+- import runtime/shared-build.human as @Build
 - import storage/common.human as @Storage
 - import storage/file.human as @File
 - import storage/snapshot.human as @Snapshot
-- use @ModuleServer to compile pages against the shared @Build.ShellBuild output
+- use @ModuleServer to compile pages against the shared core.js module defined by @Build.ShellBundle
 @ModuleServer [./src/backend/compiler/compiler.ts][53] [./src/backend/server.ts][58]
 - static Home build -> compile the build template through @Snapshot.SnapshotSourceProvider regardless of runtime storage mode
 - use @Storage.SourceProvider for source reads, directory listings and existence checks during import resolution
-- resolve imports within the page or the shared prebuilt shell
+- resolve shared imports through the exports of core.js without bundling another copy into a page
+- Use the built-in export list and generated library mappings to validate imports before emitting shared module URLs. [./src/backend/compiler/module-registry.ts][10]
 - use the same compilation and hot reload pipeline for both source providers
 - share the prebuilt shell across workspaces
 - transform each page module independently without bundling

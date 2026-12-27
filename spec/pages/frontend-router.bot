@@ -4,7 +4,7 @@
 - Link Home to the editor and chat.
 
 # Browser pages [./src/pages/home/index.tsx][73]
-- import shell/frontend-shell.human as @Shell
+- import runtime/frontend-runtime.human as @Shell
 - load each hot-reloadable @Page on demand through @Router using native ES modules
 - @Shell.ApplicationShell supplies shared APIs and runtime dependencies
 @Page [./src/pages/home/index.tsx][73]

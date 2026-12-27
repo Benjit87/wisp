@@ -2,9 +2,9 @@
 - Check backend availability.
 - Keep published Home available offline.
 
-# Static site client [./src/frontend/router.tsx][26]
-- use @StaticSiteClient when loading the published site
-@StaticSiteClient [./src/frontend/router.tsx][26]
+# Frontend fallback [./src/frontend/router.tsx][26]
+- use @FrontendFallback when loading the published site
+@FrontendFallback [./src/frontend/router.tsx][26]
 - IndexedDB mode keeps edits in the browser and sends source snapshots to /__compile-page
 - check /__health for the active mode and shell version
 - Use an uncached request with a three-second timeout. Treat a failed request, invalid response, mode mismatch or version mismatch as unavailable. [./src/frontend/router.tsx][29]

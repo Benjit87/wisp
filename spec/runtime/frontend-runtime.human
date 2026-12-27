@@ -5,11 +5,11 @@
 # Application shell
 - load @ApplicationShell once and reuse across page navigation and updates
 @ApplicationShell
-- browser entry point at src/frontend/main.tsx
+- core.js contains the browser entry point defined in src/frontend/main.tsx
 - private personal application without authentication
 - use browser-local storage and bring-your-own-key AI
-- includes React, npm dependencies, shared components, hooks, runtime, app shell and routing
+- mount the application router and register WebMCP when the shell starts
 - expose Home and the editor through the application shell and open chat separately
 - frontend imports core.js via its URL and keeps the same module instance across page navigation and hot reloads
-- explicitly export shared APIs and npm dependencies including React and JSX runtime
-- never import hot-reloadable pages under src/pages/
+- pages reuse the React instance, JSX runtimes, shared APIs and registered libraries exported by core.js
+- load compiled page modules dynamically through the router
