@@ -1,0 +1,14 @@
+# Source layout
+@Frontend
+- src/frontend/ owns browser rendering, routing, editor actions, chat sessions, WebMCP and the browser runtime
+- main.tsx, editor/editor.ts, agent/chat.tsx and runtime/module-worker.ts are browser build entry points
+@Backend
+- src/backend/server.ts starts the local Node server and src/backend/worker.ts handles Cloudflare requests
+- keep HTTP handlers in api/, provider access in agent/, page compilation in compiler/ and source providers in hmr/
+@Shared
+- src/shared/ holds runtime-independent contracts and logic used across environments, including agent messages, tool schemas, source operations and diagnostics
+- keep editor tool execution in the browser and provider calls on the server
+- frontend and backend may import shared code but must never import each other
+- shared code must never import either runtime
+@Pages
+- keep editable Home sources in src/pages/home/ and load them through the existing page compiler

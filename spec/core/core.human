@@ -1,7 +1,7 @@
 # Core
 - load @Core once and reuse across page navigation and updates
 @Core
-- source under src/core/
+- browser entry point at src/frontend/main.tsx
 - private personal application without authentication
 - use browser-local storage and bring-your-own-key AI
 - includes React, npm dependencies, shared components, hooks, runtime, app shell and routing

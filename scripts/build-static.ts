@@ -1,9 +1,9 @@
-import { ModuleCompiler } from '../src/hmr/compiler';
-import { BrowserSourceProvider } from '../src/hmr/source-provider';
-import { HOME_PAGE } from '../src/core/page-source';
+import { ModuleCompiler } from '../src/backend/compiler/compiler';
+import { BrowserSourceProvider } from '../src/backend/hmr/source-provider';
+import { HOME_PAGE } from '../src/shared/page-source';
 import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
-import { chatHTML, coreVersion, editorHTML, filesystemMode, html, sharedCode, sourceMode, workspaceTemplate } from '../src/hmr/site';
-import { sharedModules } from '../src/hmr/shared';
+import { chatHTML, coreVersion, editorHTML, filesystemMode, html, sharedCode, sourceMode, workspaceTemplate } from '../src/backend/site';
+import { sharedModules } from '../src/backend/compiler/module-registry';
 
 const root = 'dist/static';
 await rm(root, { recursive: true, force: true });

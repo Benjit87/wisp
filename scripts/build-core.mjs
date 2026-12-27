@@ -5,7 +5,7 @@ import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { buildLibraryManifest, writeLibraryTypes } from './build-libraries.mjs';
 
 const libraries = await buildLibraryManifest();
-const coreEntry = ['export * from "./src/core/index.tsx";', ...Object.entries(libraries).map(([specifier, library]) => 'export * as ' + library.namespace + ' from ' + JSON.stringify(specifier) + ';')].join('\n');
+const coreEntry = ['export * from "./src/frontend/main.tsx";', ...Object.entries(libraries).map(([specifier, library]) => 'export * as ' + library.namespace + ' from ' + JSON.stringify(specifier) + ';')].join('\n');
 
 await build({
   stdin: { contents: coreEntry, resolveDir: process.cwd(), sourcefile: 'core-entry.ts', loader: 'ts' },
@@ -23,8 +23,8 @@ await writeFile('dist/libraries.json', JSON.stringify(libraries));
 
 await build({
   entryPoints: {
-    chat: 'src/agent/chat.tsx',
-    editor: 'src/editor/editor.ts',
+    chat: 'src/frontend/agent/chat.tsx',
+    editor: 'src/frontend/editor/editor.ts',
     'editor.worker': 'node_modules/monaco-editor/esm/vs/editor/editor.worker.js',
     'ts.worker': 'node_modules/monaco-editor/esm/vs/language/typescript/ts.worker.js',
     'css.worker': 'node_modules/monaco-editor/esm/vs/language/css/css.worker.js',
@@ -50,7 +50,7 @@ for (const [source, target] of [
 await writeLibraryTypes();
 
 await build({
-  entryPoints: ['src/editor/module-worker.ts'],
+  entryPoints: ['src/frontend/runtime/module-worker.ts'],
   bundle: true,
   format: 'iife',
   platform: 'browser',
@@ -58,7 +58,7 @@ await build({
 });
 
 const apiDeclarations = {};
-const apiProgram = ts.createProgram(['src/editor/editor-api.ts', 'src/editor/editor-tools.ts'], {
+const apiProgram = ts.createProgram(['src/frontend/editor/editor-api.ts', 'src/frontend/editor/editor-tools.ts'], {
   target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
   declaration: true, emitDeclarationOnly: true, skipLibCheck: true, rootDir: 'src', outDir: 'dist/editor/api-types', strict:true,
 });

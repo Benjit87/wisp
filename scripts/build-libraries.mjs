@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import ts from 'typescript';
-import { libraries } from '../src/core/library.ts';
+import { libraries } from '../src/shared/library.ts';
 
 const require = createRequire(import.meta.url);
 const options = {
@@ -55,7 +55,7 @@ export async function buildLibraryManifest() {
 
 export async function writeLibraryTypes() {
   const compilerOptions = { module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, skipLibCheck: true, types: [] };
-  const containingFile = path.resolve('src/core/library.ts');
+  const containingFile = path.resolve('src/shared/library.ts');
   const roots = libraries.map(specifier => ts.resolveModuleName(specifier, containingFile, compilerOptions, ts.sys).resolvedModule?.resolvedFileName).filter(Boolean);
   const program = ts.createProgram(roots, compilerOptions);
   const declarations = {};
