@@ -126,6 +126,20 @@ test('compiler resolves registered library exports and rejects unknown exports',
   assert.equal(compiler.getEntry('home'), entry);
 });
 
+test('Home and its preview share a registry without a fallback for unknown paths', async () => {
+  const { discoverPageRoutes, resolvePageRoute } = await import('../src/shared/routes');
+  const pages = discoverPageRoutes(['home/index.tsx', 'about/index.tsx']);
+  for (const path of ['/', '/workspace-preview', '/workspace-preview/']) {
+    assert.equal(resolvePageRoute(path, undefined), undefined);
+    assert.equal(resolvePageRoute(path, pages), 'home');
+    assert.equal(resolvePageRoute(path, []), null);
+  }
+  for (const path of ['/about', '/home', '/editor', '/chat', '/workspace-preview/about', '/workspace-preview-extra']) {
+    assert.equal(resolvePageRoute(path, pages), null);
+    assert.equal(resolvePageRoute(path, undefined), null);
+  }
+});
+
 test('page registry exposes only Home and protects its entry', async () => {
   const { discoverPageRoutes, isPageName } = await import('../src/shared/routes');
   const { assertHomeFile } = await import('../src/shared/page-source');

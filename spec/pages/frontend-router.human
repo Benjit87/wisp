@@ -13,21 +13,25 @@
 - may import only the shared APIs and libraries exposed by the shell and modules within the page
 - use the same React instance as the shell
 @PageRegistry
-- expose only the fixed home page and root route /
+- register Home as the only workspace page and map it to /
 - discover Home using home/index.tsx
 - indexeddb mode -> read the user's local IndexedDB source entries directly
 - filesystem mode -> receive the page registry from the server
-- home -> route /
 - source initialization and changes -> update the registry through local or backend notifications
 - keep the registry scoped to the selected source workspace
 - use the same registry for the editor preview and routing
 @Router
-- use @PageRegistry to resolve page routes dynamically without rebuilding the shell
-- route / renders the hot-reloadable Home page
-- route /editor opens the source editor
-- provide a link to /editor from the starter Home page
-- provide a Chat link to /chat alongside the editor link on the starter Home page
-- other application page routes are unavailable
-- dynamically import the registered page on navigation
-- indexeddb mode -> load the compatible compiled page revision from the user's IndexedDB or request compilation when needed
-- deleted or unknown route -> page not found
+- %routes
+  - / -> Home
+    - resolve Home through @PageRegistry without rebuilding the shell
+    - indexeddb mode -> load a compatible compiled revision from the user's IndexedDB or request compilation when needed
+    - dynamically import the compiled page on navigation and render it with hot reload
+    - on the starter Home page show both links side by side
+      - Editor -> /editor
+      - Chat -> /chat
+  - /editor -> Source editor
+    - open the source editor outside the workspace page registry
+  - /chat -> Agent chat
+    - open the full-page agent chat outside the workspace page registry
+  - any other path or deleted page -> Page not found
+    - do not fall back to Home

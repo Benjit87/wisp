@@ -109,7 +109,8 @@ const server = createServer(async (request, response) => {
         signal: controller.signal, duplex: 'half',
         body: request.method === 'POST' ? Readable.toWeb(request) as ReadableStream : undefined,
       };
-      const result = await agentResponse(new Request(url, init), providerFetch);
+      const origin = process.env.WISP_PUBLIC_ORIGIN || 'http://' + request.headers.host;
+      const result = await agentResponse(new Request(new URL(url.pathname, origin), init), providerFetch, agentSecret);
       response.writeHead(result.status, Object.fromEntries(result.headers));
       response.end(await result.text());
     } catch {
@@ -252,6 +253,7 @@ filesystem?.watch(changes => {
   scheduleFilesystemCompile();
 });
 
+const agentSecret = process.env.WISP_AGENT_SECRET || crypto.randomUUID();
 const port = Number(process.env.PORT ?? 3000);
 if (process.argv.includes('--static')) {
   const { serveStatic } = await import('./static');

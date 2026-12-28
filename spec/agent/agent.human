@@ -1,5 +1,5 @@
 #Background
-- Run the coding agent on the server.
+- Orchestrate each coding agent run on the stateless backend.
 - Validate provider requests and return complete responses.
 
 # Coding agent service
@@ -11,15 +11,47 @@
   - disable streaming between browser, backend and provider for all agent operations with no toggle or streaming fallback
   - use AI SDK generateText for model responses, summaries and repairs
   - route all provider requests including model discovery, summarization and repairs through the backend
-  - accept conversation context and run state with each request and keep no session state between requests
-  - return one complete JSON response per request containing text, tool calls and available usage or a structured error
+  - keep no conversation, workspace or run state between requests
+  - return one complete JSON response per request or a structured error
+  - each successful agent turn or continuation returns updated state, available usage and either a browser action with call IDs or a final answer
   - propagate cancellation to the provider
 - %connection
   - use BYOK with an OpenAI-compatible endpoint reachable from the backend
   - query the configured provider through /v1/models for model discovery
-  - use the key only for the configured provider during the request and never persist it on the backend
   - validate provider destinations before forwarding credentials and prevent redirects to other origins or access to private backend services
+- %credentials
+  - accept the API key only when connecting or replacing credentials and validate the provider base URL before issuing a cookie
+  - use authenticated encryption with a fresh nonce and bind the key to the normalized provider base URL
+  - derive separate cookie encryption and agent state signing keys from WISP_AGENT_SECRET shared across backend instances
+  - store the encrypted credential only in a host-only HttpOnly cookie scoped to /__agent with SameSite=Strict and Secure in HTTPS deployments
+  - require same-origin requests for credential management and all cookie-authenticated agent operations
+  - for model discovery and inference authenticate and decrypt the cookie per request and use the key only for the bound provider
+  - missing, invalid, expired or endpoint-mismatched cookie -> require reconnection without contacting the provider
+  - report connection status without returning the key or cookie value in response bodies
+  - disconnect -> expire the cookie with the same scope even if it cannot be decrypted
+  - keep no server-side credential store or session and exclude credentials from signed conversation state
 - keep the system prompt, skills and tools fixed
 - keep credentials out of prompts, tool results, logs and workspace files
 - enforce read-only tools in Ask and Plan modes and permit mutations only in Build mode
-- enforce six regular steps and three separate repair attempts across continuations
+- %conversation
+  - start each turn from the user message, selected mode, previous conversation state if present and browser-supplied workspace data
+  - construct model context from conversation history, llms.txt, available project documentation and the current home/ file tree
+  - automatically summarize older messages near the model context limit, preserving decisions, pending work and recent messages
+  - preserve conversation context across mode changes
+  - calculate usage and estimated cost including summaries and repairs using available pricing and mark unavailable values
+- %state
+  - return conversation and run state as an opaque signed value carried by the browser, excluding credentials
+  - verify the signature before using returned state and reject invalid state
+  - include the active mode, pending calls, step and repair counts and conversation usage totals in state
+  - resume only with results matching the pending call IDs and expected action
+- %run
+  - decide when to invoke the model, request browser tools or compilation checks, repair, or finish
+  - validate tool calls against the active mode and page scope before dispatching them to the browser
+  - enforce six regular tool steps per user turn across continuations and report unfinished work when exhausted
+  - stop on cancellation or completion
+- %build
+  - group related edits into one browser action and request compilation diagnostics after each applied batch
+  - verify edits using only source text and compiler diagnostics for the saved revision, excluding screenshots, image input and rendered DOM inspection
+  - compilation errors -> automatically direct up to three repair attempts per turn even after the sixth regular step
+  - stop repairs as soon as compilation succeeds
+  - third repair still fails -> stop and report remaining diagnostics with file paths and line numbers

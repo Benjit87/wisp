@@ -5,18 +5,11 @@ import DOMPurify from 'dompurify';
 import hljs from 'highlight.js/lib/common';
 import 'highlight.js/styles/github-dark.css';
 import './chat.css';
-import { post, run, type Item } from './session';
-import type { Message, Mode, Model, Settings } from '../../shared/agent/protocol';
+import { credential, Reconnect, post, run, type Item } from './session';
+import type { Mode, Model, Settings } from '../../shared/agent/protocol';
 
-const store = 'wisp.chat.connection';
-const initial: Settings = { url: 'https://api.openai.com/v1', key: '', model: '' };
-function load(): Settings {
-  try {
-    return JSON.parse(localStorage.getItem(store) || 'null') ?? initial;
-  } catch {
-    return initial;
-  }
-}
+import { loadConnection, store, initial } from './settings';
+const startup = loadConnection();
 
 function Markdown({ text }: { text: string }) {
   const root = useRef<HTMLDivElement>(null);
@@ -75,40 +68,93 @@ function Connection({
   useEffect(() => {
     dialog.current!.showModal();
   }, []);
+  const [connected, mark] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [version, refresh] = useState(0);
+  const lookup = useRef<AbortController | null>(null);
+  const keyField = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    list([]);
-    notify('');
-    if (!draft.url || !draft.key) return;
     const controller = new AbortController();
+    lookup.current = controller;
+    const { signal } = controller;
+    list([]);
+    mark(false);
+    notify('');
     const timer = setTimeout(async () => {
       try {
+        const ok = await credential({ action: 'status', url: draft.url }, signal);
+        if (signal.aborted) return;
+        mark(ok);
+        if (!ok) {
+          notify('Enter a key to connect.');
+          return;
+        }
         notify('Finding models…');
-        const response = await post(draft, {}, controller.signal, '/__agent/models');
+        const response = await post(draft, {}, signal, '/__agent/models');
         const rows: Model[] = await response.json();
-        if (!controller.signal.aborted) {
+        if (!signal.aborted) {
           list(rows);
           notify(rows.length ? rows.length + ' models found' : 'Enter a model ID manually.');
         }
-      } catch {
-        if (!controller.signal.aborted) notify('Discovery unavailable. Enter a model ID manually.');
+      } catch (error) {
+        if (signal.aborted) return;
+        if (error instanceof Reconnect) mark(false);
+        notify(
+          error instanceof Reconnect ? error.message : 'Check the endpoint or enter a model ID manually.',
+        );
       }
-    }, 600);
+    }, 300);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [draft.url, draft.key]);
+  }, [draft.url, version]);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    const key = keyField.current!.value.trim();
+    keyField.current!.value = '';
+    if (!key) {
+      if (connected && draft.model) save(draft, models);
+      else notify(connected ? 'Choose or enter a model ID.' : 'Enter a key to connect.');
+      return;
+    }
+    lookup.current?.abort();
+    setBusy(true);
+    try {
+      if (!(await credential({ action: 'connect', url: draft.url, key }))) throw Error('Unable to connect.');
+      refresh((n) => n + 1);
+    } catch (error) {
+      notify(String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function disconnect() {
+    lookup.current?.abort();
+    setBusy(true);
+    keyField.current!.value = '';
+    try {
+      await credential({ action: 'disconnect' });
+      save(initial, []);
+    } catch {
+      notify('The cookie may still be active. Retry Disconnect.');
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
-    <dialog ref={dialog} onCancel={close}>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          save(draft, models);
-        }}
-      >
+    <dialog
+      ref={dialog}
+      onCancel={(e) => {
+        if (busy) e.preventDefault();
+        else close();
+      }}
+    >
+      <form onSubmit={submit}>
         <div className="row">
           <h2>Model connection</h2>
-          <button type="button" onClick={close} aria-label="Close">
+          <button type="button" disabled={busy} onClick={close} aria-label="Close">
             ×
           </button>
         </div>
@@ -119,28 +165,32 @@ function Connection({
             required
             pattern="https://.+"
             value={draft.url}
-            onChange={(e) => set({ ...draft, url: e.target.value.trim(), key: '', model: '' })}
+            disabled={busy}
+            onChange={(e) => {
+              mark(false);
+              keyField.current!.value = '';
+              set({ url: e.target.value.trim(), model: '' });
+            }}
           />
         </label>
         <label>
           API key
           <input
             type="password"
-            required
+            ref={keyField}
+            disabled={busy}
             autoComplete="off"
-            placeholder="Enter your key"
-            value={draft.key}
-            onChange={(e) => set({ ...draft, key: e.target.value.trim() })}
+            placeholder={connected ? 'Connected · enter a new key to replace' : 'Enter your key'}
           />
         </label>
         <p>
-          Wisp sends your key through its backend to this provider for model discovery and chat. Saving stores it
-          in this browser where same-origin scripts, including Home, can read it.
+          Wisp saves your key in an encrypted HttpOnly session cookie for up to 24 hours. Home scripts can
+          still make authenticated requests.
         </p>
         <label>
           Model ID
           <input
-            required
+            disabled={busy}
             list="models"
             placeholder="Choose or type a model ID"
             value={draft.model}
@@ -154,10 +204,12 @@ function Connection({
         </datalist>
         <small role="status">{notice}</small>
         <div className="row">
-          <button type="button" onClick={() => save(initial, [])}>
-            Clear settings
+          <button type="button" disabled={busy} onClick={disconnect}>
+            Disconnect
           </button>
-          <button className="primary">Save connection</button>
+          <button disabled={busy} className="primary">
+            {connected ? 'Save connection' : 'Connect'}
+          </button>
         </div>
       </form>
     </dialog>
@@ -170,14 +222,16 @@ const starters = [
   ['Ask', 'Explore the code', 'How does my Home page work? Walk me through the source.'],
 ] as const;
 function Chat() {
-  const [settings, configure] = useState(load);
+  const [settings, configure] = useState(startup.settings);
+  const [connected, mark] = useState(false);
+  const legacy = useRef(startup.legacy);
   const [open, toggle] = useState(false);
   const [mode, select] = useState<Mode>('Build');
   const [items, set] = useState<Item[]>([]);
   const [prompt, type] = useState('');
   const [status, show] = useState('');
   const [usage, total] = useState({ input: 0, output: 0, cost: 0 });
-  const history = useRef<Message[]>([]);
+  const conversation = useRef<string | undefined>(undefined);
   const controller = useRef<AbortController | null>(null);
   const model = useRef<Model | undefined>(undefined);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -196,40 +250,51 @@ function Chat() {
     el.scrollTop = el.scrollHeight;
   }, [items, status]);
   useEffect(() => {
-    if (!settings.key || model.current) return;
+    if (open) return;
     const cancel = new AbortController();
-    post(settings, {}, cancel.signal, '/__agent/models')
-      .then((r) => r.json())
-      .then((rows: Model[]) => {
-        if (!cancel.signal.aborted) model.current = rows.find((m) => m.id === settings.model);
+    const { signal } = cancel;
+    credential({ action: 'status', url: settings.url }, signal)
+      .then(async (ok) => {
+        if (signal.aborted) return;
+        mark(ok);
+        if (!ok && legacy.current) {
+          add({ kind: 'notice', text: 'Your old saved key was removed. Reconnect to continue.' });
+          toggle(true);
+        }
+        legacy.current = false;
+        if (!ok || !settings.model || model.current) return;
+        const rows: Model[] = await (await post(settings, {}, signal, '/__agent/models')).json();
+        if (!signal.aborted) model.current = rows.find((m) => m.id === settings.model);
       })
-      .catch(() => {});
+      .catch((error) => {
+        if (!signal.aborted && error instanceof Reconnect) mark(false);
+      });
     return () => cancel.abort();
-  }, [settings]);
+  }, [settings, open]);
   async function send() {
     if (controller.current || !prompt.trim()) return;
-    if (!settings.key || !settings.model) return toggle(true);
+    if (!connected || !settings.model) return toggle(true);
     const active = (controller.current = new AbortController());
     const text = prompt.trim();
     type('');
     add({ kind: 'user', text });
     show('Reading Home');
     try {
-      await run(history.current, text, mode, settings, model.current?.limit, active.signal, {
+      await run(conversation, text, mode, settings, model.current, active.signal, {
         add,
         status: show,
-        usage: ({ input, output }) =>
-          total((prev) => ({
-            input: prev.input + (input ?? NaN),
-            output: prev.output + (output ?? NaN),
-            cost:
-              prev.cost +
-              (input ?? NaN) * (model.current?.input ?? NaN) +
-              (output ?? NaN) * (model.current?.output ?? NaN),
-          })),
+        usage: ({ input, output, cost }) =>
+          total({ input: input ?? NaN, output: output ?? NaN, cost: cost ?? NaN }),
       });
     } catch (error) {
-      add({ kind: 'notice', text: active.signal.aborted ? 'Stopped. Completed edits are saved.' : String(error) });
+      add({
+        kind: 'notice',
+        text: active.signal.aborted ? 'Stopped. Completed edits are saved.' : String(error),
+      });
+      if (!active.signal.aborted && error instanceof Reconnect) {
+        mark(false);
+        toggle(true);
+      }
       if (!active.signal.aborted) type((current) => current || text);
     } finally {
       controller.current = null;
@@ -245,7 +310,7 @@ function Chat() {
           Wisp <span>/</span> Chat
         </div>
         <button className="model" disabled={busy} onClick={() => toggle(true)}>
-          {settings.model || 'Connect model'} ⌄
+          {(connected && settings.model) || 'Connect model'} ⌄
         </button>
       </header>
       <main ref={thread}>
@@ -338,9 +403,17 @@ function Chat() {
           settings={settings}
           close={() => toggle(false)}
           save={(s, rows) => {
-            if (s.key) localStorage.setItem(store, JSON.stringify(s));
-            else localStorage.removeItem(store);
+            try {
+              if (s.model) localStorage.setItem(store, JSON.stringify({ url: s.url, model: s.model }));
+              else localStorage.removeItem(store);
+            } catch {
+              add({
+                kind: 'notice',
+                text: 'Browser storage unavailable. Settings changed for this tab only.',
+              });
+            }
             model.current = rows.find((m) => m.id === s.model);
+            mark(!!s.model);
             configure(s);
             toggle(false);
           }}

@@ -24,13 +24,18 @@ const generation = z.strictObject({
     .optional(),
 });
 export type Model = { id: string; limit?: number; input?: number; output?: number };
-export type Settings = { url: string; key: string; model: string };
+export type Settings = { url: string; model: string };
 export const allowed = (mode: Mode, name: string) =>
   Object.hasOwn(editorTools, name) &&
   (editorTools[name as keyof typeof editorTools].readOnly || (mode === 'Build' && name === 'applyChanges'));
 
 // Validate the whole batch before allowing even the first tool to run.
-export function validateGeneration(value: unknown, mode: Mode, operation: Operation, seen = new Set<string>()) {
+export function validateGeneration(
+  value: unknown,
+  mode: Mode,
+  operation: Operation,
+  seen = new Set<string>(),
+) {
   const parsed = generation.safeParse(value);
   if (!parsed.success || (!parsed.data.text.trim() && !parsed.data.calls.length))
     throw new Error('Empty or invalid model response. No pending tools were executed.');
@@ -63,3 +68,18 @@ export function validateGeneration(value: unknown, mode: Mode, operation: Operat
   }
   return parsed.data;
 }
+
+const totals = z.strictObject({
+  input: z.int().nonnegative().nullable(),
+  output: z.int().nonnegative().nullable(),
+  cost: z.number().nonnegative().nullable(),
+});
+export type Totals = z.infer<typeof totals>;
+const envelope = { state: z.string().min(1), usage: totals };
+export const agentReply = z.union([
+  generation.extend(envelope),
+  z.strictObject({
+    ...envelope,
+    check: z.strictObject({ id: z.string().min(1), revision: z.string().min(1) }),
+  }),
+]);

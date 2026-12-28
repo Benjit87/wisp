@@ -4,9 +4,9 @@ import { handleApi, isApiRoute } from './api/routes';
 type Assets = { fetch(input: Request | URL): Promise<Response> };
 
 export default {
-  async fetch(request: Request, env: { ASSETS: Assets }) {
+  async fetch(request: Request, env: { ASSETS: Assets; WISP_AGENT_SECRET?: string }) {
     const url = new URL(request.url);
-    if (isAgentRoute(url.pathname)) return agentResponse(request);
+    if (isAgentRoute(url.pathname)) return agentResponse(request, fetch, env.WISP_AGENT_SECRET);
     if (!isApiRoute(url.pathname)) return env.ASSETS.fetch(request);
     const asset = await env.ASSETS.fetch(new URL('/__source-mode', url));
     const config = await asset.json();

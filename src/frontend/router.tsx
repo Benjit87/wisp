@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { connectHMR, loadPage, type PageUpdate } from './runtime/hmr-client';
 
 import { HOME_PAGE } from '../shared/page-source';
-import type { PageRoute } from '../shared/routes';
+import { resolvePageRoute, type PageRoute } from '../shared/routes';
 import { readSources, sourcePages, subscribeLocal, pageSnapshot, revisionOf } from './runtime/local-storage';
 import { ensureModuleWorker, loadLocalPage } from './runtime/local-compiler';
 
@@ -11,13 +11,13 @@ type PageComponent = React.ComponentType;
 export function App() {
   const staticHome = document.documentElement.dataset.staticHome;
   const [connected, setConnected] = useState<boolean | undefined>(staticHome ? undefined : true);
-  const [pages, setPages] = useState<PageRoute[]>([]);
+  const [pages, setPages] = useState<PageRoute[]>();
   const [path, setPath] = useState(location.pathname);
   const [page, setPage] = useState<{ Component: PageComponent; family: unknown; revision: number }>();
   const [error, setError] = useState<string>();
   const workspace = document.documentElement.dataset.sourceMode === 'indexeddb';
-  const route = path.startsWith('/workspace-preview') ? path.slice('/workspace-preview'.length) || '/' : path;
-  const pageName = connected === false && route === '/' ? HOME_PAGE : pages.find(page => page.route === route)?.name;
+  const registry = connected === false ? [{ name: HOME_PAGE, route: '/' }] : pages;
+  const pageName = resolvePageRoute(path, registry);
 
   useEffect(() => {
     if (!staticHome) return;
@@ -54,8 +54,9 @@ export function App() {
     if (!connected) {
       return () => window.removeEventListener('popstate', onPopState);
     }
+    let disposed = false;
     const applyUpdate = async (update: PageUpdate) => {
-      if (update.page !== active.current) return;
+      if (disposed || update.page !== active.current) return;
       if (update.error) {
         setError(update.error);
         return;
@@ -64,7 +65,7 @@ export function App() {
       try {
         if (workspace) await ensureModuleWorker();
         const result = await loadPage(update.url!);
-        if (request !== generation.current) return;
+        if (disposed || request !== generation.current || active.current !== update.page) return;
         setPage(previous => {
           const canRefresh = previous && result.family && previous.family === result.family;
           return { Component: canRefresh ? previous.Component : result.Component, family: result.family, revision: canRefresh ? previous.revision : (previous?.revision ?? 0) + 1 };
@@ -76,7 +77,15 @@ export function App() {
     };
     let disconnect: () => void;
     if (workspace) {
-      const refreshPages = () => { void readSources().then(files => setPages(sourcePages(files))).catch(error => setError(String(error))); };
+      let refresh = 0;
+      const refreshPages = () => {
+        const current = ++refresh;
+        void readSources().then(files => {
+          if (!disposed && current === refresh) setPages(sourcePages(files));
+        }).catch(error => {
+          if (!disposed && current === refresh) setError(String(error));
+        });
+      };
       refreshPages();
       disconnect = subscribeLocal(event => {
         if (event.type === 'sources') refreshPages();
@@ -87,12 +96,16 @@ export function App() {
           }).catch(console.error);
         }
       });
-    } else disconnect = connectHMR(applyUpdate, '/__hmr', setPages);
+    } else disconnect = connectHMR(applyUpdate, '/__hmr', registry => {
+      if (!disposed) setPages(registry);
+    });
     const onOnline = () => {
       if (workspace && active.current) void loadLocalPage(active.current).catch(error => setError(String(error)));
     };
     window.addEventListener('online', onOnline);
     return () => {
+      disposed = true;
+      setPages(undefined);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('popstate', onPopState);
       disconnect();
@@ -118,12 +131,13 @@ export function App() {
       return result;
     });
     getRevision.then(async result => {
-      if (result.error && request === generation.current) setError(result.error);
+      if (request !== generation.current || active.current !== pageName) return;
+      if (result.error) setError(result.error);
       if (!result.url) throw new Error(result.error ?? 'Waiting for compilation');
       return loadPage(result.url);
     })
       .then(result => {
-        if (request === generation.current) setPage({ Component: result.Component, family: result.family, revision: 0 });
+        if (result && request === generation.current && active.current === pageName) setPage({ Component: result.Component, family: result.family, revision: 0 });
       })
       .catch(cause => {
         if (request === generation.current) setError(String(cause));
@@ -131,10 +145,10 @@ export function App() {
   }, [pageName, workspace, connected, staticHome]);
 
   return <>
-    {connected === false && <aside role="status" style={{padding: '8px 16px', background: '#fff3cd', color: '#614600', textAlign: 'center'}}>
+    {connected === false && pageName && <aside role="status" style={{padding: '8px 16px', background: '#fff3cd', color: '#614600', textAlign: 'center'}}>
       No backend connection. Showing the published page. Live edits are unavailable.
     </aside>}
-    <main>{pageName && page ? <page.Component key={page.revision} /> : pageName || connected === undefined ? <p>Loading page…</p> : <p>Page not found</p>}</main>
+    <main>{pageName && page ? <page.Component key={page.revision} /> : pageName !== null ? <p>Loading page…</p> : <p>Page not found</p>}</main>
     {error && <pre role="alert" style={{ position: 'fixed', inset: 'auto 0 0', margin: 0, padding: 20, color: '#fff', background: '#901d25', whiteSpace: 'pre-wrap' }}>{error}</pre>}
   </>;
 }
