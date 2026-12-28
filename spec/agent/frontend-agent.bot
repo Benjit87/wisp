@@ -1,15 +1,35 @@
-#Background [./src/frontend/agent/chat.tsx][224]
+#Background [./src/frontend/agent/chat.tsx][225]
 - Chat about the current workspace.
 - Execute permitted tools in the browser.
 - Relay backend actions and return workspace results.
 
-# Agent chat [./src/frontend/agent/chat.tsx][224]
+# Agent chat [./src/frontend/agent/chat.tsx][225]
 - import agent/agent.human as @Service
 - import editor/frontend-editor.human as @Editor
 - open @AgentChat at /chat in development and deployed builds
 - operate on the current user's personal workspace only, without sharing or collaboration
-- use a full-page text conversation without a split view, embedded editor or preview
-@AgentChat [./src/frontend/agent/chat.tsx][224]
+- at /chat use a full-page text conversation without a split view, embedded editor or preview
+@AgentChat [./src/frontend/agent/chat.tsx][225]
+- %overlay [./src/frontend/agent/overlay.tsx][4]
+  - start collapsed into the bottom-right corner
+  - show a compact tab attached to the right edge
+  - Keep the tab flush with the viewport edge as the page scrolls. Use one keyboard-accessible button labelled Open chat with a comfortable touch target.
+  - show only a left-pointing chevron on the collapsed tab
+  - keep the chevron visible as an expansion indicator
+  - Center the single chevron in the tab at rest, on hover and on focus. Keep it visible on touchscreens. Omit the chat bubble and any visible text.
+  - hover or focus -> slide the tab slightly outward
+  - Extend the tab to the left while keeping its right edge attached. Retract when neither hovered nor focused. Respect reduced motion by changing states without animation.
+  - activate the tab -> expand into a floating chat panel
+  - Open on click, tap, Enter or Space. Hover and focus alone leave the panel closed.
+  - Anchor the panel to the same corner, keep it within the viewport and focus the message input when available.
+  - minimize -> retract into the corner tab
+  - Provide a Minimize chat button. Return focus to the tab and remove hidden controls from keyboard navigation.
+  - preserve the conversation, draft and active requests while minimized
+  - Keep the selected mode and pending tool calls intact. Show any results or errors on reopening without resending the request.
+  - allow interaction with the page while chat is open
+  - Leave the surrounding page clickable and scrollable. Handle chat shortcuts only when focus is inside chat.
+  - reuse the full-page chat capabilities
+  - Share the chat component and session logic with /chat, including connection settings, modes, tool results, usage and Stop. Scope panel styles to the overlay.
 - %transport [./src/frontend/agent/session.ts][31]
   - send same-origin requests to @Service.Agent with the latest opaque state when available
   - POST JSON to /__agent with the configured endpoint and model. Use same-origin cookies for authentication. Reuse the cancellation signal across continuations.
@@ -22,7 +42,7 @@
   - Echo the state unchanged with each result batch. Return tool failures under their original IDs. Never calculate budgets or initiate repairs locally.
   - discard pending actions on error or cancellation and propagate cancellation to the backend
   - Ignore late responses after Stop. Do not repeat or roll back committed edits. Keep the last completed conversation state for the next message.
-- %connection [./src/frontend/agent/chat.tsx][55]
+- %connection [./src/frontend/agent/chat.tsx][56]
   - configure the endpoint base URL, model ID and API key in /chat
   - request model discovery through the backend and allow manual model ID entry if discovery fails or is incomplete
   - Use /__agent/models independently of the active conversation. Keep manual entry available for empty results.
@@ -46,7 +66,7 @@
 - provide a Stop button to cancel the active request and prevent further tool calls
 - display backend-reported conversation token totals, estimated cost and unavailable values without manual price configuration
 - keep credentials out of prompts, tool results, logs and workspace files
-- %modes [./src/frontend/agent/chat.tsx][229]
+- %modes [./src/frontend/agent/chat.tsx][230]
   - start each session in Build mode
   - Ask -> inspect sources and answer questions without modifying files
   - Plan -> inspect sources and propose implementation steps without modifying files
@@ -70,3 +90,5 @@
 - Keep a separate in-memory copy of the last completed conversation state for recovery after cancellation or transport failure.
 - Keep the endpoint and model during legacy key removal and show a one-time reconnection prompt when no usable cookie exists.
 - Use a single active provider connection shared by tabs on the same host.
+- Opening /chat starts a separate in-memory conversation. Only the provider connection carries over from the overlay.
+- The tab extends left into the page on hover or focus. Its right edge stays flush with the viewport.

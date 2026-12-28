@@ -1,0 +1,53 @@
+.wisp-chat-tab,
+.wisp-chat-panel {
+  position: fixed;
+  bottom: 16px;
+  z-index: 2147483647;
+  box-sizing: border-box;
+  margin: 0;
+  background: #101416;
+  border: 1px solid #384348;
+  box-shadow: 0 8px 32px #0004;
+}
+
+.wisp-chat-tab {
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 46px;
+  padding: 0;
+  border-right: 0;
+  border-radius: 16px 0 0 16px;
+  color: #8ce8de;
+  cursor: pointer;
+  direction: ltr;
+}
+
+.wisp-chat-tab:is(:hover, :focus) {
+  width: 54px;
+  background: #192629;
+}
+
+.wisp-chat-tab:focus-visible {
+  outline: 2px solid #8ce8de;
+  outline-offset: -4px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wisp-chat-tab {
+    transition: width 160ms ease-out, background-color 160ms ease-out;
+  }
+}
+
+.wisp-chat-panel {
+  right: 16px;
+  width: min(410px, 100vw - 32px);
+  height: min(660px, 100dvh - 32px);
+  border-radius: 20px;
+}
+
+.wisp-chat-panel[hidden] {
+  display: none;
+}

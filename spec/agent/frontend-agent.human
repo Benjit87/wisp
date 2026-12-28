@@ -8,8 +8,19 @@
 - import editor/frontend-editor.human as @Editor
 - open @AgentChat at /chat in development and deployed builds
 - operate on the current user's personal workspace only, without sharing or collaboration
-- use a full-page text conversation without a split view, embedded editor or preview
+- at /chat use a full-page text conversation without a split view, embedded editor or preview
 @AgentChat
+- %overlay
+  - start collapsed into the bottom-right corner
+  - show a compact tab attached to the right edge
+  - show only a left-pointing chevron on the collapsed tab
+  - keep the chevron visible as an expansion indicator
+  - hover or focus -> slide the tab slightly outward
+  - activate the tab -> expand into a floating chat panel
+  - minimize -> retract into the corner tab
+  - preserve the conversation, draft and active requests while minimized
+  - allow interaction with the page while chat is open
+  - reuse the full-page chat capabilities
 - %transport
   - send same-origin requests to @Service.Agent with the latest opaque state when available
   - on user submission send the message, selected mode, llms.txt, available project documentation and current home/ file tree
