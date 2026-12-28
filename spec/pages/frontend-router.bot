@@ -13,25 +13,39 @@
 - may import only the shared APIs and libraries exposed by the shell and modules within the page
 - use the same React instance as the shell
 @PageRegistry [./src/shared/routes.ts][12] [./src/frontend/runtime/local-storage.ts][125]
-- expose only the fixed home page and root route /
+- register Home as the only workspace page and map it to /
 - discover Home using home/index.tsx
+  - Return an empty registry when the entry is missing. Other folders do not create routes.
 - indexeddb mode -> read the user's local IndexedDB source entries directly
 - filesystem mode -> receive the page registry from the server
-- home -> route /
 - source initialization and changes -> update the registry through local or backend notifications
 - keep the registry scoped to the selected source workspace
 - use the same registry for the editor preview and routing
-- Resolve the preview path against the same Home route as the main window. Ignore entries from other source modes. [./src/frontend/router.tsx][19]
+  - Strip the internal /workspace-preview prefix before looking up the route. Resolve the preview root as /.
 @Router [./src/frontend/router.tsx][11]
-- use @PageRegistry to resolve page routes dynamically without rebuilding the shell
-- route / renders the hot-reloadable Home page
-- route /editor opens the source editor
-- provide a link to /editor from the starter Home page
-- provide a Chat link to /chat alongside the editor link on the starter Home page
-- other application page routes are unavailable
-- dynamically import the registered page on navigation
-- Load the versioned module URL and verify that the default export is a React component. [./src/frontend/runtime/hmr-client.ts][11]
-- indexeddb mode -> load the compatible compiled page revision from the user's IndexedDB or request compilation when needed
-- deleted or unknown route -> page not found
-# Assumptions [./src/pages/home/index.tsx][73]
+- %routes [./src/shared/routes.ts][17]
+  - For workspace page requests the server serves the application shell at the requested URL. Read the pathname in the browser without redirecting to the registry.
+  - / -> Home
+    - resolve Home through @PageRegistry without rebuilding the shell
+    - Match the pathname against the active workspace registry on initial load and navigation.
+    - indexeddb mode -> load a compatible compiled revision from the user's IndexedDB or request compilation when needed
+    - dynamically import the compiled page on navigation and render it with hot reload
+      - In filesystem mode request the compiled Home entry from /__page/home.
+      - Import the versioned module URL and verify that its default export is a React component.
+      - Ignore late module loads for a page that is no longer active.
+    - on the starter Home page show both links side by side
+      - Editor -> /editor
+      - Chat -> /chat
+  - /editor -> Source editor
+    - open the source editor outside the workspace page registry
+    - Serve the editor document directly, even when no workspace page is registered.
+  - /chat -> Agent chat
+    - open the full-page agent chat outside the workspace page registry
+    - Serve the chat document directly without loading a workspace page.
+  - any other path or deleted page -> Page not found
+    - do not fall back to Home
+    - Keep the requested URL and show Page not found in the shell when no workspace route matches.
+
+# Assumptions
 - Require the entry to export a default React component.
+- Treat the editor preview as an internal view of a workspace route. API and asset requests are outside page routing.
