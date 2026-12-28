@@ -1,68 +1,72 @@
-#Background [./src/frontend/agent/chat.tsx][172]
+#Background [./src/frontend/agent/chat.tsx][224]
 - Chat about the current workspace.
 - Execute permitted tools in the browser.
-- Check edits and request repairs.
+- Relay backend actions and return workspace results.
 
-# Agent chat [./src/frontend/agent/chat.tsx][172]
+# Agent chat [./src/frontend/agent/chat.tsx][224]
+- import agent/agent.human as @Service
 - import editor/frontend-editor.human as @Editor
 - open @AgentChat at /chat in development and deployed builds
 - operate on the current user's personal workspace only, without sharing or collaboration
 - use a full-page text conversation without a split view, embedded editor or preview
-@AgentChat [./src/frontend/agent/chat.tsx][172]
-- %transport [./src/frontend/agent/session.ts][14]
-  - send same-origin requests with conversation context and run state to the agent API
-  - Send the selected mode, operation, history, context, step count and repair count together. Pass the active cancellation signal to every continuation. [./src/frontend/agent/session.ts][107]
+@AgentChat [./src/frontend/agent/chat.tsx][224]
+- %transport [./src/frontend/agent/session.ts][31]
+  - send same-origin requests to @Service.Agent with the latest opaque state when available
+  - POST JSON to /__agent with the configured endpoint and model. Use same-origin cookies for authentication. Reuse the cancellation signal across continuations.
+  - on user submission send the message, selected mode, llms.txt, available project documentation and current home/ file tree
+  - Collect workspace inputs without constructing prompts, summarizing history or selecting the next operation.
   - wait for one complete JSON response without streaming or a streaming fallback
-  - validate the complete response before executing any tool calls and discard pending calls on error or cancellation
-  - browser validates mode and paths, executes tools through @Editor.EditorAPI and returns results with matching call IDs to resume the run
-  - preserve step and repair budgets across continuations and propagate cancellation to the backend and provider
-- %connection [./src/frontend/agent/chat.tsx][62]
+  - validate the complete response and retain the returned state in memory without interpreting or modifying it
+  - Check that the response carries either a final answer or one supported action with unique call IDs. Reject malformed responses before any workspace operation.
+  - execute only the requested browser action and return its results with matching call IDs and updated state until the backend finishes
+  - Echo the state unchanged with each result batch. Return tool failures under their original IDs. Never calculate budgets or initiate repairs locally.
+  - discard pending actions on error or cancellation and propagate cancellation to the backend
+  - Ignore late responses after Stop. Do not repeat or roll back committed edits. Keep the last completed conversation state for the next message.
+- %connection [./src/frontend/agent/chat.tsx][55]
   - configure the endpoint base URL, model ID and API key in /chat
   - request model discovery through the backend and allow manual model ID entry if discovery fails or is incomplete
-  - Use /__agent/models and keep manual entry available when discovery returns no usable models. [./src/frontend/agent/chat.tsx][86]
-  - persist these settings in browser localStorage and allow the user to clear them
-  - bind the key to its endpoint and require a new key when changing origins
-  - warn that scripts running on the same origin can read stored credentials
-  - send the key to the Wisp backend as a request credential over HTTPS in deployment
+  - Use /__agent/models independently of the active conversation. Keep manual entry available for empty results.
+  - persist only the provider base URL and model ID in localStorage and remove any legacy stored API key on load without submitting it
+  - send a newly entered key only to the same-origin backend when connecting or replacing credentials over HTTPS in deployment and clear the input after submission
+  - rely on the browser to send the encrypted HttpOnly cookie for model discovery and agent requests without adding a bearer header
+  - restore connection status from the backend after refresh without reading the cookie or retrieving the key
+  - require reconnection when the provider base URL changes or the backend reports unusable credentials
+  - disconnect -> ask the backend to clear the cookie and clear local connection settings
+  - warn that same-origin scripts can still initiate authenticated requests
+  - On startup rewrite legacy settings using only the endpoint and model fields before making requests. Never copy a saved key into the form or automatically migrate it to a cookie.
+  - POST connect, status and disconnect actions to /__agent/credentials. Keep the new key only in the connection form until submission and clear it even on failure.
+  - Connect before requesting model discovery. A connected status means a credential is available for the endpoint, not that the provider has verified the key.
+  - Check status on reload and when the endpoint changes. Changing only the model keeps the connection. Ignore stale responses for a previous endpoint.
+  - On a reconnect error stop the run, discard pending calls and prompt for a fresh key. Never automatically replay an edit after reconnecting.
+  - If disconnect fails, report that the cookie may remain active and offer a retry. Clearing local settings alone cannot clear an HttpOnly cookie.
 - keep one conversation in memory and discard it on reload or page close
-- automatically include llms.txt, available project documentation and the current home/ file tree as context
-- automatically summarize older messages as the model context limit approaches, preserving decisions, pending work and recent messages
 - show a waiting indicator during each request and render complete Markdown answers with syntax-highlighted code blocks
 - show tool calls and text results in collapsible sections with affected file names and edit diffs
 - Enter sends, Shift+Enter inserts a newline and Escape stops the active request
 - provide a Stop button to cancel the active request and prevent further tool calls
-- show cumulative input and output tokens and estimated cost for the temporary conversation
-- include repair attempts in usage totals and mark missing usage or pricing as unavailable
-- use available pricing data without manual price configuration
-- use source text and compiler diagnostics only for verification
-- exclude screenshots, image input and rendered DOM inspection
+- display backend-reported conversation token totals, estimated cost and unavailable values without manual price configuration
 - keep credentials out of prompts, tool results, logs and workspace files
-- %modes [./src/frontend/agent/chat.tsx][175]
+- %modes [./src/frontend/agent/chat.tsx][229]
   - start each session in Build mode
   - Ask -> inspect sources and answer questions without modifying files
   - Plan -> inspect sources and propose implementation steps without modifying files
   - Build -> edit Home and verify compilation
   - switching modes preserves conversation context
-- %run [./src/frontend/agent/session.ts][73]
+- %run [./src/frontend/agent/session.ts][92]
   - expose typed tools backed by the existing @Editor.EditorAPI in the browser
   - sandbox all file tools to the active page folder, currently home/ only
   - validate every path including rename destinations before execution
   - inspect relevant files and search source within the sandbox
   - respect workspace restrictions including protection of home/index.tsx
   - expose mutation tools only in Build mode
-  - allow six regular tool steps per request and a separate budget of three compilation repair attempts
-  - allow repairs even when the sixth regular step causes a compilation error
-  - stop on cancellation or completion and report unfinished work when a budget runs out
-- %build [./src/frontend/agent/session.ts][126]
-  - automatically apply edits without prompting for diff approval
-  - submit related edits together through applyChanges on @Editor.EditorAPI
-  - use normal workspace persistence without creating checkpoints
-  - check compilation diagnostics after each applied batch
-  - Match diagnostics to the saved sourceRevision before offering a repair. Include the current source and errors in the repair request. [./src/frontend/agent/session.ts][53]
-  - compilation errors -> automatically attempt up to three repairs per request after the initial edit
-  - stop repairs as soon as compilation succeeds
-  - third repair still fails -> stop and report remaining diagnostics with file paths and line numbers
-# Assumptions [./src/frontend/agent/chat.tsx][172]
-- Count a response with multiple tool calls as one regular step. Diagnostic checks do not consume steps.
-- Summarize at 80 percent of a known context limit. With an unknown limit, retry once after a context-length error.
-- Keep the selected mode fixed during an active run.
+  - Check the entire action against the selected mode and workspace restrictions before execution. Reject invalid batches without applying any part.
+  - apply each backend-requested edit batch automatically through applyChanges on @Editor.EditorAPI without diff approval or checkpoints
+  - use normal workspace persistence and return the saved source revision
+  - on request return source text and compiler diagnostics for the requested revision or report a revision mismatch
+  - Read diagnostics through the editor and match sourceRevision before returning a terminal compilation result. Report unavailable results without deciding whether to retry compilation.
+
+# Assumptions
+- Disable mode changes during an active run.
+- Keep a separate in-memory copy of the last completed conversation state for recovery after cancellation or transport failure.
+- Keep the endpoint and model during legacy key removal and show a one-time reconnection prompt when no usable cookie exists.
+- Use a single active provider connection shared by tabs on the same host.
