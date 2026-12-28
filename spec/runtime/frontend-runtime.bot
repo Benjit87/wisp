@@ -5,7 +5,7 @@
 # Application shell [./src/frontend/main.tsx][11] [./src/frontend/main.tsx][16]
 - load @ApplicationShell once and reuse across page navigation and updates
 @ApplicationShell [./src/frontend/main.tsx][11] [./src/frontend/main.tsx][16]
-- core.js contains the browser entry point defined in src/frontend/main.tsx
+- core.js contains the browser entry point for the application shell
 - private personal application without authentication
 - use browser-local storage and bring-your-own-key AI
 - mount the application router and register WebMCP when the shell starts

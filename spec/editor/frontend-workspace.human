@@ -64,7 +64,7 @@
 - %resetHome
   - after confirmation request a Home reset from storage and refresh the workspace on success
 @FilesystemWorkspace
-- implement @EditorWorkspace through the Node backend with src/pages/home/ as the editable directory
+- implement @EditorWorkspace through the Node backend with edits limited to the home/ workspace directory
 - request disk reads through the filesystem API and listen for external change notifications
 - fetch the current workspace from /__filesystem-files and submit ordered changes with the expected snapshot to /__filesystem-batch
 - conflict -> report affected paths and block further saves to those files until resolved

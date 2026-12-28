@@ -6,7 +6,7 @@
 # Shared libraries
 - use @LibraryRegistry to select the npm packages bundled into core.js
 @LibraryRegistry
-- declare the library registry in a standalone src/shared/library.ts file
+- declare the library registry in a standalone module that the build reads to generate the compiler manifest
 - explicit list of npm package import specifiers available to pages
 - npm install installs the registered packages before building the shell
 - generate a namespace for every registered package independently of current page imports

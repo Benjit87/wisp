@@ -7,9 +7,9 @@
 - import storage/common.human as @Storage
 - use @FileSystemSourceProvider for disk access in filesystem mode
 @FileSystemSourceProvider
-- implement @Storage.SourceProvider on the Node backend using src/pages/ as the source root
+- implement @Storage.SourceProvider on the Node backend using the workspace source root
 - read files from disk and use chokidar to report creation, update and deletion until unsubscribed
 - keep write operations outside the compiler read interface
-- validate paths on the server and reject any operation that escapes the editable directory src/pages/home/
+- validate paths on the server and reject any operation that escapes the home/ workspace directory
 - check for conflicting disk changes before writing and never silently overwrite a conflict
 - conflict -> reject the batch and report the conflict to the workspace

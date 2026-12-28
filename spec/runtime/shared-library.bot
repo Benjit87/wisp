@@ -6,7 +6,7 @@
 # Shared libraries [./src/shared/library.ts][2] [./scripts/build-libraries.mjs][19] [./src/backend/compiler/module-registry.ts][30]
 - use @LibraryRegistry to select the npm packages bundled into core.js
 @LibraryRegistry [./src/shared/library.ts][2] [./scripts/build-libraries.mjs][19] [./src/backend/compiler/module-registry.ts][30]
-- declare the library registry in a standalone src/shared/library.ts file
+- declare the library registry in a standalone module that the build reads to generate the compiler manifest
 - explicit list of npm package import specifiers available to pages
 - npm install installs the registered packages before building the shell
 - generate a namespace for every registered package independently of current page imports
@@ -15,7 +15,7 @@
 - support normal named, default and namespace imports from registered libraries in page source
 - resolve each library import to the matching namespace exported by core.js
 - package library type declarations with the editor build
-- Write the registered declarations to dist/editor/library-types.json for the editor build. [./scripts/build-libraries.mjs][56]
+- Write the registered declarations to library-types.json for the editor build. [./scripts/build-libraries.mjs][56]
 - unsupported package or export -> compilation diagnostic
 - adding or upgrading a library -> npm install + rebuild the shell + restart application
 # Assumptions [./src/shared/library.ts][2] [./scripts/build-libraries.mjs][19] [./src/backend/compiler/module-registry.ts][30]

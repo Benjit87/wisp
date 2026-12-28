@@ -8,7 +8,7 @@
 - load each hot-reloadable @Page on demand through @Router using native ES modules
 - @Shell.ApplicationShell supplies shared APIs and runtime dependencies
 @Page [./src/pages/home/index.tsx][73]
-- source under src/pages/home/ with index.tsx as the required entry point
+- use home/index.tsx as the required workspace entry for Home
 - may contain local components, hooks, styles and utilities
 - may import only the shared APIs and libraries exposed by the shell and modules within the page
 - use the same React instance as the shell
@@ -24,7 +24,7 @@
 - Resolve the preview path against the same Home route as the main window. Ignore entries from other source modes. [./src/frontend/router.tsx][19]
 @Router [./src/frontend/router.tsx][11]
 - use @PageRegistry to resolve page routes dynamically without rebuilding the shell
-- route / renders the hot-reloadable page at src/pages/home/index.tsx
+- route / renders the hot-reloadable Home page
 - route /editor opens the source editor
 - provide a link to /editor from the starter Home page
 - provide a Chat link to /chat alongside the editor link on the starter Home page

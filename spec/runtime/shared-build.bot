@@ -10,8 +10,8 @@
 - import runtime/shared-library.human as @Libraries
 - use @ShellBuild to generate and serve core.js
 @ShellBuild [./scripts/build-core.mjs][10] [./src/backend/site.ts][17]
-- npm run build uses esbuild build() to emit @ShellBundle as a single browser ES module at dist/core.js without code splitting
-- Bundle as ESM with splitting disabled. Write dist/core.js and the generated library manifest in the same build. [./scripts/build-core.mjs][10]
+- npm run build uses esbuild build() to emit @ShellBundle as a single browser ES module named core.js without code splitting
+- Bundle as ESM with splitting disabled. Write core.js and the generated library manifest in the same build. [./scripts/build-core.mjs][10]
 - serve core.js directly from build output at a stable URL for the lifetime of the build
 - Derive the URL version from the built content. Fail startup with build instructions if the artifact is missing. [./src/backend/site.ts][10]
 - cache the bundle across navigation and page updates
@@ -19,13 +19,13 @@
 - adding or upgrading a registered npm dependency requires a rebuild
 - editing a hot-reloadable page does not require a rebuild
 @ShellBundle [./scripts/build-core.mjs][8] [./scripts/build-core.mjs][10]
-- bundle @Shell.ApplicationShell from src/frontend/main.tsx into core.js
+- bundle @Shell.ApplicationShell into core.js
 - include the application shell, router, shared components and hooks
 - include React, React DOM, react/jsx-runtime, react/jsx-dev-runtime and React Fast Refresh
 - include the browser runtime for loading page revisions and applying hot updates
 - include the editor API, browser tool dispatcher and WebMCP registration
 - bundle every package registered in @Libraries.LibraryRegistry even when no page imports it
-- Generate one export namespace per registry entry and write the same mappings to dist/libraries.json. [./scripts/build-core.mjs][22]
+- Generate one export namespace per registry entry and write the same mappings to libraries.json. [./scripts/build-core.mjs][22]
 - %exports [./src/frontend/main.tsx][11] [./src/frontend/main.tsx][12] [./src/frontend/main.tsx][13] [./src/frontend/main.tsx][14] [./scripts/build-core.mjs][8]
   - expose React, ReactDOM, ReactDOMClient, JSX, JSXDev and Refresh as named ES module exports
   - export Button, editorAPI, editorTools, executeEditorTool and dispatchEditorToolMessage by name
@@ -33,7 +33,7 @@
   - Use the generated namespace in shared module wrappers so importing a package does not initialize a second instance. [./src/backend/site.ts][20]
 - %exclusions [./scripts/build-core.mjs][24] [./scripts/build-core.mjs][52]
   - build the Monaco editor UI, editor workers, chat UI and module service worker as separate assets
-  - never import or bundle hot-reloadable sources under src/pages/
+  - never import or bundle hot-reloadable page sources
   - exclude backend services and build tools from core.js
 # Assumptions [./scripts/build-core.mjs][10] [./src/backend/site.ts][17]
 - Refresh the server and browser after rebuilding the shell so both use the same manifest and version.
