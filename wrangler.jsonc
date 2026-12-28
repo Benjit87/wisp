@@ -14,7 +14,7 @@
       "/__compile-page"
     ]
   },
-  "main": "./src/hmr/handler.ts",
+  "main": "./src/backend/worker.ts",
   "compatibility_flags": [
     "nodejs_compat", "global_fetch_strictly_public"
   ]

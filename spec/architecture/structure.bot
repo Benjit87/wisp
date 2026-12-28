@@ -1,0 +1,99 @@
+#Background [./scripts/check-boundaries.mjs][6]
+- Map each service to its source folder.
+- Keep editable pages separate from the application shell.
+- Define which parts of the application may import each other.
+
+# Imports
+- import runtime/frontend-runtime.human as @Runtime
+- import runtime/shared-build.human as @Build
+- import runtime/shared-library.human as @Library
+- import pages/frontend-router.human as @Pages
+- import pages/registry.human as @Registry
+- import editor/frontend-editor.human as @Editor
+- import editor/frontend-workspace.human as @Workspace
+- import agent/frontend-agent.human as @Chat
+- import agent/agent.human as @Agent
+- import storage/frontend-indexeddb.human as @DB
+- import storage/common.human as @Storage
+- import storage/file.human as @File
+- import storage/snapshot.human as @Snapshot
+- import storage/shared-contracts.human as @Contracts
+- import hmr/frontend-hmr.human as @Reload
+- import hmr/hmr.human as @Compiler
+- import deployment/static-build.human as @Deployment
+- import deployment/frontend-fallback.human as @Fallback
+
+# Frontend [./src/frontend/main.tsx][16] [./src/frontend/router.tsx][11]
+- src/frontend/
+  - main.tsx starts @Runtime.ApplicationShell
+  - router.tsx implements @Pages.Router
+  - router.tsx maintains the browser view of @Pages.PageRegistry
+  - router.tsx handles @Fallback.FrontendFallback
+  - components/ contains reusable browser components
+- src/frontend/editor/
+  - editor.ts starts @Editor.Editor
+  - editor-api.ts exposes @Editor.EditorAPI
+  - editor-tools.ts dispatches tool calls in the browser
+  - workspace.ts defines @Workspace.EditorWorkspace
+  - workspace.ts implements @Workspace.BrowserWorkspace
+  - workspace.ts implements the browser client @Workspace.FilesystemWorkspace
+  - Keep disk access behind the filesystem API. The browser retrieves snapshots and submits changes over HTTP. [./src/frontend/editor/workspace.ts][160]
+- src/frontend/agent/
+  - chat.tsx starts @Chat.AgentChat
+  - session.ts manages conversations and tool calls
+- src/frontend/webmcp/
+  - service.ts registers @Editor.WebMCP
+- src/frontend/runtime/
+  - local-storage.ts implements @DB.IndexedDBStorage
+  - local-compiler.ts requests compilation and tracks revisions
+  - hmr-client.ts and refresh.ts support @Reload.HotReload
+  - module-worker.ts is the service worker entry point
+
+# Backend [./src/backend/server.ts][87] [./src/backend/worker.ts][7]
+- src/backend/
+  - server.ts starts the Node server and publishes @Registry.FilesystemPageRegistry
+  - worker.ts handles Cloudflare requests
+  - site.ts and static.ts serve the assets produced by @Deployment.StaticBuild
+- src/backend/api/ handles HTTP requests for compilation, health checks and agent operations
+- src/backend/agent/ runs @Agent.Agent and connects to AI providers
+- src/backend/compiler/ implements compilation for @Compiler.ModuleServer
+- Compile each submitted page snapshot in a fresh compiler instance. Reuse the filesystem compiler across disk changes. [./src/backend/compiler/workspaces.ts][6]
+- src/backend/storage/
+  - common.ts defines @Storage.SourceProvider
+  - file.ts implements @File.FileSystemSourceProvider
+  - snapshot.ts implements @Snapshot.SnapshotSourceProvider
+
+# Shared [./src/shared/source-operations.ts][3] [./src/shared/library.ts][2]
+- src/shared/
+  - library.ts declares @Library.LibraryRegistry
+  - routes.ts defines the Home route discovery rules used by both runtimes
+  - page-source.ts defines workspace paths and protects the Home entry
+  - diagnostics.ts defines compilation status and errors
+  - source-operations.ts defines @Contracts.$SourceSnapshot
+  - source-operations.ts defines and validates @Contracts.$FileOperation
+  - source-operations.ts defines @Contracts.$SourceChange
+- src/shared/agent/ contains agent messages and tool schemas
+
+# Editable pages [./src/pages/home/index.tsx][73]
+- src/pages/ is the filesystem source root
+- src/pages/home/ maps to home/ in the workspace
+- src/pages/home/index.tsx is the required entry for @Pages.Page
+- load editable sources through the page compiler and keep them out of the shell bundle
+
+# Build [./scripts/build-core.mjs][10] [./scripts/build-static.ts][24]
+- scripts/build-core.mjs runs @Build.ShellBuild
+  - build main.tsx, editor/editor.ts, agent/chat.tsx and runtime/module-worker.ts as separate entry points under src/frontend/
+  - emit @Build.ShellBundle as dist/core.js
+  - write the library manifest to dist/libraries.json
+- scripts/build-libraries.mjs generates library mappings and editor declarations
+- Generate the editor declarations at dist/editor/library-types.json. [./scripts/build-libraries.mjs][56]
+- scripts/build-static.ts packages @Deployment.StaticBuild in dist/static/
+  - copy the shell bundle unchanged to dist/static/core.js
+
+# Dependency rules [./scripts/check-boundaries.mjs][6]
+- Frontend and backend code may import shared code.
+- Frontend and backend code must never import each other.
+- Shared code must never import either runtime.
+- Keep editor tool execution in the browser and AI provider calls on the server.
+- Run scripts/check-boundaries.mjs during npm run check.
+- Resolve static imports, re-exports and literal dynamic imports. Fail the check when a source file crosses a forbidden boundary. [./scripts/check-boundaries.mjs][21]

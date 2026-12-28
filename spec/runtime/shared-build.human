@@ -1,0 +1,33 @@
+#Background
+- The Node.js build produces core.js and libraries.json.
+- The browser runs core.js once and reuses it across page updates.
+- The backend HMR compiler reads libraries.json and built-in export mappings.
+- It validates and rewrites page imports without executing core.js.
+- Shared modules let updated pages reuse the libraries bundled in core.js.
+
+# Shell build
+- import runtime/frontend-runtime.human as @Shell
+- import runtime/shared-library.human as @Libraries
+- use @ShellBuild to generate and serve core.js
+@ShellBuild
+- npm run build uses esbuild build() to emit @ShellBundle as a single browser ES module named core.js without code splitting
+- serve core.js directly from build output at a stable URL for the lifetime of the build
+- cache the bundle across navigation and page updates
+- rebuild when the application shell, its exports or bundled dependencies change
+- adding or upgrading a registered npm dependency requires a rebuild
+- editing a hot-reloadable page does not require a rebuild
+@ShellBundle
+- bundle @Shell.ApplicationShell into core.js
+- include the application shell, router, shared components and hooks
+- include React, React DOM, react/jsx-runtime, react/jsx-dev-runtime and React Fast Refresh
+- include the browser runtime for loading page revisions and applying hot updates
+- include the editor API, browser tool dispatcher and WebMCP registration
+- bundle every package registered in @Libraries.LibraryRegistry even when no page imports it
+- %exports
+  - expose React, ReactDOM, ReactDOMClient, JSX, JSXDev and Refresh as named ES module exports
+  - export Button, editorAPI, editorTools, executeEditorTool and dispatchEditorToolMessage by name
+  - export each registered library under its generated namespace so pages reuse the bundled instance
+- %exclusions
+  - build the Monaco editor UI, editor workers, chat UI and module service worker as separate assets
+  - never import or bundle hot-reloadable page sources
+  - exclude backend services and build tools from core.js

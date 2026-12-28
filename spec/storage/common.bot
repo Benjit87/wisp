@@ -1,0 +1,26 @@
+#Background [./src/backend/storage/common.ts][3]
+- Select the active source mode.
+- Give the compiler one interface for disk and snapshot reads.
+
+# Source providers [./src/backend/storage/common.ts][3]
+- import storage/shared-contracts.human as @Contracts
+- expose @SourceProvider to the compiler for read-only source access
+- select indexeddb or filesystem through WISP_SOURCE_PROVIDER at startup, default to indexeddb and restart to change modes
+@SourceProvider [./src/backend/storage/common.ts][3]
+- export the TypeScript interface SourceProvider for filesystem and immutable snapshot reads
+- use workspace-relative paths and reject absolute paths and traversal outside the source root
+- Reject absolute paths, backslashes, empty file path segments and traversal. Allow the empty directory selector for root listings. [./src/backend/storage/common.ts][10]
+- %readFile [./src/backend/storage/common.ts][4]
+  - readFile(file: string): Promise<string>
+  - return the complete source text or reject if the file is missing
+- %listFiles [./src/backend/storage/common.ts][5]
+  - listFiles(directory: string): Promise<string[]>
+  - list workspace-relative file paths recursively under the directory, with an empty directory name selecting the source root
+- %exists [./src/backend/storage/common.ts][6]
+  - exists(file: string): Promise<boolean>
+  - return whether the requested source file exists
+- %watch [./src/backend/storage/common.ts][7]
+  - watch(listener: (changes: SourceChange[]) => void): () => void
+  - deliver batches of @Contracts.$SourceChange events for live sources and return a function that stops delivery
+  - Forward creation, update and deletion events with workspace-relative paths. Stop the underlying watcher on unsubscribe. [./src/backend/storage/file.ts][155]
+  - immutable sources emit no events and return a no-op unsubscribe function

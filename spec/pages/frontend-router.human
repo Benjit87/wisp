@@ -1,0 +1,33 @@
+#Background
+- Discover Home and map it to /.
+- Load the compiled page on demand.
+- Link Home to the editor and chat.
+
+# Browser pages
+- import runtime/frontend-runtime.human as @Shell
+- load each hot-reloadable @Page on demand through @Router using native ES modules
+- @Shell.ApplicationShell supplies shared APIs and runtime dependencies
+@Page
+- use home/index.tsx as the required workspace entry for Home
+- may contain local components, hooks, styles and utilities
+- may import only the shared APIs and libraries exposed by the shell and modules within the page
+- use the same React instance as the shell
+@PageRegistry
+- expose only the fixed home page and root route /
+- discover Home using home/index.tsx
+- indexeddb mode -> read the user's local IndexedDB source entries directly
+- filesystem mode -> receive the page registry from the server
+- home -> route /
+- source initialization and changes -> update the registry through local or backend notifications
+- keep the registry scoped to the selected source workspace
+- use the same registry for the editor preview and routing
+@Router
+- use @PageRegistry to resolve page routes dynamically without rebuilding the shell
+- route / renders the hot-reloadable Home page
+- route /editor opens the source editor
+- provide a link to /editor from the starter Home page
+- provide a Chat link to /chat alongside the editor link on the starter Home page
+- other application page routes are unavailable
+- dynamically import the registered page on navigation
+- indexeddb mode -> load the compatible compiled page revision from the user's IndexedDB or request compilation when needed
+- deleted or unknown route -> page not found

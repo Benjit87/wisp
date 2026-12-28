@@ -1,0 +1,16 @@
+#Background
+- Package the site for the selected storage mode.
+- Serve it through Node or Cloudflare Workers.
+
+# Static build and serving
+- import runtime/shared-build.human as @Build
+- use @StaticBuild to package the site for the selected source mode
+@StaticBuild
+- npm run build:static copies @Build.ShellBundle unchanged into the published site in either source mode
+- package app, editor and chat HTML, shared modules, editor assets and llms.txt alongside core.js
+- include the module worker in IndexedDB mode and export fixed configuration and workspace templates when known at build time
+- npm run build:static captures all Home sources including uncommitted changes as /__workspace-template in IndexedDB mode
+- serve /editor from editor HTML and fall back to app HTML for page routes
+- Node and Cloudflare Workers share a same-origin handler for /__health and /__compile-page
+- filesystem mode requires Node checkout access and WebSocket HMR
+- Cloudflare Workers serve static assets and handle /__health and /__compile-page for IndexedDB mode

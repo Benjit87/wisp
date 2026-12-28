@@ -1,0 +1,11 @@
+#Background
+- Check backend availability.
+- Keep published Home available offline.
+
+# Frontend fallback
+- use @FrontendFallback when loading the published site
+@FrontendFallback
+- IndexedDB mode keeps edits in the browser and sends source snapshots to /__compile-page
+- check /__health for the active mode and shell version
+- show precompiled Home with a notice when the backend is unavailable and retry every 15 seconds
+- resume live loading when the backend matches the published build
