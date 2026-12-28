@@ -268,3 +268,19 @@ dialog p {
     gap: 6px;
   }
 }
+header:has(.minimize) {
+  padding: 10px 12px;
+  gap: 8px;
+}
+header:has(.minimize) .brand {
+  white-space: nowrap;
+  font-size: 15px;
+  gap: 5px;
+}
+.minimize {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 20px;
+}

@@ -3,13 +3,17 @@
 - Share React and shell APIs across page updates.
 
 # Application shell
+- import agent/frontend-agent.human as @Chat
 - load @ApplicationShell once and reuse across page navigation and updates
 @ApplicationShell
 - core.js contains the browser entry point for the application shell
 - private personal application without authentication
 - use browser-local storage and bring-your-own-key AI
 - mount the application router and register WebMCP when the shell starts
-- expose Home and the editor through the application shell and open chat separately
+- expose Home and the editor through the application shell
+- mount @Chat.AgentChat as an overlay on editable workspace pages
+- keep the overlay mounted across page hot reloads
+- exclude the editor and its preview from the overlay
 - frontend imports core.js via its URL and keeps the same module instance across page navigation and hot reloads
 - pages reuse the React instance, JSX runtimes, shared APIs and registered libraries exported by core.js
 - load compiled page modules dynamically through the router

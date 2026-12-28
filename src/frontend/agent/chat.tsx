@@ -9,6 +9,7 @@ import { credential, Reconnect, post, run, type Item } from './session';
 import type { Mode, Model, Settings } from '../../shared/agent/protocol';
 
 import { loadConnection, store, initial } from './settings';
+const overlay = window.parent !== window && new URLSearchParams(location.search).has('overlay');
 const startup = loadConnection();
 
 function Markdown({ text }: { text: string }) {
@@ -239,6 +240,17 @@ function Chat() {
   const busy = !!status;
   const add = (item: Item) => set((prev) => [...prev, item]);
   useEffect(() => {
+    if (!overlay) return;
+    const focus = (event: MessageEvent) => {
+      if (event.origin === location.origin && event.source === window.parent && event.data === 'wisp:focus-chat') {
+        field.current?.focus();
+        if (thread.current) thread.current.scrollTop = thread.current.scrollHeight;
+      }
+    };
+    window.addEventListener('message', focus);
+    return () => window.removeEventListener('message', focus);
+  }, []);
+  useEffect(() => {
     const escape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') controller.current?.abort();
     };
@@ -299,7 +311,7 @@ function Chat() {
     } finally {
       controller.current = null;
       show('');
-      field.current?.focus();
+      if (!overlay || document.hasFocus()) field.current?.focus();
     }
   }
   return (
@@ -312,6 +324,12 @@ function Chat() {
         <button className="model" disabled={busy} onClick={() => toggle(true)}>
           {(connected && settings.model) || 'Connect model'} ⌄
         </button>
+        {overlay && (
+          <button type="button" className="minimize" aria-label="Minimize chat"
+            onClick={() => window.parent.postMessage('wisp:minimize-chat', location.origin)}>
+            −
+          </button>
+        )}
       </header>
       <main ref={thread}>
         {!items.length ? (

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { ChatOverlay } from './agent/overlay';
 import { connectHMR, loadPage, type PageUpdate } from './runtime/hmr-client';
 
 import { HOME_PAGE } from '../shared/page-source';
@@ -149,6 +150,7 @@ export function App() {
       No backend connection. Showing the published page. Live edits are unavailable.
     </aside>}
     <main>{pageName && page ? <page.Component key={page.revision} /> : pageName !== null ? <p>Loading page…</p> : <p>Page not found</p>}</main>
+    {pageName && registry?.some(page => page.route === path) && <ChatOverlay />}
     {error && <pre role="alert" style={{ position: 'fixed', inset: 'auto 0 0', margin: 0, padding: 20, color: '#fff', background: '#901d25', whiteSpace: 'pre-wrap' }}>{error}</pre>}
   </>;
 }
