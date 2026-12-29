@@ -1,0 +1,10 @@
+# Shared browser navigation
+- import pages/registry.human as @Registry
+- load editable pages on demand through @Router using native ES modules
+@Router
+- use only the route table supplied by the entry point for direct loads and client navigation
+- resolve editable page targets through @Registry.PageRegistry without rebuilding the shell
+- dynamically import the active revision through the supplied module loader and render it with hot reload
+- show links only for registered routes on starter Home
+- open the editor and full-page chat outside the workspace page registry
+- unknown route or missing page -> Page not found without falling back to Home

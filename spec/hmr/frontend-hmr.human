@@ -10,10 +10,7 @@
 @HotReload
 - use React Fast Refresh for compatible state preservation
 - update affected modules of the active page without rebuilding the shell or refreshing the browser
-- indexeddb mode
-  - reuse compatible compiled revisions from browser storage
-  - serve compiled modules from IndexedDB through browser-local versioned module URLs using a Service Worker
-  - trigger hot reload from successful local compiled module revisions
+- self-hosted -> apply only authorized module updates for the active workspace revision
 - filesystem mode -> receive updated module URLs over the development server WebSocket
 - ignore compilation responses superseded by newer source edits or page deletion
 - compilation failure -> keep the last working page + display error overlay with file, line and message

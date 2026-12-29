@@ -6,3 +6,5 @@ wrangler.json
 wrangler.toml
 .dev.vars
 .dev.vars.*
+
+wisp.sqlite*

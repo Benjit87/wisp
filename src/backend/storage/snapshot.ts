@@ -1,4 +1,4 @@
-import { HOME_PAGE } from '../../shared/page-source';
+import { HOME_PAGE } from '../../shared/pages/page';
 import type { SourceSnapshot } from '../../shared/source-operations';
 import { normalizeSourcePath, type SourceProvider } from './common';
 

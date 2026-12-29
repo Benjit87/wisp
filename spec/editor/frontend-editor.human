@@ -9,7 +9,7 @@
 - use @Editor to edit page source files in @Workspace.EditorWorkspace and preview changes through @HMR.HotReload
 @Editor
 - use Monaco Editor for TypeScript, JSX, JavaScript and CSS source editing
-- use the source mode configured by the application
+- use the workspace supplied by the application
 - use @EditorAPI for source file operations and compilation diagnostics
 - list workspace files and open selected files from the active source
 - list and edit files within home/ only
@@ -18,14 +18,10 @@
 - protect home/index.tsx from deletion or renaming while allowing source edits
 - support TypeScript syntax highlighting, autocomplete and diagnostics
 - load registered library types for autocomplete and diagnostics
-- save source changes automatically through the workspace's active source mode
+- save source changes automatically through the active workspace
 - debounce compilation requests while typing
 - display the live page preview and compilation diagnostics
-- provide a link to / to open the personal Home page
-- show a Reset Home button in IndexedDB mode only
-- confirm before replacing all browser home/ sources with the deployed build snapshot and explain that browser-only files will be removed
-- cancel or failure to load the snapshot -> keep current files and edits
-- successful reset -> refresh the file list, open home/index.tsx and update the preview when compilation is available
+- provide a link to / to open the workspace Home page
 @EditorAPI
 - shared asynchronous source editing interface for the editor UI, application code and AI agents
 - use the active @Workspace.EditorWorkspace as the source of truth
@@ -64,7 +60,7 @@
   - expose the same methods as named agent tools with typed argument and result schemas
   - agent sends a tool call with method name, arguments and request ID
   - execute the tool call in the user's browser through EditorAPI and return the result with the same request ID
-  - backend agents receive results through a browser tool-call bridge; source operations remain browser-owned in IndexedDB mode
+  - backend agents receive results through a browser tool-call bridge through the active workspace
 @WebMCP
 - run as a frontend service on Home and the editor
 - %register
@@ -76,5 +72,5 @@
   - validate tool arguments and invoke the corresponding @EditorAPI method through the editor tool dispatcher
   - return the structured EditorAPI result to the agent
 - use the active browser workspace and preserve EditorAPI persistence, compilation and HMR behavior
-- support browser-local IndexedDB and filesystem source modes
+- respect the active workspace permissions
 - continue normal application operation when WebMCP is unavailable

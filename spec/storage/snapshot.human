@@ -10,7 +10,7 @@
 @SnapshotSourceProvider
 - implement @Storage.SourceProvider over an immutable in-memory copy of one page's @Contracts.$SourceSnapshot
 - validate workspace-relative paths and string contents and reject files outside the requested page
-- serve reads, listings and existence checks exclusively from the snapshot without filesystem or IndexedDB access
+- serve reads, listings and existence checks exclusively from the snapshot without accessing the original storage
 - watch emits no events and returns a no-op unsubscribe function
 - create one instance per compilation request or static build and release it when compilation finishes
 - never persist submitted source files or maintain a backend browser workspace

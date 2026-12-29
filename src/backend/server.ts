@@ -1,5 +1,5 @@
-import { discoverPageRoutes, isPageName } from '../shared/routes';
-import { assertHomeFile, isHomeSource } from '../shared/page-source';
+import { discoverPageRoutes, isPageName } from '../shared/pages/registry';
+import { assertHomeFile, isHomeSource } from '../shared/pages/page';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -13,7 +13,7 @@ import { EditorOperationError, type SourceSnapshot, type SourceChange } from '..
 import { Readable } from 'node:stream';
 import { agentResponse, isAgentRoute } from './api/agent';
 import { providerFetch } from './agent/node-fetch';
-import { chatHTML, sourceMode, filesystemMode, coreVersion, coreCode, coreURL, sharedCode, html, editorHTML, workspaceTemplate } from './site';
+import { routes, output, chatHTML, sourceMode, filesystemMode, coreVersion, coreCode, coreURL, sharedCode, html, editorHTML, workspaceTemplate } from './site';
 
 const filesystem = filesystemMode ? new FileSystemSourceProvider() : undefined;
 const compiler = filesystem ? new ModuleCompiler(filesystem) : undefined;
@@ -84,6 +84,8 @@ async function filesystemRegistry() {
 }
 if (filesystemMode) await Promise.all((await filesystemRegistry()).pages.map(page => compile(page.name)));
 
+const agentSecret = process.env.WISP_AGENT_SECRET || crypto.randomUUID();
+const privateApp = sourceMode === 'database' ? (await import('./workspace/hosted')).hosted(agentSecret) : undefined;
 const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? '/', 'http://localhost');
   const send = (status: number, content: string, type = 'text/javascript', immutable = false) => {
@@ -99,7 +101,19 @@ const server = createServer(async (request, response) => {
     }
   }
   response.setHeader('Link', '</llms.txt>; rel="describedby"; type="text/markdown"');
-  if (url.pathname === '/chat') return send(200, chatHTML, 'text/html');
+  let requestSecret = agentSecret;
+  if (privateApp && !['/__health','/core.js'].includes(url.pathname) && !url.pathname.startsWith('/editor-assets/') && !url.pathname.startsWith('/__shared/')) {
+    try {
+      const key = await privateApp(request,response,url.pathname);
+      if (!key) return;
+      requestSecret = key;
+    } catch {
+      if (!response.headersSent) send(400,JSON.stringify({error:'Request rejected'}),'application/json');
+      else response.end();
+      return;
+    }
+  }
+  if (url.pathname === routes.chat) return send(200, chatHTML, 'text/html');
   if (isAgentRoute(url.pathname)) {
     const controller = new AbortController();
     response.on('close', () => controller.abort());
@@ -110,7 +124,7 @@ const server = createServer(async (request, response) => {
         body: request.method === 'POST' ? Readable.toWeb(request) as ReadableStream : undefined,
       };
       const origin = process.env.WISP_PUBLIC_ORIGIN || 'http://' + request.headers.host;
-      const result = await agentResponse(new Request(new URL(url.pathname, origin), init), providerFetch, agentSecret);
+      const result = await agentResponse(new Request(new URL(url.pathname, origin), init), providerFetch, requestSecret);
       response.writeHead(result.status, Object.fromEntries(result.headers));
       response.end(await result.text());
     } catch {
@@ -119,14 +133,14 @@ const server = createServer(async (request, response) => {
     }
     return;
   }
-  if (url.pathname === '/editor') {
+  if (url.pathname === routes.editor) {
     return send(200, editorHTML, 'text/html');
   }
   if (url.pathname.startsWith('/editor-assets/')) {
     const asset = url.pathname.slice('/editor-assets/'.length);
     if (!/^[a-zA-Z0-9_./-]+$/.test(asset) || asset.split('/').includes('..')) return send(404, 'Not found');
     try {
-      const contents = await readFile(path.join('dist/editor', asset));
+      const contents = await readFile(path.join(output, 'editor', asset));
       response.writeHead(200, { 'Content-Type': asset.endsWith('.json') ? 'application/json' : asset.endsWith('.css') ? 'text/css' : asset.endsWith('.woff2') ? 'font/woff2' : asset.endsWith('.ttf') ? 'font/ttf' : 'text/javascript', 'Cache-Control': 'no-store' });
       return response.end(contents);
     } catch { return send(404, 'Missing editor asset'); }
@@ -201,7 +215,7 @@ const server = createServer(async (request, response) => {
     return send(200, JSON.stringify(sources), 'application/json');
   }
   if (url.pathname === '/wisp-module-worker.js' && !filesystemMode) {
-    return send(200, await readFile('dist/module-worker.js', 'utf8'));
+    return send(200, await readFile(output + '/module-worker.js', 'utf8'));
   }
   if (url.pathname.startsWith('/__workspace-') || url.pathname.startsWith('/__local-modules/') || url.pathname === '/wisp-module-worker.js') return send(404, 'Source mode unavailable');
   if (url.pathname === '/core.js') {
@@ -253,7 +267,6 @@ filesystem?.watch(changes => {
   scheduleFilesystemCompile();
 });
 
-const agentSecret = process.env.WISP_AGENT_SECRET || crypto.randomUUID();
 const port = Number(process.env.PORT ?? 3000);
 if (process.argv.includes('--static')) {
   const { serveStatic } = await import('./static');
@@ -262,5 +275,5 @@ if (process.argv.includes('--static')) {
     if (address && typeof address !== 'string') await serveStatic(port, address.port);
   });
 } else {
-  server.listen(port, '127.0.0.1', () => console.log(`Wisp running at http://127.0.0.1:${port}`));
+  server.listen(port, '127.0.0.1', () => console.log("Wisp running at http://127.0.0.1:" + (server.address() as import("node:net").AddressInfo).port));
 }

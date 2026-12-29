@@ -1,4 +1,4 @@
-import type { PageRoute } from '../../shared/routes';
+import type { PageRoute } from '../../shared/pages/registry';
 import Refresh from 'react-refresh/runtime';
 import type { ComponentType } from 'react';
 

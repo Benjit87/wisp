@@ -53,7 +53,7 @@ export async function buildLibraryManifest() {
   return manifest;
 }
 
-export async function writeLibraryTypes() {
+export async function writeLibraryTypes(output = 'dist') {
   const compilerOptions = { module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, skipLibCheck: true, types: [] };
   const containingFile = path.resolve('src/shared/library.ts');
   const roots = libraries.map(specifier => ts.resolveModuleName(specifier, containingFile, compilerOptions, ts.sys).resolvedModule?.resolvedFileName).filter(Boolean);
@@ -76,5 +76,5 @@ export async function writeLibraryTypes() {
     try { declarations['file:///' + file] = await readFile(file, 'utf8'); }
     catch (error) { if (error.code !== 'ENOENT') throw error; }
   }
-  await writeFile('dist/editor/library-types.json', JSON.stringify(declarations));
+  await writeFile(output + '/editor/library-types.json', JSON.stringify(declarations));
 }

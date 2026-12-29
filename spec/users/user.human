@@ -1,0 +1,3 @@
+$User
+- identify each account by a stable unique ID
+- keep account identity independent of workspace membership and AI provider credentials

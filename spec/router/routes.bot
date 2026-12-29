@@ -1,0 +1,17 @@
+# Self-hosted routes
+- import router/router.human as @Navigation
+- the default entry point supplies @SelfHostedRoutes to @Navigation.Router
+@SelfHostedRoutes [./src/frontend/router/routes.ts][1]
+- require a signed-in session before opening Home, the editor or chat
+- signed-out request for a protected route -> show /login before loading workspace data
+- %routes [./src/frontend/router/routes.ts][1]
+  - /login -> public sign-in screen
+  - / -> Home in the authorized workspace
+    - show Editor and Chat links side by side
+  - /editor -> Source editor
+  - /chat -> Agent chat
+  - any other path -> Page not found
+- Apply the same access checks to direct document requests, refreshes and in-app navigation.
+- Allow sign-in without initializing a workspace. If the session expires, clear the private preview before showing login.
+- Authenticated users can open the editor and chat even when the Home entry is missing.
+- Verify that unknown paths stay on the requested URL and never open a workspace implicitly.

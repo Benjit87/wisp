@@ -1,5 +1,5 @@
 import type { SourceSnapshot } from '../../shared/source-operations';
-import { isPageName } from '../../shared/routes';
+import { isPageName } from '../../shared/pages/registry';
 import { ModuleCompiler } from './compiler';
 import { SnapshotSourceProvider } from '../storage/snapshot';
 

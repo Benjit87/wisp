@@ -28,6 +28,6 @@
   - export Button, editorAPI, editorTools, executeEditorTool and dispatchEditorToolMessage by name
   - export each registered library under its generated namespace so pages reuse the bundled instance
 - %exclusions
-  - build the Monaco editor UI, editor workers, chat UI and module service worker as separate assets
+  - build the Monaco editor UI, editor workers and chat UI as separate assets
   - never import or bundle hot-reloadable page sources
   - exclude backend services and build tools from core.js

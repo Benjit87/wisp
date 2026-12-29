@@ -1,5 +1,5 @@
 import { openDatabase, resultOf } from './local-storage';
-import { HOME_PAGE } from '../../shared/page-source';
+import { HOME_PAGE } from '../shared/pages/page';
 
 type FetchEvent = Event & { request: Request; respondWith(response: Promise<Response>): void };
 type ExtendableEvent = Event & { waitUntil(promise: Promise<unknown>): void };

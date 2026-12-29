@@ -1,0 +1,13 @@
+#Background [./src/sandbox/services.ts][69]
+- Check backend availability.
+- Keep published Home available offline.
+
+# Frontend fallback [./src/sandbox/services.ts][69]
+- use @FrontendFallback when loading the published site
+@FrontendFallback [./src/sandbox/services.ts][69]
+- keep edits in the browser and submit page snapshots to /__compile-page
+- check /__health for the active mode and shell version
+- Use an uncached request with a three-second timeout. Treat a failed request, invalid response, mode mismatch or version mismatch as unavailable. [./src/sandbox/services.ts][72]
+- show precompiled Home with a notice when the backend is unavailable and retry every 15 seconds
+- resume live loading when the backend matches the published build
+- Keep browser edits intact across fallback and recovery. Cancel the retry timer when the view is disposed. [./src/sandbox/services.ts][83]

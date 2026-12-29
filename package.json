@@ -3,12 +3,17 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/build-core.mjs",
+    "build": "node scripts/build-core.mjs && node --import tsx scripts/build-static.ts",
     "dev": "tsx watch --clear-screen=false --include .env --include dist/core.js --include dist/libraries.json --env-file-if-exists=.env src/backend/server.ts",
-    "test": "node --import tsx --test tests/compiler.test.ts tests/agent.test.ts",
+    "test": "node --import tsx --test tests/*.test.ts",
     "check": "tsc --noEmit && node scripts/check-boundaries.mjs",
-    "build:static": "npm run build && node --import tsx --env-file-if-exists=.env scripts/build-static.ts",
-    "start:static": "node --import tsx --env-file-if-exists=.env src/backend/server.ts --static"
+    "build:static": "npm run build:sandbox",
+    "start:static": "npm run start:sandbox",
+    "start": "node --import tsx --env-file-if-exists=.env src/backend/server.ts",
+    "user:add": "node --import tsx --env-file-if-exists=.env scripts/add-user.ts",
+    "build:sandbox": "node --env-file-if-exists=.env scripts/build-core.mjs --sandbox && node --import tsx --env-file-if-exists=.env scripts/build-static.ts --sandbox",
+    "dev:sandbox": "npm run build:sandbox && npm run start:sandbox",
+    "start:sandbox": "node --import tsx --env-file-if-exists=.env src/backend/server.ts --sandbox --static"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^2.0.96",

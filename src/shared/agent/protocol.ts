@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { assertHomeFile } from '../page-source';
+import { assertHomeFile } from '../pages/page';
 import { normalizeEditorPath, type FileOperation } from '../source-operations';
 import { editorTools, matches } from './tool-definitions';
 

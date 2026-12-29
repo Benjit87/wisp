@@ -1,5 +1,5 @@
-import { compilationError } from '../../shared/diagnostics';
-import { isPageName } from '../../shared/routes';
+import { compilationError } from '../shared/diagnostics';
+import { isPageName } from '../shared/pages/registry';
 import { pageSnapshot, publishLocal, readRevision, readSources, revisionOf, storeCompilation, storeCompilationStatus } from './local-storage';
 
 const inFlight = new Map<string, Promise<{url?: string; error?: string}>>();

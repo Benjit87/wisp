@@ -2,15 +2,17 @@ import { Button, Card, Checkbox, ConfigProvider, Input, Typography } from 'antd'
 import { useEffect, useState } from 'react';
 import './style.css';
 
+const scope = document.documentElement.dataset.storageScope;
+const homeKey = scope ? 'wisp.home.' + scope : 'wisp.home';
 const colors = { Red: '#b71c1c', Blue: '#1856b4', Green: '#087452' };
 type Theme = keyof typeof colors;
 type Task = { id: string; title: string; done: boolean };
 
 function TodoList() {
-  const [tasks, setTasks] = useState<Task[]>(() => JSON.parse(localStorage.getItem('wisp.home.tasks') ?? '[]'));
+  const [tasks, setTasks] = useState<Task[]>(() => JSON.parse(localStorage.getItem(homeKey + '.tasks') ?? '[]'));
   const [title, setTitle] = useState('');
   useEffect(() => {
-    localStorage.setItem('wisp.home.tasks', JSON.stringify(tasks));
+    localStorage.setItem(homeKey + '.tasks', JSON.stringify(tasks));
   }, [tasks]);
 
   return <Card title="To-do list" extra={<span className="home-muted">{tasks.filter(task => !task.done).length} left</span>}>
@@ -72,7 +74,7 @@ function SalesChart({ color }: { color: string }) {
 
 export default function Home() {
   const [theme, setTheme] = useState<Theme>(() => {
-    const saved = localStorage.getItem('wisp.home.theme');
+    const saved = localStorage.getItem(homeKey + '.theme');
     return saved === 'Blue' || saved === 'Green' ? saved : 'Red';
   });
   return <ConfigProvider theme={{ token: { colorPrimary: colors[theme] } }}>
@@ -81,13 +83,13 @@ export default function Home() {
         {(Object.keys(colors) as Theme[]).map(name => <button key={name} type="button" aria-label={name} title={name}
           aria-pressed={name === theme} style={{backgroundColor: colors[name]}} onClick={() => {
             setTheme(name);
-            localStorage.setItem('wisp.home.theme', name);
+            localStorage.setItem(homeKey + '.theme', name);
           }} />)}
       </div>
       <header>
-        <Typography.Title>Wisp Personal Sandbox</Typography.Title>
+        <Typography.Title>{scope ? 'Wisp Home' : 'Wisp Personal Sandbox'}</Typography.Title>
         <Typography.Paragraph>
-          Each browser stores your data locally. Use the Editor to customize this page or build your own widgets.
+          {scope ? 'Edits to this page are saved in your workspace. Widget settings stay in this browser.' : 'Each browser stores your data locally.'} Use the Editor to customize this page or build your own widgets.
         </Typography.Paragraph>
         <Button href="/editor" target="_top">Open Editor</Button>
         <Button href="/chat" target="_top" style={{ marginInlineStart: 8 }}>Chat</Button>

@@ -1,0 +1,19 @@
+# Persistent storage
+- import storage/common.human as @Storage
+- import storage/shared-contracts.human as @Contracts
+@DatabaseSourceProvider [./src/backend/storage/database.ts][4]
+- implement @Storage.SourceProvider for one authorized workspace revision
+- read a consistent revision during compilation and scope change notifications to the workspace
+- Keep every read in one compilation on the same revision even if a newer batch commits during the build.
+- Unsubscribing stops delivery of future changes.
+@Database [./src/backend/database/store.ts][5] [./src/backend/database/store.ts][42]
+- persist users, workspaces, memberships and workspace sources across restarts
+- commit each ordered batch of @Contracts.$FileOperation values and its new revision atomically
+- reject stale revisions or invalid operations without changing saved data
+- publish changes only after commit
+- Compare the expected revision inside the storage transaction. If two conflicting batches target one revision, only one can commit.
+- Return the committed revision and changed paths. A failed batch produces neither a partial write nor a change notification.
+- Test reopening the database after restart and reading the same paths under different workspace IDs.
+
+# Assumptions
+- Database engine, schema migration tooling and retention policy remain open.

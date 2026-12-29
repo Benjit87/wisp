@@ -1,0 +1,28 @@
+# Demo workspace
+- import editor/frontend-workspace.human as @Editor
+- import sandbox/indexeddb.human as @DB
+- import hmr/frontend-hmr.human as @Reload
+@SandboxWorkspace [./src/sandbox/workspace.ts][15]
+- implement @Editor.EditorWorkspace using @DB.IndexedDBStorage without modifying the server checkout
+- initialize the workspace from saved sources and discover available pages from local entries
+- refresh the file view and page registry on local or cross-tab source changes
+- changed page or missing compatible compiled revision -> submit the complete page snapshot to the stateless compilation API
+- reconnect -> retry compilation for affected pages
+- successful compilation -> trigger local hot reload after the current revision is persisted
+- page deletion -> remove its route and request removal of cached revisions
+- Wait for pending writes before reloading changed sources and notifying editor models. [./src/sandbox/workspace.ts][30]
+- %resetHome [./src/sandbox/workspace.ts][64]
+  - after confirmation request a Home reset from storage and refresh the workspace on success
+- %editor [./src/sandbox/services.ts][94]
+  - show a Reset Home button
+  - confirm before replacing all browser home/ sources with the deployed build snapshot and explain that browser-only files will be removed
+  - cancel or failure to load the snapshot -> keep current files and edits
+  - successful reset -> refresh the file list, open home/index.tsx and update the preview when compilation is available
+- %preview [./src/sandbox/local-compiler.ts][70]
+  - load a compatible stored revision on navigation or request compilation
+  - apply updates through @Reload.HotReload
+  - reuse compatible compiled revisions from browser storage
+  - serve compiled modules from IndexedDB through browser-local versioned module URLs using a Service Worker
+  - trigger hot reload from successful local compiled module revisions
+  - Match the active shell version and current source revision before using a stored entry URL. [./src/sandbox/local-compiler.ts][25]
+  - Ignore a response for a page reset or removed during compilation. Retry only the latest unsaved compilation request on reconnect.

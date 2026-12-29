@@ -1,0 +1,19 @@
+# Public demo
+- import runtime/frontend-runtime.human as @Runtime
+- import editor/frontend-editor.human as @Editor
+- import agent/frontend-agent.human as @Chat
+- import sandbox/workspace.human as @Workspace
+- import sandbox/routes.human as @Routes
+@Sandbox
+- start @Runtime.ApplicationShell from src/sandbox/main.tsx with an anonymous session and @Workspace.SandboxWorkspace
+- src/sandbox/routes.ts defines the demo route table
+- supply @Routes.SandboxRoutes to the shell and reuse @Editor.Editor and the shared preview
+- always register @Chat.AgentChat and mount its overlay on Home without requiring login or a connected provider
+- use bring your own key (BYOK) exclusively for sandbox chat
+  - let visitors configure their own OpenAI-compatible provider endpoint, model and API key from the overlay or /chat
+  - use the same provider connection for both views
+  - require the visitor's own credentials for model discovery and inference and never fall back to an instance API key
+  - missing or expired credentials -> keep both views available and prompt the visitor to connect
+- keep browser tool operations in the local workspace
+- omit login, sharing, user management and administration
+- never connect anonymous users to self-hosted workspace APIs
