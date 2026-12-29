@@ -3,11 +3,11 @@
 - Validate provider requests and return complete responses.
 
 # Coding agent service
-- serve @Agent requests from the personal workspace
+- serve @Agent requests for the active workspace
 @Agent
 - run the coding agent harness and Vercel AI SDK on the Wisp backend
 - %transport
-  - use same-origin HTTP requests through the shared Node and Cloudflare Worker handler alongside /__compile-page
+  - use same-origin HTTP requests and check self-hosted session and workspace permissions before every operation
   - disable streaming between browser, backend and provider for all agent operations with no toggle or streaming fallback
   - use AI SDK generateText for model responses, summaries and repairs
   - route all provider requests including model discovery, summarization and repairs through the backend

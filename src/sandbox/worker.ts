@@ -1,5 +1,5 @@
-import { agentResponse, isAgentRoute } from './api/agent';
-import { handleApi, isApiRoute } from './api/routes';
+import { agentResponse, isAgentRoute } from '../backend/api/agent';
+import { handleApi, isApiRoute } from '../backend/api/routes';
 
 type Assets = { fetch(input: Request | URL): Promise<Response> };
 

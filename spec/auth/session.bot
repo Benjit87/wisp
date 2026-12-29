@@ -1,0 +1,11 @@
+# Signed-in identity
+- import users/user.human as @Users
+$Session [./src/backend/auth/session.ts][23]
+- associate a signed-in browser with one @Users.$User
+- reject expired or revoked sessions
+- Resolve the account from the session on the server. Ignore client claims about the acting user.
+- Revalidate the session when reconnecting and end live access on expiry or logout.
+- Preserve unsaved edits only within the same signed-in identity.
+
+# Assumptions
+- Session lifetime and renewal policy remain open.

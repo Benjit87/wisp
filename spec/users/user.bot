@@ -1,0 +1,5 @@
+$User [./src/backend/database/store.ts][9] [./src/backend/users/user.ts][6]
+- identify each account by a stable unique ID
+- keep account identity independent of workspace membership and AI provider credentials
+- Use the same account ID across sessions and devices. Changing display information must preserve memberships.
+- Never use a provider API key, display name or workspace ID to identify the signed-in account.

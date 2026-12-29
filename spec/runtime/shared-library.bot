@@ -18,5 +18,6 @@
 - Write the registered declarations to library-types.json for the editor build. [./scripts/build-libraries.mjs][56]
 - unsupported package or export -> compilation diagnostic
 - adding or upgrading a library -> npm install + rebuild the shell + restart application
+
 # Assumptions [./src/shared/library.ts][2] [./scripts/build-libraries.mjs][19] [./src/backend/compiler/module-registry.ts][30]
 - Register package subpaths individually and require browser-compatible entry points.

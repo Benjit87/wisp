@@ -1,5 +1,6 @@
 import type { Settings } from '../../shared/agent/protocol';
-export const store = 'wisp.chat.connection';
+const scope = typeof document !== 'undefined' && document.documentElement.dataset.storageScope;
+export const store = scope ? 'wisp.chat.connection.' + scope : 'wisp.chat.connection';
 export const initial: Settings = { url: 'https://api.openai.com/v1', model: '' };
 export function loadConnection(storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>) {
   try {

@@ -1,0 +1,5 @@
+# Signed-in identity
+- import users/user.human as @Users
+$Session
+- associate a signed-in browser with one @Users.$User
+- reject expired or revoked sessions

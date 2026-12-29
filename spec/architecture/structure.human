@@ -7,13 +7,18 @@
 - import runtime/frontend-runtime.human as @Runtime
 - import runtime/shared-build.human as @Build
 - import runtime/shared-library.human as @Library
-- import pages/frontend-router.human as @Pages
+- import router/router.human as @Navigation
+- import router/routes.human as @Routes
+- import pages/page.human as @Pages
 - import pages/registry.human as @Registry
 - import editor/frontend-editor.human as @Editor
 - import editor/frontend-workspace.human as @Workspace
 - import agent/frontend-agent.human as @Chat
 - import agent/agent.human as @Agent
-- import storage/frontend-indexeddb.human as @DB
+- import auth/auth.human as @Auth
+- import workspace/workspace.human as @Workspaces
+- import users/permissions.human as @Access
+- import storage/database.human as @Database
 - import storage/common.human as @Storage
 - import storage/file.human as @File
 - import storage/snapshot.human as @Snapshot
@@ -21,21 +26,20 @@
 - import hmr/frontend-hmr.human as @Reload
 - import hmr/hmr.human as @Compiler
 - import deployment/static-build.human as @Deployment
-- import deployment/frontend-fallback.human as @Fallback
 
 # Frontend
 - src/frontend/
-  - main.tsx starts @Runtime.ApplicationShell
-  - router.tsx implements @Pages.Router
-  - router.tsx maintains the browser view of @Pages.PageRegistry
-  - router.tsx handles @Fallback.FrontendFallback
+  - main.tsx starts self-hosted Wisp by default and supplies @Routes.SelfHostedRoutes and authenticated services to @Runtime.ApplicationShell
+  - router/router.tsx implements @Navigation.Router
+  - router/routes.ts defines @Routes.SelfHostedRoutes
+  - auth/ handles login and logout
   - components/ contains reusable browser components
 - src/frontend/editor/
   - editor.ts starts @Editor.Editor
   - editor-api.ts exposes @Editor.EditorAPI
   - editor-tools.ts dispatches tool calls in the browser
   - workspace.ts defines @Workspace.EditorWorkspace
-  - workspace.ts implements @Workspace.BrowserWorkspace
+  - workspace.ts implements @Workspace.RemoteWorkspace for self-hosted Wisp
   - workspace.ts implements the browser client @Workspace.FilesystemWorkspace
 - src/frontend/agent/
   - chat.tsx starts @Chat.AgentChat
@@ -43,29 +47,32 @@
 - src/frontend/webmcp/
   - service.ts registers @Editor.WebMCP
 - src/frontend/runtime/
-  - local-storage.ts implements @DB.IndexedDBStorage
-  - local-compiler.ts requests compilation and tracks revisions
+  - load compiled modules for the active workspace revision
   - hmr-client.ts and refresh.ts support @Reload.HotReload
-  - module-worker.ts is the service worker entry point
 
 # Backend
 - src/backend/
   - server.ts starts the Node server and publishes @Registry.FilesystemPageRegistry
-  - worker.ts handles Cloudflare requests
+  - auth/ implements @Auth.Authentication
+  - users/ manages user accounts
+  - permissions/ implements @Access.WorkspacePermissions
+  - workspace/ implements @Workspaces.Workspace
+  - database/ implements @Database.Database and maintains migrations
   - site.ts and static.ts serve the assets produced by @Deployment.StaticBuild
 - src/backend/api/ handles HTTP requests for compilation, health checks and agent operations
 - src/backend/agent/ runs @Agent.Agent and connects to AI providers
 - src/backend/compiler/ implements compilation for @Compiler.ModuleServer
 - src/backend/storage/
   - common.ts defines @Storage.SourceProvider
+  - database.ts implements @Database.DatabaseSourceProvider
   - file.ts implements @File.FileSystemSourceProvider
   - snapshot.ts implements @Snapshot.SnapshotSourceProvider
 
 # Shared
 - src/shared/
   - library.ts declares @Library.LibraryRegistry
-  - routes.ts defines the Home route discovery rules used by both runtimes
-  - page-source.ts defines workspace paths and protects the Home entry
+  - pages/registry.ts implements @Registry.PageRegistry for both runtimes
+  - pages/page.ts defines workspace paths and protects the Home entry for @Pages.Page
   - diagnostics.ts defines compilation status and errors
   - source-operations.ts defines @Contracts.$SourceSnapshot
   - source-operations.ts defines and validates @Contracts.$FileOperation
@@ -80,12 +87,18 @@
 
 # Build
 - scripts/build-core.mjs runs @Build.ShellBuild
-  - build main.tsx, editor/editor.ts, agent/chat.tsx and runtime/module-worker.ts as separate entry points under src/frontend/
+  - build main.tsx, editor/editor.ts and agent/chat.tsx as separate entry points under src/frontend/
   - emit @Build.ShellBundle as dist/core.js
   - write the library manifest to dist/libraries.json
 - scripts/build-libraries.mjs generates library mappings and editor declarations
 - scripts/build-static.ts packages @Deployment.StaticBuild in dist/static/
   - copy the shell bundle unchanged to dist/static/core.js
+
+# Sandbox
+- isolate demo entry points and adapters in src/sandbox/ and their specifications in spec/sandbox/
+- allow sandbox to reuse frontend and shared services without importing backend code into browser bundles
+- frontend, backend and shared code must never import sandbox
+- self-hosted development, builds and startup must work without the sandbox folder
 
 # Dependency rules
 - Frontend and backend code may import shared code.

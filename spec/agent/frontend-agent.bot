@@ -1,15 +1,15 @@
-#Background [./src/frontend/agent/chat.tsx][225]
+#Background [./src/frontend/agent/chat.tsx][228]
 - Chat about the current workspace.
 - Execute permitted tools in the browser.
 - Relay backend actions and return workspace results.
 
-# Agent chat [./src/frontend/agent/chat.tsx][225]
+# Agent chat [./src/frontend/agent/chat.tsx][228]
 - import agent/agent.human as @Service
 - import editor/frontend-editor.human as @Editor
-- open @AgentChat at /chat in development and deployed builds
-- operate on the current user's personal workspace only, without sharing or collaboration
+- when registered open @AgentChat at /chat
+- scope conversations and pending tool calls to the current session and workspace and clear them on logout or workspace change
 - at /chat use a full-page text conversation without a split view, embedded editor or preview
-@AgentChat [./src/frontend/agent/chat.tsx][225]
+@AgentChat [./src/frontend/agent/chat.tsx][228]
 - %overlay [./src/frontend/agent/overlay.tsx][4]
   - start collapsed into the bottom-right corner
   - show a compact tab attached to the right edge
@@ -30,7 +30,7 @@
   - Leave the surrounding page clickable and scrollable. Handle chat shortcuts only when focus is inside chat.
   - reuse the full-page chat capabilities
   - Share the chat component and session logic with /chat, including connection settings, modes, tool results, usage and Stop. Scope panel styles to the overlay.
-- %transport [./src/frontend/agent/session.ts][31]
+- %transport [./src/frontend/agent/session.ts][32]
   - send same-origin requests to @Service.Agent with the latest opaque state when available
   - POST JSON to /__agent with the configured endpoint and model. Use same-origin cookies for authentication. Reuse the cancellation signal across continuations.
   - on user submission send the message, selected mode, llms.txt, available project documentation and current home/ file tree
@@ -66,13 +66,13 @@
 - provide a Stop button to cancel the active request and prevent further tool calls
 - display backend-reported conversation token totals, estimated cost and unavailable values without manual price configuration
 - keep credentials out of prompts, tool results, logs and workspace files
-- %modes [./src/frontend/agent/chat.tsx][230]
+- %modes [./src/frontend/agent/chat.tsx][235]
   - start each session in Build mode
   - Ask -> inspect sources and answer questions without modifying files
   - Plan -> inspect sources and propose implementation steps without modifying files
   - Build -> edit Home and verify compilation
   - switching modes preserves conversation context
-- %run [./src/frontend/agent/session.ts][92]
+- %run [./src/frontend/agent/session.ts][94]
   - expose typed tools backed by the existing @Editor.EditorAPI in the browser
   - sandbox all file tools to the active page folder, currently home/ only
   - validate every path including rename destinations before execution
@@ -89,6 +89,6 @@
 - Disable mode changes during an active run.
 - Keep a separate in-memory copy of the last completed conversation state for recovery after cancellation or transport failure.
 - Keep the endpoint and model during legacy key removal and show a one-time reconnection prompt when no usable cookie exists.
-- Use a single active provider connection shared by tabs on the same host.
+- Use a single active provider connection shared by tabs in the same signed-in session or anonymous demo context.
 - Opening /chat starts a separate in-memory conversation. Only the provider connection carries over from the overlay.
 - The tab extends left into the page on hover or focus. Its right edge stays flush with the viewport.

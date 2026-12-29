@@ -1,0 +1,13 @@
+# Editable pages
+- import runtime/frontend-runtime.human as @Shell
+- @Shell.ApplicationShell supplies shared APIs and runtime dependencies to each @Page
+@Page [./src/pages/home/index.tsx][75]
+- use home/index.tsx as the required workspace entry for Home
+- may contain local components, hooks, styles and utilities
+- may import only the shared APIs and libraries exposed by the shell and modules within the page
+- use the same React instance as the shell
+- Keep page-local dependencies within the editable page directory and reuse shell exports for shared dependencies.
+- Validate that the loaded module has a renderable default export before replacing the preview.
+
+# Assumptions
+- The entry exports a React component as its default export.

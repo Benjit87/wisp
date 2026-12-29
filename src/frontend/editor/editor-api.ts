@@ -1,6 +1,6 @@
-import { BrowserWorkspace, FilesystemWorkspace, type EditorWorkspace } from './workspace';
+import { type EditorWorkspace } from './workspace';
 import { EditorOperationError, normalizeEditorPath, sourceExists, type FileOperation } from '../../shared/source-operations';
-import { readCompilationStatus, readRevision, revisionOf } from '../runtime/local-storage';
+import { services } from '../services';
 import type { CompilationStatus } from '../../shared/diagnostics';
 
 export type EditorResult<T> = { success: true; data: T } | { success: false; error: { code: string; message: string; path?: string } };
@@ -9,18 +9,13 @@ export interface SearchMatch { path: string; line: number; text: string }
 export interface MutationResult { changedPaths: string[]; sourceRevision: string }
 
 let workspacePromise: Promise<EditorWorkspace> | undefined;
-let activeMode: 'indexeddb' | 'filesystem' | undefined;
-
-export function bindEditorWorkspace(workspace: EditorWorkspace, mode: 'indexeddb' | 'filesystem', initialized: Promise<void>) {
-  activeMode = mode;
+export function bindEditorWorkspace(workspace: EditorWorkspace, initialized: Promise<void>) {
   workspacePromise = initialized.then(() => workspace);
 }
 
 async function getWorkspace() {
   workspacePromise ??= (async () => {
-    const mode = document.documentElement.dataset.sourceMode;
-    activeMode = mode === 'filesystem' ? 'filesystem' : mode === 'indexeddb' ? 'indexeddb' : (await (await fetch('/__source-mode')).json()).mode;
-    const workspace = activeMode === 'filesystem' ? new FilesystemWorkspace(() => {}, () => {}) : new BrowserWorkspace(() => {});
+    const workspace = services.workspace(() => {}, () => {});
     await workspace.initialize();
     return workspace;
   })().catch(error => { workspacePromise = undefined; throw error; });
@@ -92,17 +87,7 @@ export const editorAPI = {
   },
   getDiagnostics(): Promise<EditorResult<CompilationStatus>> {
     return run(async workspace => {
-      if (activeMode === 'filesystem') {
-        const response = await fetch('/__filesystem-diagnostics');
-        if (!response.ok) throw new Error('Could not retrieve diagnostics');
-        return response.json() as Promise<CompilationStatus>;
-      }
-      const coreVersion = document.documentElement.dataset.coreVersion ?? '';
-      const sourceRevision = await revisionOf(await workspace.snapshot());
-      const status = await readCompilationStatus(coreVersion);
-      if (status?.sourceRevision === sourceRevision) return status;
-      const revision = await readRevision('home', coreVersion);
-      return {status:revision?.sourceRevision === sourceRevision ? 'succeeded' : 'pending', sourceRevision, diagnostics:[]};
+      return services.diagnostics(workspace);
     });
   },
 };

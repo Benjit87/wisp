@@ -3,12 +3,13 @@
 - Validate provider requests and return complete responses.
 
 # Coding agent service [./src/backend/agent/service.ts][65]
-- serve @Agent requests from the personal workspace
+- serve @Agent requests for the active workspace
 @Agent [./src/backend/agent/service.ts][65]
 - run the coding agent harness and Vercel AI SDK on the Wisp backend
 - %transport [./src/backend/api/agent.ts][9]
-  - use same-origin HTTP requests through the shared Node and Cloudflare Worker handler alongside /__compile-page
-  - Accept same-origin JSON POST requests at /__agent, /__agent/models and /__agent/credentials on Node and Workers. Route all three ahead of static assets. Reject unsupported methods, cross-origin requests and browser bearer credentials.
+  - use same-origin HTTP requests and check self-hosted session and workspace permissions before every operation
+  - Accept same-origin JSON POST requests at /__agent, /__agent/models and /__agent/credentials before static asset routing. Reject unsupported methods, cross-origin requests and browser bearer credentials.
+  - Reject continuation state from a different session or workspace before contacting the provider. Recheck permissions on each continuation.
   - disable streaming between browser, backend and provider for all agent operations with no toggle or streaming fallback
   - use AI SDK generateText for model responses, summaries and repairs
   - route all provider requests including model discovery, summarization and repairs through the backend
@@ -72,7 +73,6 @@
   - Supply matching source and diagnostics to the model. Count each repair separately and check the resulting revision before another attempt.
   - stop repairs as soon as compilation succeeds
   - third repair still fails -> stop and report remaining diagnostics with file paths and line numbers
-
 
 # Assumptions
 - Count a response with multiple regular tool calls as one step. Diagnostic checks do not consume steps.

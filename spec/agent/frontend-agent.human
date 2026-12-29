@@ -6,8 +6,8 @@
 # Agent chat
 - import agent/agent.human as @Service
 - import editor/frontend-editor.human as @Editor
-- open @AgentChat at /chat in development and deployed builds
-- operate on the current user's personal workspace only, without sharing or collaboration
+- when registered open @AgentChat at /chat
+- scope conversations and pending tool calls to the current session and workspace and clear them on logout or workspace change
 - at /chat use a full-page text conversation without a split view, embedded editor or preview
 @AgentChat
 - %overlay

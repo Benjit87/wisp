@@ -82,9 +82,11 @@ function Connection({
     mark(false);
     notify('');
     const timer = setTimeout(async () => {
+      let checking = true;
       try {
         const ok = await credential({ action: 'status', url: draft.url }, signal);
         if (signal.aborted) return;
+        checking = false;
         mark(ok);
         if (!ok) {
           notify('Enter a key to connect.');
@@ -101,7 +103,8 @@ function Connection({
         if (signal.aborted) return;
         if (error instanceof Reconnect) mark(false);
         notify(
-          error instanceof Reconnect ? error.message : 'Check the endpoint or enter a model ID manually.',
+          checking ? 'Cannot reach the chat backend. Close and reopen to retry.' :
+            error instanceof Reconnect ? error.message : 'Check the endpoint or enter a model ID manually.',
         );
       }
     }, 300);
@@ -225,6 +228,8 @@ const starters = [
 function Chat() {
   const [settings, configure] = useState(startup.settings);
   const [connected, mark] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
+  const [attempt, retry] = useState(0);
   const legacy = useRef(startup.legacy);
   const [open, toggle] = useState(false);
   const [mode, select] = useState<Mode>('Build');
@@ -262,12 +267,27 @@ function Chat() {
     el.scrollTop = el.scrollHeight;
   }, [items, status]);
   useEffect(() => {
+    const sync = (event: StorageEvent) => {
+      if (event.key !== store && event.key !== null) return;
+      controller.current?.abort();
+      model.current = undefined;
+      mark(false);
+      toggle(false);
+      configure(loadConnection().settings);
+    };
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, []);
+  useEffect(() => {
     if (open) return;
     const cancel = new AbortController();
     const { signal } = cancel;
+    let checking = true;
     credential({ action: 'status', url: settings.url }, signal)
       .then(async (ok) => {
         if (signal.aborted) return;
+        checking = false;
+        setUnavailable(false);
         mark(ok);
         if (!ok && legacy.current) {
           add({ kind: 'notice', text: 'Your old saved key was removed. Reconnect to continue.' });
@@ -279,10 +299,12 @@ function Chat() {
         if (!signal.aborted) model.current = rows.find((m) => m.id === settings.model);
       })
       .catch((error) => {
-        if (!signal.aborted && error instanceof Reconnect) mark(false);
+        if (signal.aborted) return;
+        if (checking || error instanceof Reconnect) mark(false);
+        if (checking) setUnavailable(true);
       });
     return () => cancel.abort();
-  }, [settings, open]);
+  }, [settings, open, attempt]);
   async function send() {
     if (controller.current || !prompt.trim()) return;
     if (!connected || !settings.model) return toggle(true);
@@ -332,11 +354,16 @@ function Chat() {
         )}
       </header>
       <main ref={thread}>
+        {unavailable && (
+          <div role="alert" className="notice">
+            Cannot reach the chat backend. <button onClick={() => retry((n) => n + 1)}>Retry</button>
+          </div>
+        )}
         {!items.length ? (
           <section className="welcome">
             <img src="/favicon.svg" alt="" />
             <h1>What shall we build?</h1>
-            <p>Work on your Home page with Wisp.</p>
+            <p>{connected ? 'Work on your Home page with Wisp.' : 'Connect your own provider and API key to start chatting.'}</p>
             <div className="starters">
               {starters.map(([name, title, value]) => (
                 <button

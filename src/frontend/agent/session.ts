@@ -1,3 +1,4 @@
+import { contextHeaders } from '../context';
 import { createPatch } from 'diff';
 import { editorAPI, type MutationResult } from '../editor/editor-api';
 import { executeEditorTool } from '../editor/editor-tools';
@@ -33,6 +34,7 @@ async function send(path: string, body: object, signal?: AbortSignal) {
     method: 'POST',
     signal,
     headers: {
+      ...contextHeaders,
       'Content-Type': 'application/json',
     },
     credentials: 'same-origin',

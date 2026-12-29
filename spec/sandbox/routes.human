@@ -1,0 +1,12 @@
+# Sandbox routes
+- import router/router.human as @Navigation
+- import pages/registry.human as @Registry
+- supply @SandboxRoutes to the shared @Navigation.Router
+@SandboxRoutes
+- use only the following public routes with the anonymous demo workspace
+- %routes
+  - / -> Home from the local @Registry.PageRegistry
+    - always show the Editor and Chat links side by side on starter Home
+  - /editor -> Source editor for the local workspace
+  - /chat -> public full-page agent chat with BYOK setup available on direct visits and reloads
+  - /login and all other paths -> Page not found without prompting for login

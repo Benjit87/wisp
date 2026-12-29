@@ -127,7 +127,8 @@ test('compiler resolves registered library exports and rejects unknown exports',
 });
 
 test('Home and its preview share a registry without a fallback for unknown paths', async () => {
-  const { discoverPageRoutes, resolvePageRoute } = await import('../src/shared/routes');
+  const { resolvePageRoute } = await import('../src/frontend/router/resolve');
+  const { discoverPageRoutes } = await import('../src/shared/pages/registry');
   const pages = discoverPageRoutes(['home/index.tsx', 'about/index.tsx']);
   for (const path of ['/', '/workspace-preview', '/workspace-preview/']) {
     assert.equal(resolvePageRoute(path, undefined), undefined);
@@ -141,11 +142,11 @@ test('Home and its preview share a registry without a fallback for unknown paths
 });
 
 test('page registry exposes only Home and protects its entry', async () => {
-  const { discoverPageRoutes, isPageName } = await import('../src/shared/routes');
-  const { assertHomeFile } = await import('../src/shared/page-source');
+  const { discoverPageRoutes, isPageName } = await import('../src/shared/pages/registry');
+  const { assertHomeFile } = await import('../src/shared/pages/page');
   assert.equal(isPageName('home'), true);
   for (const name of ['', 'tables', 'backoffice', 'editor', '../escape']) assert.equal(isPageName(name), false);
-  assert.deepEqual(discoverPageRoutes(['home/index.tsx', 'tables/index.tsx']), [{name:'home', route:'/'}]);
+  assert.deepEqual(discoverPageRoutes(['home/index.tsx', 'tables/index.tsx']), [{name:'home'}]);
   assert.deepEqual(discoverPageRoutes(['tables/index.tsx']), []);
   assert.doesNotThrow(() => assertHomeFile('home/index.tsx', 'write'));
   assert.doesNotThrow(() => assertHomeFile('home/component.tsx', 'delete'));
@@ -192,9 +193,10 @@ test('snapshot storage isolates each page and does not observe later edits', asy
 });
 
 test('both editor workspaces validate direct reads before accessing cached files', async () => {
-  const { BrowserWorkspace, FilesystemWorkspace } = await import('../src/frontend/editor/workspace');
+  const { SandboxWorkspace } = await import('../src/sandbox/workspace');
+  const { FilesystemWorkspace } = await import('../src/frontend/editor/workspace');
   const noop = () => {};
-  for (const workspace of [new BrowserWorkspace(noop), new FilesystemWorkspace(noop, noop)]) {
+  for (const workspace of [new SandboxWorkspace(noop), new FilesystemWorkspace(noop, noop)]) {
     assert.throws(() => workspace.readFile('other/secret.ts'), {code: 'INVALID_PATH'});
     assert.throws(() => workspace.readFile('home/../other.ts'), {code: 'INVALID_PATH'});
     assert.throws(() => workspace.readFile('home/missing.ts'), {code: 'NOT_FOUND'});
@@ -202,7 +204,7 @@ test('both editor workspaces validate direct reads before accessing cached files
 });
 
 test('Home reset restores the template and preserves unrelated local files', async () => {
-  const { replaceHome } = await import('../src/frontend/runtime/local-storage');
+  const { replaceHome } = await import('../src/sandbox/local-storage');
   const reset = replaceHome({'home/index.tsx': 'starter', 'home/style.css': ''});
   const latest = {'other/data.ts': 'keep', 'home/index.tsx': 'edited', 'home/extra.ts': 'remove'};
   assert.deepEqual(reset(latest), {

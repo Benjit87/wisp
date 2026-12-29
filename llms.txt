@@ -1,6 +1,6 @@
 # Project Wisp
 
-> Wisp is a personal application with a browser-based source editor and live page preview. AI agents can discover and call its editor operations through WebMCP.
+> Wisp is a workspace application with a browser-based source editor and live page preview. AI agents can discover and call its editor operations through WebMCP.
 
 Open the running Wisp application in a WebMCP-capable browser connected to your agent. The Home page (/) and editor (/editor) register the same eleven tools. Registration is scoped to the top-level browser document. In local development Wisp runs at http://localhost:3000/ by default.
 
@@ -58,4 +58,4 @@ Results contain either {success: true, data} or {success: false, error: {code, m
 
 ### Browser execution
 
-The registered WebMCP callbacks dispatch calls to EditorAPI inside the user's browser. The active workspace determines whether source files live in the user's IndexedDB or on the development server filesystem. WebMCP discovery and invocation use the connected browser's tool interface. An ordinary HTTP request to this documentation cannot execute editor tools.
+The registered WebMCP callbacks dispatch calls to EditorAPI inside the user's browser. Self-hosted Wisp requires login and stores workspace files in a server database. The public demo stores them in IndexedDB. Explicit checkout development uses the local filesystem. WebMCP discovery and invocation use the connected browser's tool interface. An ordinary HTTP request to this documentation cannot execute editor tools.

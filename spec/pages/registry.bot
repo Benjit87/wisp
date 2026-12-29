@@ -1,15 +1,22 @@
-#Background [./src/backend/server.ts][82]
-- Discover Home on disk.
-- Publish the filesystem page registry.
+# Workspace page discovery
+- import pages/page.human as @Pages
+- use @PageRegistry to discover editable entries independently of application URLs
+@PageRegistry [./src/shared/pages/registry.ts][11]
+- register Home as the only editable @Pages.Page when home/index.tsx exists
+- missing entry -> return an empty registry
+- self-hosted -> load entries from the authorized workspace
+- filesystem mode -> receive the page registry from the server
+- source initialization and changes -> update the registry through local or backend notifications
+- keep the registry scoped to the selected source workspace
+- use the same registry for the editor preview and routing
+- Ignore unrelated files and folders. Never derive application URLs from workspace paths.
+- On workspace changes discard old entries and ignore notifications from the previous workspace.
 
-# Filesystem page registry [./src/backend/server.ts][82]
+# Filesystem page registry
 - import storage/file.human as @File
 - provide @FilesystemPageRegistry in filesystem mode
 @FilesystemPageRegistry [./src/backend/server.ts][82]
-- filesystem mode -> read source entries from @File.FileSystemSourceProvider on the backend
-- discover Home using home/index.tsx
-- List workspace-relative paths from the filesystem root. Return an empty registry when the required entry is absent. [./src/backend/server.ts][82]
-- expose only the fixed home page and root route /
-- scope the registry to the selected workspace
+- read source entries from @File.FileSystemSourceProvider on the backend
+- apply the same @PageRegistry discovery rules within the selected workspace
 - send the initial registry to connected clients and publish changes after source updates
-- Serve /__pages and broadcast page-registry messages over /__hmr when the filesystem changes. [./src/backend/server.ts][251]
+- Serve the initial filesystem registry at /__pages and publish page-registry messages over /__hmr after filesystem changes. [./src/backend/server.ts][261]

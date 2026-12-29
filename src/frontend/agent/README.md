@@ -1,6 +1,6 @@
 # Wisp chat
 
-Run `npm run build` and `npm run dev`, then visit `/chat`. For the static frontend with a Node backend use `npm run build:static` and `npm run start:static`. The agent requires a backend even when the frontend is served from static assets.
+Run `npm run build` and `npm run dev`, then visit `/chat`. Sign in with a local account. The anonymous demo (`npm run dev:sandbox`) always includes the Home overlay and `/chat`. Both use the visitor’s provider connection and keep separate conversations. The agent requires a backend even when the frontend is served from static assets.
 
 Enter the public HTTPS base URL for an OpenAI-compatible provider, including its API version if applicable. A bare origin defaults to /v1. The provider must support non-streaming chat completions and function tools. Model discovery uses the same base URL. Usage, context limits and per-token USD pricing depend on provider metadata.
 
@@ -10,7 +10,7 @@ The browser sends an encrypted HttpOnly session cookie to the agent routes. It e
 
 For Node behind an HTTPS reverse proxy set `WISP_PUBLIC_ORIGIN` to the public origin, such as `https://wisp.example`. Only loopback development allows HTTP. Preserve the browser Origin header and forward the cookie and Set-Cookie headers.
 
-For Cloudflare Workers, build with WISP_SOURCE_PROVIDER=indexeddb and serve dist/static with HTML handling enabled. In the local Wrangler configuration include /__agent, /__agent/credentials and /__agent/models to assets.run_worker_first alongside /__compile-page and /__health. Include global_fetch_strictly_public alongside nodejs_compat in compatibility_flags. Do not bind private networking to the provider fetch path.
+For Cloudflare Workers, build with `npm run build:sandbox` and serve dist/sandbox/static with HTML handling enabled. In the local Wrangler configuration include /__agent, /__agent/credentials and /__agent/models to assets.run_worker_first alongside /__compile-page and /__health. Include global_fetch_strictly_public alongside nodejs_compat in compatibility_flags. Do not bind private networking to the provider fetch path.
 
 ## Stateless agent
 

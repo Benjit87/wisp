@@ -1,23 +1,32 @@
-#Background
+#Background [./src/sandbox/local-storage.ts][15]
 - Save source files and compiled revisions across browser sessions.
 - Notify other tabs when files change.
 - Restore Home from the deployed template.
 
-# IndexedDB storage
+# IndexedDB storage [./src/sandbox/local-storage.ts][15]
 - import storage/shared-contracts.human as @Contracts
-- use @IndexedDBStorage in indexeddb mode
-@IndexedDBStorage
+- use @IndexedDBStorage for the demo workspace
+@IndexedDBStorage [./src/sandbox/local-storage.ts][15]
 - persist @Contracts.$SourceSnapshot values and compiled revisions in the browser's IndexedDB database wisp-browser-workspace
 - store source text in workspace, compiled modules in modules and revision metadata in revisions
+- Open database version 2. Keep the source map under files, compiled code by module URL and revision records by page and shell version. [./src/sandbox/local-storage.ts][15]
 - reopen saved sources and initialize a missing Home entry from the starter template without overwriting edits
+- After fetching a missing template, reread the workspace inside the transaction so edits from another tab take precedence. [./src/sandbox/local-storage.ts][70]
 - apply each batch to the latest stored sources in one read-write transaction
+- Read the latest source map and stage the full update in one transaction. Resolve only after the transaction completes. [./src/sandbox/local-storage.ts][99]
 - after commit notify local subscribers and other same-origin tabs through BroadcastChannel
+- Publish the affected page names after saving. Other tabs reload the committed snapshot. [./src/sandbox/local-storage.ts][44]
 - retain edits offline and preserve files outside home/ without exposing them in Home snapshots
 - page deletion -> remove cached revisions and modules for that page
 - reuse compiled output only when the source revision and shell build match
 - successful compilation of current sources -> save modules and revision together and notify subscribers after commit
+- Recheck the saved page snapshot in the same transaction that writes modules, the entry revision and success status. Discard a stale response before writing. [./src/sandbox/local-storage.ts][166]
 - discard stale compilation results and retain the last successful revision on failure
-- %resetHome
+- %resetHome [./src/sandbox/local-storage.ts][116]
   - on confirmed reset load the captured Home snapshot from /__workspace-template
+  - Fetch without caching. Require home/index.tsx and validate all Home paths and text values before replacing any saved files. [./src/sandbox/local-storage.ts][56]
   - atomically replace only home/ with the snapshot including removal of extra Home files
   - template or transaction failure -> leave saved sources unchanged
+
+# Assumptions
+- An unchanged legacy starter entry may be upgraded automatically. Preserve user-authored content.

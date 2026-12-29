@@ -1,6 +1,6 @@
 import { createServer, request } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { coreVersion, sourceMode } from './site';
+import { routes, output, coreVersion, sourceMode } from './site';
 
 const types: Record<string, string> = {
   html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json',
@@ -8,7 +8,7 @@ const types: Record<string, string> = {
 };
 
 export async function serveStatic(port: number, backendPort: number) {
-  const root = 'dist/static';
+  const root = output + '/static';
   const config = JSON.parse(await readFile(root + '/__source-mode', 'utf8'));
   if (config.mode !== sourceMode || config.coreVersion !== coreVersion) {
     throw new Error('Run npm run build:static with the current source mode and core build.');
@@ -17,6 +17,10 @@ export async function serveStatic(port: number, backendPort: number) {
   const server = createServer(async (req, res) => {
     const { pathname } = new URL(req.url ?? '/', 'http://localhost');
     res.setHeader('Link', '</llms.txt>; rel="describedby"; type="text/markdown"');
+    if (pathname === '/login') {
+      res.writeHead(404).end('Page not found');
+      return;
+    }
     const json = pathname === '/__source-mode' || (sourceMode === 'indexeddb' && pathname === '/__workspace-template');
     if (pathname.startsWith('/__') && !json && !pathname.startsWith('/__shared/')) {
       const upstream = request({ ...backend, path: req.url, method: req.method, headers: req.headers }, reply => {
@@ -36,7 +40,7 @@ export async function serveStatic(port: number, backendPort: number) {
       return;
     }
     const asset = json || pathname.startsWith('/editor-assets/') || pathname.startsWith('/__shared/') || /\.[^/]+$/.test(pathname);
-    const file = pathname === '/editor' || pathname === '/chat' ? pathname + '.html' : asset ? pathname : '/index.html';
+    const file = pathname === routes.editor || pathname === routes.chat ? pathname + '.html' : asset ? pathname : '/index.html';
     try {
       const data = await readFile(root + file);
       res.writeHead(200, {
@@ -65,5 +69,5 @@ export async function serveStatic(port: number, backendPort: number) {
     upstream.on('error', () => socket.destroy());
     upstream.end();
   });
-  server.listen(port, '127.0.0.1', () => console.log('Wisp static site at http://127.0.0.1:' + port));
+  server.listen(port, '127.0.0.1', () => console.log('Wisp static site at http://127.0.0.1:' + (server.address() as import('node:net').AddressInfo).port));
 }

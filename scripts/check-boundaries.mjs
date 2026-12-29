@@ -7,6 +7,7 @@ const allowed = {
   frontend: ['frontend', 'shared'],
   backend: ['backend', 'shared'],
   shared: ['shared'],
+  sandbox: ['sandbox','shared','frontend'],
 };
 
 function layer(file) {
@@ -14,7 +15,7 @@ function layer(file) {
 }
 
 for (const file of fileNames) {
-  const targets = allowed[layer(file)];
+  const targets = file.endsWith('/sandbox/worker.ts') ? ['backend','shared'] : allowed[layer(file)];
   if (!targets) continue;
   const source = ts.createSourceFile(file, ts.sys.readFile(file), ts.ScriptTarget.Latest);
   function visit(node) {

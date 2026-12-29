@@ -1,13 +1,13 @@
 #Background [./src/backend/storage/common.ts][3]
-- Select the active source mode.
-- Give the compiler one interface for disk and snapshot reads.
+- Separate workspace persistence from compiler reads.
+- Give the compiler one interface for database, disk and snapshot reads.
 
 # Source providers [./src/backend/storage/common.ts][3]
 - import storage/shared-contracts.human as @Contracts
 - expose @SourceProvider to the compiler for read-only source access
-- select indexeddb or filesystem through WISP_SOURCE_PROVIDER at startup, default to indexeddb and restart to change modes
+- default to database-backed workspaces and allow filesystem access only for explicit checkout development
 @SourceProvider [./src/backend/storage/common.ts][3]
-- export the TypeScript interface SourceProvider for filesystem and immutable snapshot reads
+- export the TypeScript interface SourceProvider for workspace and immutable snapshot reads
 - use workspace-relative paths and reject absolute paths and traversal outside the source root
 - Reject absolute paths, backslashes, empty file path segments and traversal. Allow the empty directory selector for root listings. [./src/backend/storage/common.ts][10]
 - %readFile [./src/backend/storage/common.ts][4]

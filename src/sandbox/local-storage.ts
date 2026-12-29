@@ -1,7 +1,7 @@
-import { discoverPageRoutes } from '../../shared/routes';
-import type { CompilationStatus } from '../../shared/diagnostics';
-import { assertHomeFile, HOME_ENTRY, isHomeSource } from '../../shared/page-source';
-import { workingSources, type SourceSnapshot } from '../../shared/source-operations';
+import { discoverPageRoutes } from '../shared/pages/registry';
+import type { CompilationStatus } from '../shared/diagnostics';
+import { assertHomeFile, HOME_ENTRY, isHomeSource } from '../shared/pages/page';
+import { workingSources, type SourceSnapshot } from '../shared/source-operations';
 
 export type LocalEvent = { type: 'sources'; pages: string[] } | { type: 'compiled'; page: string; coreVersion: string; sourceRevision: string; url?: string; error?: string };
 export interface LocalRevision {

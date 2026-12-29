@@ -1,0 +1,11 @@
+# Persistent storage
+- import storage/common.human as @Storage
+- import storage/shared-contracts.human as @Contracts
+@DatabaseSourceProvider
+- implement @Storage.SourceProvider for one authorized workspace revision
+- read a consistent revision during compilation and scope change notifications to the workspace
+@Database
+- persist users, workspaces, memberships and workspace sources across restarts
+- commit each ordered batch of @Contracts.$FileOperation values and its new revision atomically
+- reject stale revisions or invalid operations without changing saved data
+- publish changes only after commit

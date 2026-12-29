@@ -16,5 +16,6 @@
 - Compare the expected snapshot before starting. Recheck each target before writing and preserve concurrent changes during recovery. [./src/backend/storage/file.ts][118]
 - conflict -> reject the batch and report the conflict to the workspace
 - Roll back completed changes in reverse order. Skip any target whose contents have changed since this batch wrote it, continue restoring other files and report incomplete recovery. [./src/backend/storage/file.ts][135]
+
 # Assumptions [./src/backend/storage/file.ts][12]
 - A mismatch anywhere in the expected Home snapshot invalidates the entire batch.

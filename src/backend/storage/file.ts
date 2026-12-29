@@ -2,7 +2,7 @@ import { readFile, readdir, realpath, stat, lstat, mkdir, writeFile, rename, unl
 import path from 'node:path';
 import chokidar from 'chokidar';
 import { applySourceOperations, workingSources, EditorOperationError, type FileOperation, type SourceChange, type SourceSnapshot } from '../../shared/source-operations';
-import { assertHomeFile } from '../../shared/page-source';
+import { assertHomeFile } from '../../shared/pages/page';
 import { normalizeSourcePath, type SourceProvider } from './common';
 
 function conflict(file: string) {

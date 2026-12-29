@@ -2,23 +2,45 @@
 
 Wisp runs a React Home page, a browser editor and a [coding agent](src/frontend/agent/README.md).
 
-## Run locally
+## Self-hosted Wisp
 
-Use Node.js 24 and run `npm ci`, `npm run build`, then `npm run dev`.
-Open [Home](http://localhost:3000/), [Editor](http://localhost:3000/editor) or [Chat](http://localhost:3000/chat).
-Rebuild after changing browser entry points or the library registry.
+Use Node.js 24. Install dependencies and build with `npm ci` and `npm run build`.
+Create each account from the server shell. In zsh, the following prompts for a password without putting it in shell history.
+Use at least 12 characters and replace `alice` with the username.
+
+```zsh
+read -rs 'password?Password: '
+WISP_PASSWORD="$password" npm run user:add -- alice
+unset password
+npm start
+```
+
+[Sign in](http://localhost:3000/login) to open your personal workspace. The **Workspace** menu on Home creates and switches workspaces, grants existing accounts read or write access, removes access, and signs out. Selection applies across tabs in that browser session. Save work before switching. Sessions expire after 24 hours.
+
+Wisp uses a single Node process and SQLite (`WISP_DB`, default `wisp.sqlite`). Keep the database outside public assets. Use an HTTPS reverse proxy with `WISP_PUBLIC_ORIGIN` set to the public origin and disable proxy buffering for `/__events`. Only share workspaces with trusted collaborators. Editable page code runs in the signed-in browser on the application origin and can make requests as the viewer.
+
+Use `npm run dev` for development. Rebuild after changing browser entry points or the library registry.
+`WISP_SOURCE_PROVIDER=filesystem npm run dev` explicitly enables unauthenticated checkout editing for local development.
+
+## Sandbox demo
+
+Run `npm run dev:sandbox` or run `npm run build:sandbox` followed by `npm run start:sandbox`.
+The demo uses IndexedDB and a separate build in `dist/sandbox/static/`. A legacy `WISP_SOURCE_PROVIDER=indexeddb` setting no longer selects the demo. Existing browser workspaces stay local.
+The starter page can load without the compiler. Previewing new edits needs the compilation endpoint.
+The Home overlay and [Chat](http://localhost:3000/chat) are always available. Choose **Connect model** to supply your own OpenAI-compatible endpoint, API key and model. The demo never pays for provider requests. If the backend is unavailable, retry from chat without resetting the workspace. Use a separate origin for the demo.
 
 ## Where to edit
 
 | Area | Start here |
 | --- | --- |
 | Home page content | [src/pages/home/index.tsx](src/pages/home/index.tsx) |
-| Browser shell and routing | [src/frontend/main.tsx](src/frontend/main.tsx) and [router.tsx](src/frontend/router.tsx) |
+| Browser shell and routing | [src/frontend/main.tsx](src/frontend/main.tsx) and [router.tsx](src/frontend/router/router.tsx) |
 | Source editing and browser tool execution | [src/frontend/editor/](src/frontend/editor/) |
-| Browser storage, hot reload and module loading | [src/frontend/runtime/](src/frontend/runtime/) |
+| Hot reload and module loading | [src/frontend/runtime/](src/frontend/runtime/) |
+| Demo storage and service worker | [src/sandbox/](src/sandbox/) |
 | Chat UI and session state | [src/frontend/agent/](src/frontend/agent/) |
 | Local HTTP and WebSocket server | [src/backend/server.ts](src/backend/server.ts) |
-| Cloudflare Worker | [src/backend/worker.ts](src/backend/worker.ts) |
+| Cloudflare Worker | [src/sandbox/worker.ts](src/sandbox/worker.ts) |
 | HTTP endpoints | [src/backend/api/](src/backend/api/) |
 | AI provider calls | [src/backend/agent/](src/backend/agent/) |
 | Page compilation and source providers | [src/backend/compiler/](src/backend/compiler/) and [storage/](src/backend/storage/) |
@@ -30,6 +52,6 @@ The backend uses the schema to describe the tool to the AI provider.
 
 ## Verification
 
-- `npm run build:static` builds the browser bundles and static site. Run this before checking a fresh checkout because the backend imports the generated library manifest.
-- `npm run check` checks TypeScript and the [source boundaries](spec/core/architecture.human).
-- `npm test` runs the compiler and agent tests in [tests/](tests/).
+- `npm run build` builds the default browser bundles and assets. Run this before checking a fresh checkout because the backend imports the generated library manifest.
+- `npm run check` checks TypeScript and the [source boundaries](spec/architecture/structure.human).
+- `npm test` runs the compiler, agent and hosted tests in [tests/](tests/). After building the demo, use `TEST_SANDBOX=1 npm test` to exercise its server too.

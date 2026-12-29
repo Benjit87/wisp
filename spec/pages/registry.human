@@ -1,13 +1,19 @@
-#Background
-- Discover Home on disk.
-- Publish the filesystem page registry.
+# Workspace page discovery
+- import pages/page.human as @Pages
+- use @PageRegistry to discover editable entries independently of application URLs
+@PageRegistry
+- register Home as the only editable @Pages.Page when home/index.tsx exists
+- missing entry -> return an empty registry
+- self-hosted -> load entries from the authorized workspace
+- filesystem mode -> receive the page registry from the server
+- source initialization and changes -> update the registry through local or backend notifications
+- keep the registry scoped to the selected source workspace
+- use the same registry for the editor preview and routing
 
 # Filesystem page registry
 - import storage/file.human as @File
 - provide @FilesystemPageRegistry in filesystem mode
 @FilesystemPageRegistry
-- filesystem mode -> read source entries from @File.FileSystemSourceProvider on the backend
-- discover Home using home/index.tsx
-- expose only the fixed home page and root route /
-- scope the registry to the selected workspace
+- read source entries from @File.FileSystemSourceProvider on the backend
+- apply the same @PageRegistry discovery rules within the selected workspace
 - send the initial registry to connected clients and publish changes after source updates

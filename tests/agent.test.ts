@@ -439,16 +439,12 @@ test('Legacy keys are removed before chat or discovery and only connect sends a 
   for (const req of requests) assert.equal(req.credentials, 'same-origin');
 });
 
-test('Worker handles credential requests before assets and restores a cookie across instances', async () => {
-  const worker = (await import('../src/backend/worker')).default;
-  const env = {
-    ASSETS: {
-      fetch: async () => {
-        throw Error('unexpected asset fetch');
-      },
-    },
-    WISP_AGENT_SECRET: 'worker-test',
-  };
+test('Worker serves BYOK independently of static assets and requires a signing secret', async () => {
+  const worker = (await import('../src/sandbox/worker')).default;
+  const ASSETS = {fetch: async () => { throw Error('Unexpected asset fetch'); }};
+  const missing = await worker.fetch(request(connect, route), {ASSETS});
+  assert.equal(missing.status, 503);
+  const env = {ASSETS, WISP_AGENT_SECRET: 'worker-test'};
   const issue = await worker.fetch(request(connect, route), env);
   const value = issue.headers.get('set-cookie')!.split(';')[0];
   const status = await worker.fetch(request({ action: 'status', url: settings.url }, route, value), {

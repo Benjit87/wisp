@@ -1,0 +1,16 @@
+# Sandbox routes
+- import router/router.human as @Navigation
+- import pages/registry.human as @Registry
+- supply @SandboxRoutes to the shared @Navigation.Router
+@SandboxRoutes [./src/sandbox/routes.ts][1]
+- use only the following public routes with the anonymous demo workspace
+- %routes [./src/sandbox/routes.ts][1]
+  - / -> Home from the local @Registry.PageRegistry
+    - always show the Editor and Chat links side by side on starter Home
+    - Mount the shared chat overlay on Home only. Keep it out of the editor and its preview.
+  - /editor -> Source editor for the local workspace
+  - /chat -> public full-page agent chat with BYOK setup available on direct visits and reloads
+    - Serve the chat document directly without embedding Home or mounting a second overlay.
+    - Missing credentials or a backend outage must never redirect to login or show Page not found.
+  - /login and all other paths -> Page not found without prompting for login
+- Verify that /login never starts authentication, even with an existing self-hosted session.

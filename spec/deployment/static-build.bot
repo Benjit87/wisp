@@ -1,19 +1,18 @@
-#Background [./scripts/build-static.ts][11] [./src/backend/static.ts][10] [./src/backend/worker.ts][7]
-- Package the site for the selected storage mode.
-- Serve it through Node or Cloudflare Workers.
+#Background
+- Package self-hosted Wisp by default.
+- Serve the application through Node.
 
-# Static build and serving [./scripts/build-static.ts][11] [./src/backend/static.ts][10] [./src/backend/worker.ts][7]
+# Static build and serving
 - import runtime/shared-build.human as @Build
-- use @StaticBuild to package the site for the selected source mode
-@StaticBuild [./scripts/build-static.ts][11] [./src/backend/static.ts][10] [./src/backend/worker.ts][7]
-- npm run build:static copies @Build.ShellBundle unchanged into the published site in either source mode
-- Copy the built module without recompiling the shell. Use the same build version for the published page and shared modules. [./scripts/build-static.ts][13]
+- use @StaticBuild for self-hosted application assets
+@StaticBuild [./scripts/build-static.ts][18]
+- npm run dev starts self-hosted development by default
+- npm run build packages the shell and static assets for npm start
+- copy @Build.ShellBundle unchanged into the published site
 - package app, editor and chat HTML, shared modules, editor assets and llms.txt alongside core.js
-- Write index.html, editor.html and chat.html. Embed the precompiled Home entry in index.html and copy the shared modules and editor assets. [./scripts/build-static.ts][24]
-- include the module worker in IndexedDB mode and export fixed configuration and workspace templates when known at build time
-- npm run build:static captures all Home sources including uncommitted changes as /__workspace-template in IndexedDB mode
 - serve /editor from editor HTML and fall back to app HTML for page routes
-- Node and Cloudflare Workers share a same-origin handler for /__health and /__compile-page
-- filesystem mode requires Node checkout access and WebSocket HMR
-- Cloudflare Workers serve static assets and handle /__health and /__compile-page for IndexedDB mode
-- Read /__source-mode from the asset binding. Return 503 for filesystem builds and use the common API handler for IndexedDB builds. [./src/backend/worker.ts][11]
+- serve /__health and require an authorized workspace for compilation and module requests
+- enable Node checkout access and WebSocket HMR only for explicit filesystem development
+- Copy the built module without recompiling the shell. [./scripts/build-static.ts][23]
+- Serve the login shell without embedding private workspace sources or compiled previews in public assets.
+- Verify production startup with no demo build output. Do not expose filesystem write endpoints in the default application.

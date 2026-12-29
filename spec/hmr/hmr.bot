@@ -13,18 +13,15 @@
 - use @Storage.SourceProvider for source reads, directory listings and existence checks during import resolution
 - resolve shared imports through the exports of core.js without bundling another copy into a page
 - Use the built-in export list and generated library mappings to validate imports before emitting shared module URLs. [./src/backend/compiler/module-registry.ts][10]
-- use the same compilation and hot reload pipeline for both source providers
+- use the same compilation and hot reload pipeline for all source providers
 - share the prebuilt shell across workspaces
 - transform each page module independently without bundling
-- Node, Cloudflare Workers and static Home builds share Babel for TypeScript and JSX and pass CSS through unchanged
+- all compilation targets share Babel for TypeScript and JSX and pass CSS through unchanged
 - produce browser-loadable ES modules and resolve imports to shared shell or page-local modules
-- indexeddb mode
-  - create a fresh @Snapshot.SnapshotSourceProvider for each complete page snapshot submitted to the stateless compilation API
-  - return compiled ES modules, entry identity and source revision on success or diagnostics on failure
-  - POST /__compile-page accepts page, files, sourceRevision and coreVersion. Return 409 for stale shell versions and 422 for invalid snapshots or compilation failures. [./src/backend/api/compile.ts][8]
-  - release the request snapshot, dependency graph and compiled output after responding without maintaining a backend synchronization session
+- self-hosted -> compile the authorized saved workspace revision and publish updates only to authorized subscribers
+  - scope dependency graphs and compiled modules by workspace, revision and shell build
 - filesystem mode
   - subscribe to @File.FileSystemSourceProvider changes and publish HMR updates
-  - Use filesystem change events to invalidate affected modules and publish updated URLs or diagnostics through /__hmr. [./src/backend/server.ts][246]
+  - Use filesystem change events to invalidate affected modules and publish updated URLs or diagnostics through /__hmr. [./src/backend/server.ts][261]
   - retain source dependency graph and compiled module cache on backend
   - cache transformed modules on backend and notify connected browsers of updates

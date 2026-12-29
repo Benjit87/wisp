@@ -2,10 +2,11 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import 'monaco-editor/esm/vs/language/typescript/monaco.contribution';
 import 'monaco-editor/esm/vs/language/css/monaco.contribution';
 import './editor.css';
-import { HOME_ENTRY } from '../../shared/page-source';
+import { HOME_ENTRY } from '../../shared/pages/page';
 import { bindEditorWorkspace, editorAPI, type EditorResult } from './editor-api';
 import { registerWebMCP } from '../webmcp/service';
-import { BrowserWorkspace, FilesystemWorkspace, type EditorWorkspace } from './workspace';
+import { services } from '../services';
+import { FilesystemWorkspace, RemoteWorkspace } from './workspace';
 
 (globalThis as typeof globalThis & { MonacoEnvironment: { getWorker: (_: string, label: string) => Worker } }).MonacoEnvironment = {
   getWorker: (_, label) => new Worker('/editor-assets/' + (label === 'typescript' || label === 'javascript' ? 'ts.worker.js' : label === 'css' ? 'css.worker.js' : 'editor.worker.js'), { type: 'module' }),
@@ -54,10 +55,8 @@ root.innerHTML = `<header><strong>Wisp Editor</strong><span id="status" role="st
 <section class="preview"><div class="toolbar">Live preview</div><iframe title="Live page preview" src="about:blank"></iframe></section></div>`;
 const status = document.getElementById('status')!;
 const files = document.getElementById('files')!;
-const configuration = await fetch('/__source-mode').then(response => response.json());
-const filesystem = configuration.mode === 'filesystem';
 const onStatus = (message: string) => { status.textContent = message; };
-const workspace: EditorWorkspace = filesystem ? new FilesystemWorkspace(onStatus, syncModels) : new BrowserWorkspace(onStatus, undefined, syncModels);
+const workspace = services.workspace(onStatus, syncModels);
 let updatingModels = false;
 const conflicts = new Set<string>();
 const pendingModelWrites = new Map<string, number>();
@@ -92,7 +91,7 @@ function syncModels(previous: Record<string, string>, current: Record<string, st
       if (previous[file] === current[file] || model.getValue() === current[file]) continue;
       if (model.getValue() !== previous[file]) {
         conflicts.add(file);
-        status.textContent = 'Disk conflict: ' + file + '. Resolve before saving.';
+        status.textContent = 'Workspace conflict: ' + file + '. Resolve before saving.';
         continue;
       }
       if (!(file in current)) {
@@ -146,12 +145,12 @@ document.getElementById('resolve')!.onclick = async () => {
   if (!active || !conflicts.has(active)) return;
   const file = active;
   const model = models.get(file)!;
-  if (confirm('Keep your local edit and replace the current disk file? Cancel to keep the disk version.')) {
-    try { if (workspace instanceof FilesystemWorkspace) await workspace.resolveConflict(file, model.getValue()); else unwrap(await editorAPI.writeFile(file, model.getValue())); conflicts.delete(file); }
+  if (confirm('Keep your local edit and replace the saved file? Cancel to keep the saved version.')) {
+    try { if (workspace instanceof FilesystemWorkspace || workspace instanceof RemoteWorkspace) await workspace.resolveConflict(file, model.getValue()); else unwrap(await editorAPI.writeFile(file, model.getValue())); conflicts.delete(file); }
     catch (error) { status.textContent = String(error); }
   } else {
     conflicts.delete(file);
-    if (workspace instanceof FilesystemWorkspace) await workspace.resolveConflict(file);
+    if (workspace instanceof FilesystemWorkspace || workspace instanceof RemoteWorkspace) await workspace.resolveConflict(file);
     if (workspace.listFiles().includes(file)) {
       updatingModels = true;
       try { model.setValue(workspace.readFile(file)); } finally { updatingModels = false; }
@@ -181,53 +180,19 @@ document.getElementById('delete')!.onclick = async () => {
   try { unwrap(await editorAPI.deleteFile(file)); forget(file); }
   catch (error) { status.textContent = String(error); }
 };
-function addResetHome(browser: BrowserWorkspace) {
-  const button = document.createElement('button');
-  button.textContent = 'Reset Home';
-  document.querySelector('.file-actions')!.append(button);
-  const dialog = document.createElement('dialog');
-  dialog.setAttribute('aria-labelledby', 'reset-title');
-  dialog.innerHTML = `<form method="dialog">
-    <strong id="reset-title">Reset Home?</strong>
-    <p>This will replace your Home files in this browser with the published version.
-    Local edits and files you added to Home will be lost.</p>
-    <button value="cancel" autofocus>Cancel</button>
-    <button value="reset">Reset Home</button>
-  </form>`;
-  root.append(dialog);
-  button.onclick = () => {
-    dialog.returnValue = 'cancel';
-    dialog.showModal();
-  };
-  dialog.onclose = async () => {
-    if (dialog.returnValue !== 'reset') return;
-    const panel = document.querySelector<HTMLElement>('.workspace')!;
-    panel.inert = true;
-    editor.updateOptions({ readOnly: true });
-    status.textContent = 'Restoring Home…';
-    try {
-      await browser.resetHome();
+const workspaceReady = workspace.initialize();
+bindEditorWorkspace(workspace, workspaceReady);
+void registerWebMCP().catch(console.error);
+workspaceReady.then(() => {
+  services.editor?.(workspace, () => {
       editor.setModel(null);
       for (const model of models.values()) model.dispose();
       models.clear();
       conflicts.clear();
-      for (const file of browser.listFiles()) modelFor(file);
+      for (const file of workspace.listFiles()) modelFor(file);
       open(HOME_ENTRY);
       document.querySelector('iframe')!.src = '/workspace-preview/';
-    } catch (error) {
-      status.textContent = 'Reset failed: ' + String(error);
-    } finally {
-      editor.updateOptions({ readOnly: false });
-      panel.inert = false;
-    }
-  };
-}
-
-const workspaceReady = workspace.initialize();
-bindEditorWorkspace(workspace, filesystem ? 'filesystem' : 'indexeddb', workspaceReady);
-void registerWebMCP().catch(console.error);
-workspaceReady.then(() => {
-  if (workspace instanceof BrowserWorkspace) addResetHome(workspace);
+  });
   document.querySelector('iframe')!.src = '/workspace-preview/';
   for (const file of workspace.listFiles()) modelFor(file);
   (document.getElementById('create') as HTMLButtonElement).disabled = false;
