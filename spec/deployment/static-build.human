@@ -4,8 +4,12 @@
 
 # Static build and serving
 - import runtime/shared-build.human as @Build
+- import auth/setup.human as @Accounts
 - use @StaticBuild for self-hosted application assets
 @StaticBuild
+- use @Accounts.DevelopmentSetup for database-backed npm run dev
+- npm start uses @Accounts.Setup and requires manual login
+- reject WISP_DEV_USERNAME, WISP_DEV_PASSWORD and WISP_DEV_AUTO_LOGIN on npm start or in production
 - npm run dev starts self-hosted development by default
 - npm run build packages the shell and static assets for npm start
 - copy @Build.ShellBundle unchanged into the published site

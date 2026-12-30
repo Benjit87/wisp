@@ -1,7 +1,9 @@
 # Self-hosted login
 - import auth/session.human as @Sessions
+- import auth/setup.human as @Setup
 @Authentication
 - verify login credentials before issuing a @Sessions.$Session
 - resolve the current user from the server session on each protected request
 - missing or invalid session -> reject protected requests and prompt the browser to sign in
 - logout -> revoke the session and clear private browser state including provider credentials
+- use the same credential checks, sessions and workspace permissions for @Setup.DevelopmentSetup automatic login and manual login

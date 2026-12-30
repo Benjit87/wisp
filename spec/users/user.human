@@ -1,3 +1,4 @@
 $User
+- assign a system role of regular user or superuser independently of workspace ownership
 - identify each account by a stable unique ID
 - keep account identity independent of workspace membership and AI provider credentials

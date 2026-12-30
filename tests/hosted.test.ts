@@ -6,14 +6,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
 import { openDatabase } from '../src/backend/database/store';
-import { addUser } from '../src/backend/users/user';
+import { development } from '../src/backend/auth/setup';
+import { addUser, recover, isSuperuser, verifyUser } from '../src/backend/users/user';
 import { sandboxRoutes } from '../src/sandbox/routes';
 import { selfHostedRoutes } from '../src/frontend/router/routes';
 
-async function start(t: TestContext, database: string, args: string[] = []) {
+async function start(t: TestContext, database: string, args: string[] = [], env: NodeJS.ProcessEnv = {}, onToken?: (token: string) => void) {
   const child = spawn(process.execPath, ['--import', 'tsx', 'src/backend/server.ts', ...args], {
     env: {
       ...process.env,
+      WISP_DEV_USERNAME: undefined, WISP_DEV_PASSWORD: undefined, WISP_DEV_AUTO_LOGIN: undefined,
+      ...env,
       PORT: '0',
       WISP_DB: database,
       WISP_SOURCE_PROVIDER: 'database',
@@ -30,6 +33,8 @@ async function start(t: TestContext, database: string, args: string[] = []) {
   const origin = await new Promise<string>((resolve, reject) => {
     child.once('exit', (code) => reject(new Error('Server exited: ' + code)));
     child.stdout.on('data', (data) => {
+      const token = String(data).match(/setup token: ([a-f0-9]{64})/);
+      if (token) onToken?.(token[1]);
       const match = String(data).match(/http:\/\/127\.0\.0\.1:\d+/);
       if (match) resolve(match[0]);
     });
@@ -133,4 +138,61 @@ test('anonymous sandbox always serves chat and requires visitor credentials', {
   for (const path of ['/__agent', '/__agent/models']) {
     assert.equal((await request(path, '', JSON.stringify({url,model:'example'}))).status, 401);
   }
+});
+
+test('first account, admin authorization, invitation redemption and recovery', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'wisp-setup-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = join(dir, 'test.sqlite');
+  let token = '';
+  const request = await start(t, file, [], {}, value => { token = value; });
+  const credentials = 'name=first&password=example-password';
+  assert.equal((await request('/')).headers.get('location'), '/setup');
+  assert.equal((await request('/setup', '', credentials)).status, 403);
+  assert.ok(token);
+  const signup = (name: string) => request('/setup', '', 'token=' + token + '&name=' + name + '&password=example-password');
+  const results = await Promise.all([signup('first'), signup('second')]);
+  assert.equal(results.filter(r => r.status === 303).length, 1);
+  assert.equal((await signup('late')).status, 404);
+  const db = openDatabase(file);
+  t.after(() => db.close());
+  const users = db.prepare('SELECT name FROM users').all();
+  assert.equal(users.length, 1);
+  const login = async (name: string) => (await request('/login', '', 'name=' + name + '&password=example-password'))
+    .headers.get('set-cookie')!.split(';')[0];
+  const admin = await login(String(users[0].name));
+  assert.match(await (await request('/', admin)).text(), /Manage accounts/);
+  const link = await (await request('/admin', admin, 'action=invite')).text();
+  const invite = link.match(/invite#([a-f0-9]{64})/)![1];
+  const redeem = (name: string) => request('/invite', '', 'token=' + invite + '&name=' + name + '&password=example-password&role=superuser');
+  assert.equal((await redeem(String(users[0].name))).status, 400);
+  assert.equal((await redeem('guest')).status, 303);
+  assert.equal((await redeem('again')).status, 400);
+  const guest = await login('guest');
+  assert.equal((await request('/admin', guest, 'action=invite')).status, 403);
+  assert.equal((await request('/admin', admin, 'name=other&password=example-password')).status, 200);
+  await recover(db, 'guest', 'changed-password');
+  assert.equal((await request('/__context', guest)).status, 401);
+  await recover(db, 'guest');
+  assert.ok(isSuperuser(db, (await verifyUser(db, 'guest', 'changed-password'))!));
+});
+
+test('development seeding, local automatic login and production guards', async t => {
+  const env = { npm_lifecycle_event: 'dev', NODE_ENV: 'development', WISP_DEV_USERNAME: 'local',
+    WISP_DEV_PASSWORD: 'example-password', WISP_DEV_AUTO_LOGIN: 'true' };
+  assert.throws(() => development({ ...env, npm_lifecycle_event: 'start' }));
+  assert.throws(() => development({ ...env, NODE_ENV: 'production' }));
+  assert.throws(() => development({ ...env, WISP_DEV_PASSWORD: undefined }));
+  const dir = await mkdtemp(join(tmpdir(), 'wisp-dev-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = join(dir, 'test.sqlite');
+  const request = await start(t, file, [], env);
+  const cookie = (await request('/')).headers.get('set-cookie')!.split(';')[0];
+  assert.equal((await request('/', cookie)).status, 200);
+  assert.equal((await request('/__logout', cookie, '')).headers.get('location'), '/login');
+  assert.equal((await request('/login')).status, 200);
+  const manual = await start(t, file, [], { ...env, WISP_DEV_AUTO_LOGIN: 'false' });
+  assert.equal((await manual('/')).headers.get('location'), '/login');
+  const changed = await start(t, file, [], { ...env, WISP_DEV_PASSWORD: 'different-password' });
+  assert.equal((await changed('/')).headers.get('location'), '/login');
 });

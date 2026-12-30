@@ -4,3 +4,4 @@
 - check the signed-in user's current @Access.$Membership on the server for each workspace operation
 - require read access for sources, compiled modules and subscriptions and write access for mutations including agent edits
 - deny missing permissions and end subscriptions when access is revoked
+- superuser status grants no workspace access or membership management rights by itself

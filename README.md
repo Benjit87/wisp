@@ -5,14 +5,18 @@ Wisp runs a React Home page, a browser editor and a [coding agent](src/frontend/
 ## Self-hosted Wisp
 
 Use Node.js 24. Install dependencies and build with `npm ci` and `npm run build`.
-Create each account from the server shell. In zsh, the following prompts for a password without putting it in shell history.
-Use at least 12 characters and replace `alice` with the username.
+Run `npm start` and open [Wisp](http://localhost:3000/). On an empty database, enter the single-use token printed in the server terminal, choose a username and a password of at least 12 characters, then sign in. Restarting replaces an unused token.
+
+The first account is a superuser. Use **Workspace → Manage accounts** to create regular users or generate single-use invitation links valid for 24 hours. Superusers still need explicit access to other people's workspaces.
+
+For local development, set `WISP_DEV_USERNAME` and `WISP_DEV_PASSWORD` together in `.env` and run `npm run dev`. This seeds an empty database once. Existing credentials stay unchanged. Set `WISP_DEV_AUTO_LOGIN=true` to sign in automatically on a local visit to `/`. Leave it unset or false to test manual login. Use a separate development database and keep the development server private. Remove all three settings before using `npm start`.
+
+Existing databases retain their accounts as regular users. To grant or recover superuser access, run `npm run user:promote -- alice` with an existing username. To reset a password, use the zsh commands below. Replace `user:reset` with `user:add` to create an account from the shell. Promotion and password resets sign the affected user out.
 
 ```zsh
 read -rs 'password?Password: '
-WISP_PASSWORD="$password" npm run user:add -- alice
+WISP_PASSWORD="$password" npm run user:reset -- alice
 unset password
-npm start
 ```
 
 [Sign in](http://localhost:3000/login) to open your personal workspace. The **Workspace** menu on Home creates and switches workspaces, grants existing accounts read or write access, removes access, and signs out. Selection applies across tabs in that browser session. Save work before switching. Sessions expire after 24 hours.

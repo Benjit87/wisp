@@ -1,8 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createHmac } from 'node:crypto';
-import { loginHTML, controls } from '../auth/login';
+import { loginHTML, controls, accountPage } from '../auth/login';
 import { login, session, sessionKey } from '../auth/session';
-import { verifyUser } from '../users/user';
+import { setup, localRequest, type development } from '../auth/setup';
+import { administrator, consume, invite } from '../users/admin';
+import { addUser, empty, verifyUser } from '../users/user';
 import { grant, membership } from '../permissions/access';
 import { commitBatch, createWorkspace, openDatabase, snapshot, transaction } from '../database/store';
 import { routes, coreVersion, workspaceTemplate, html, editorHTML, chatHTML } from '../site';
@@ -19,8 +21,9 @@ async function body(req: IncomingMessage, limit = 8192) {
   }
   return Buffer.concat(chunks).toString();
 }
-export function hosted(secret: string) {
+export async function hosted(secret: string, dev: ReturnType<typeof development>) {
   const db = openDatabase();
+  const setupToken = await setup(db, dev);
   const rooms = new Map<string, LiveWorkspace>();
   const validate = () => {
     for (const room of rooms.values()) room.validate();
@@ -50,10 +53,42 @@ export function hosted(secret: string) {
           (origin.startsWith('https:') ? '; Secure' : ''),
         'wisp_agent=; Path=/__agent; Max-Age=0; HttpOnly; SameSite=Strict',
       ]);
-    if (path === routes.login) {
-      if (!post) return reply(200, loginHTML);
+    const current = session(db, id);
+    const first = setupToken && empty(db);
+    if (first && !path.startsWith('/__') && path !== '/setup') return redirect('/setup');
+    if (path === '/setup' || path === '/invite' || path === '/admin') {
+      res.setHeader('Referrer-Policy', 'no-referrer');
+      res.setHeader('X-Frame-Options', 'DENY');
+      if (path === '/setup' && !first) return reply(404, 'Setup closed');
+      if (path === '/admin' && !administrator(db, id)) return reply(403, 'Superuser required');
+      if (!post) return reply(200, accountPage(path));
       const fields = new URLSearchParams(await body(req));
-      const user = await verifyUser(db, fields.get('name') ?? '', fields.get('password') ?? '');
+      if (path === '/admin' && fields.get('action') === 'invite') {
+        const link = origin + '/invite#' + invite(db, id);
+        return reply(200, accountPage(path, '', link));
+      }
+      const submitted = fields.get('token') ?? '';
+      if (path === '/setup' && submitted !== setupToken)
+        return reply(403, accountPage(path, 'Check the token in the server terminal.'));
+      try {
+        await addUser(db, fields.get('name') ?? '', fields.get('password') ?? '', () => {
+          if (path === '/setup') return empty(db);
+          if (path === '/invite') return consume(db, submitted);
+          return administrator(db, id);
+        });
+      } catch {
+        return reply(400, accountPage(path, 'Could not create account. Check the username, password and any token.'));
+      }
+      return path === '/admin' ? reply(200, accountPage(path, 'Account created.')) : redirect('/login');
+    }
+    const automatic = dev?.auto && !current && path === '/' && req.method === 'GET' && localRequest(req);
+    if (path === routes.login || automatic) {
+      if (!post && !automatic) return reply(200, loginHTML);
+      const fields = automatic ? undefined : new URLSearchParams(await body(req));
+      const user = fields
+        ? await verifyUser(db, fields.get('name') ?? '', fields.get('password') ?? '')
+        : await verifyUser(db, dev!.name, dev!.password);
+      if (!user && automatic) return redirect('/login');
       if (!user)
         return reply(
           401,
@@ -73,7 +108,6 @@ export function hosted(secret: string) {
       validate();
       return;
     }
-    const current = session(db, id);
     const internal = path.startsWith('/__');
     const page = [routes.home, '/workspace-preview', '/workspace-preview/', routes.editor, routes.chat].includes(
       path
@@ -117,7 +151,7 @@ export function hosted(secret: string) {
         .prepare('SELECT id,name,role FROM workspaces JOIN memberships ON workspace=id WHERE user=? ORDER BY name')
         .all(user) as { id: string; name: string; role: string }[];
       const document = path === routes.editor ? editorHTML : path === routes.chat ? chatHTML : html;
-      const toolbar = path === '/' ? controls(workspace, list) : '';
+      const toolbar = path === '/' ? controls(workspace, list, administrator(db, id)) : '';
       return reply(
         200,
         document

@@ -1,0 +1,16 @@
+# Self-hosted account management
+- import users/user.human as @Users
+@Administration [./src/backend/users/admin.ts][6] [./src/backend/users/admin.ts][11]
+- after setup only a superuser can create or invite additional accounts through the app
+- verify the acting user's system role on the server for each administrative action
+- create additional @Users.$User accounts as regular users by default
+- require a valid invitation for invite-based registration
+- retain server CLI account creation and support password resets and superuser recovery from the server shell
+- Check the current role before creating an account or issuing an invitation. Reject regular users even when they own a workspace.
+- Bind the invited role on the server. Reject expired or consumed invitations and consume a valid invitation atomically with account creation.
+- Apply the same username and password rules to the app and CLI. Keep recovery available without a working browser session.
+
+# Assumptions
+- Superusers share single-use invitation links manually. Links expire after 24 hours.
+- CLI recovery promotes a named existing account. CLI creation on an empty database creates the first superuser.
+- Resetting a password revokes that account's active sessions.
