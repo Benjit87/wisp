@@ -1,9 +1,11 @@
 # Authorization
-- import workspace/membership.human as @Access
+- import backoffice/membership.human as @Access
 @WorkspacePermissions [./src/backend/permissions/access.ts][2] [./src/backend/permissions/access.ts][5]
 - check the signed-in user's current @Access.$Membership on the server for each workspace operation
 - require read access for sources, compiled modules and subscriptions and write access for mutations including agent edits
 - deny missing permissions and end subscriptions when access is revoked
+- superuser status grants no workspace access or membership management rights by itself
 - Apply the same checks to direct API calls, editor tools and agent actions. Hiding controls alone cannot authorize a request.
 - Recheck membership before committing changes. Denied requests leave stored revisions unchanged and return no private content.
 - Test access with two accounts by revoking one while a preview and subscription are open.
+- Verify a superuser without membership cannot read a private workspace, modify it or grant themselves access. A read grant still forbids writes.

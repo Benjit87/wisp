@@ -4,8 +4,12 @@
 
 # Static build and serving
 - import runtime/shared-build.human as @Build
+- import auth/setup.human as @Accounts
 - use @StaticBuild for self-hosted application assets
 @StaticBuild [./scripts/build-static.ts][18]
+- use @Accounts.DevelopmentSetup for database-backed npm run dev
+- npm start uses @Accounts.Setup and requires manual login
+- reject WISP_DEV_USERNAME, WISP_DEV_PASSWORD and WISP_DEV_AUTO_LOGIN on npm start or in production
 - npm run dev starts self-hosted development by default
 - npm run build packages the shell and static assets for npm start
 - copy @Build.ShellBundle unchanged into the published site
@@ -13,6 +17,9 @@
 - serve /editor from editor HTML and fall back to app HTML for page routes
 - serve /__health and require an authorized workspace for compilation and module requests
 - enable Node checkout access and WebSocket HMR only for explicit filesystem development
-- Copy the built module without recompiling the shell. [./scripts/build-static.ts][23]
+- Copy the built module without recompiling the shell.
 - Serve the login shell without embedding private workspace sources or compiled previews in public assets.
 - Verify production startup with no demo build output. Do not expose filesystem write endpoints in the default application.
+- Select development behavior from the launch command. Setting environment credentials alone cannot enable it.
+- Reject development authentication settings before accepting requests, even if automatic login is set to false. Identify conflicting variable names without printing values.
+- Keep credentials and setup tokens out of generated assets. Leave sandbox and explicit filesystem development outside database account setup.

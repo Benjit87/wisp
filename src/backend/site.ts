@@ -6,7 +6,7 @@ import './compiler/libraries';
 
 export const demo = process.argv.includes('--sandbox');
 export const output = demo ? 'dist/sandbox' : 'dist';
-export const routes: {home:string;editor:string;chat:string;login?:string} =
+export const routes: {home:string;editor:string;chat:string;login?:string;backoffice?:string;admin?:string} =
   JSON.parse(await readFile(output + '/routes.json','utf8'));
 // Older checkouts set indexeddb in .env. Only the demo entry may select it.
 const configured = process.env.WISP_SOURCE_PROVIDER;

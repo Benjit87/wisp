@@ -1,11 +1,14 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createHmac } from 'node:crypto';
-import { loginHTML, controls } from '../auth/login';
+import { loginHTML, setupPage } from '../auth/login';
 import { login, session, sessionKey } from '../auth/session';
-import { verifyUser } from '../users/user';
+import { setup, localRequest, type development } from '../auth/setup';
+import { administrator } from '../users/admin';
+import { addUser, empty, verifyUser } from '../users/user';
 import { grant, membership } from '../permissions/access';
 import { commitBatch, createWorkspace, openDatabase, snapshot, transaction } from '../database/store';
 import { routes, coreVersion, workspaceTemplate, html, editorHTML, chatHTML } from '../site';
+import { adminPage, deniedPage, backofficePage } from './backoffice';
 import { LiveWorkspace } from './live';
 import { isAgentRoute } from '../api/agent';
 
@@ -19,8 +22,11 @@ async function body(req: IncomingMessage, limit = 8192) {
   }
   return Buffer.concat(chunks).toString();
 }
-export function hosted(secret: string) {
+export async function hosted(secret: string, dev: ReturnType<typeof development>) {
+  const { backoffice: landing, admin } = routes;
+  if (!landing || !admin) throw new Error('Missing backoffice routes. Run npm run build.');
   const db = openDatabase();
+  const setupToken = await setup(db, dev);
   const rooms = new Map<string, LiveWorkspace>();
   const validate = () => {
     for (const room of rooms.values()) room.validate();
@@ -50,10 +56,53 @@ export function hosted(secret: string) {
           (origin.startsWith('https:') ? '; Secure' : ''),
         'wisp_agent=; Path=/__agent; Max-Age=0; HttpOnly; SameSite=Strict',
       ]);
-    if (path === routes.login) {
-      if (!post) return reply(200, loginHTML);
+    const current = session(db, id);
+    const first = setupToken && empty(db);
+    if (path === '/invite') return reply(404, 'Page not found');
+    if (first && !path.startsWith('/__') && path !== '/setup') return redirect('/setup');
+    if (path === landing || path === admin) {
+      if (!current) return redirect('/login');
+      res.setHeader('Referrer-Policy', 'no-referrer');
+      res.setHeader('X-Frame-Options', 'DENY');
+      const superuser = administrator(db, id);
+      if (path === landing) return post ? reply(405, 'Method not allowed') : reply(200, backofficePage(superuser));
+      if (!superuser) return reply(403, deniedPage());
+      if (!post) return reply(200, adminPage());
       const fields = new URLSearchParams(await body(req));
-      const user = await verifyUser(db, fields.get('name') ?? '', fields.get('password') ?? '');
+      if (!administrator(db, id)) return reply(403, deniedPage());
+      if (fields.has('action')) return reply(400, adminPage('Unknown action.'));
+      try {
+        await addUser(db, fields.get('name') ?? '', fields.get('password') ?? '', () => administrator(db, id));
+      } catch {
+        if (!administrator(db, id)) return reply(403, deniedPage());
+        return reply(400, adminPage('Could not create account. Check the username and password.'));
+      }
+      return reply(200, adminPage('Account created.'));
+    }
+    if (path === '/setup') {
+      res.setHeader('Referrer-Policy', 'no-referrer');
+      res.setHeader('X-Frame-Options', 'DENY');
+      if (!first) return reply(404, 'Setup closed');
+      if (!post) return reply(200, setupPage());
+      const fields = new URLSearchParams(await body(req));
+      const submitted = fields.get('token') ?? '';
+      if (submitted !== setupToken)
+        return reply(403, setupPage('Check the token in the server terminal.'));
+      try {
+        await addUser(db, fields.get('name') ?? '', fields.get('password') ?? '', () => empty(db));
+      } catch {
+        return reply(400, setupPage('Could not create account. Check the username and password.'));
+      }
+      return redirect('/login');
+    }
+    const automatic = dev?.auto && !current && path === '/' && req.method === 'GET' && localRequest(req);
+    if (path === routes.login || automatic) {
+      if (!post && !automatic) return reply(200, loginHTML);
+      const fields = automatic ? undefined : new URLSearchParams(await body(req));
+      const user = fields
+        ? await verifyUser(db, fields.get('name') ?? '', fields.get('password') ?? '')
+        : await verifyUser(db, dev!.name, dev!.password);
+      if (!user && automatic) return redirect('/login');
       if (!user)
         return reply(
           401,
@@ -62,7 +111,7 @@ export function hosted(secret: string) {
       const next = login(db, user, await workspaceTemplate());
       db.prepare('DELETE FROM sessions WHERE id=?').run(id);
       cookie(next);
-      redirect('/');
+      redirect(landing);
       validate();
       return;
     }
@@ -73,7 +122,6 @@ export function hosted(secret: string) {
       validate();
       return;
     }
-    const current = session(db, id);
     const internal = path.startsWith('/__');
     const page = [routes.home, '/workspace-preview', '/workspace-preview/', routes.editor, routes.chat].includes(
       path
@@ -113,11 +161,7 @@ export function hosted(secret: string) {
     const supplied = req.headers['x-wisp-context'] ?? new URL(req.url!, origin).searchParams.get('context');
     if (supplied && supplied !== context) return json(409, { error: 'Workspace changed' });
     if (page) {
-      const list = db
-        .prepare('SELECT id,name,role FROM workspaces JOIN memberships ON workspace=id WHERE user=? ORDER BY name')
-        .all(user) as { id: string; name: string; role: string }[];
       const document = path === routes.editor ? editorHTML : path === routes.chat ? chatHTML : html;
-      const toolbar = path === '/' ? controls(workspace, list) : '';
       return reply(
         200,
         document
@@ -133,7 +177,6 @@ export function hosted(secret: string) {
               workspace +
               '" '
           )
-          .replace('<script type="module"', () => toolbar + '<script type="module"')
       );
     }
     if (isAgentRoute(path))

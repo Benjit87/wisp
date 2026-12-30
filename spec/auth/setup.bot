@@ -1,0 +1,26 @@
+# First account for database-backed self-hosting
+- import users/user.human as @Users
+@Setup [./src/backend/auth/setup.ts][24]
+- while no accounts exist, direct signed-out visitors to a setup page
+- print a single-use setup token in the server terminal and require it with the chosen username and password
+- create the first @Users.$User as superuser and close setup in one atomic operation, even when requests race
+- after setup require normal sign-in and keep public registration closed
+- existing accounts without a superuser -> keep setup closed and use server CLI recovery
+- Generate an unpredictable token and keep it out of URLs, browser assets and request logs. Validate it and the normal account rules before creating a user.
+- Recheck the empty account table inside the write transaction. Concurrent submissions produce one account and no automatic session. Reject later attempts even with a previously valid token.
+@DevelopmentSetup [./src/backend/auth/setup.ts][6]
+- only allow development credentials and automatic login under npm run dev bound to loopback with local requests
+- read WISP_DEV_USERNAME and WISP_DEV_PASSWORD together from .env
+- when configured and no accounts exist, seed the first superuser instead of showing setup, including after a database reset
+- never change existing credentials or roles on startup
+- without development credentials use @Setup
+- WISP_DEV_AUTO_LOGIN=true -> sign in locally with the configured credentials and open /backoffice
+- missing or invalid credentials -> never grant a session
+- WISP_DEV_AUTO_LOGIN unset or false -> require normal sign-in so developers can test authentication
+- Apply the landing redirect only when establishing a session. A signed-in visit to / must still open Home.
+- Keep credentials on the server. Check the local connection and host before automatic login. Forwarded headers alone cannot establish locality.
+- Verify a restart preserves the existing account even after .env changes. A password mismatch must leave manual login available.
+
+# Assumptions
+- Restarting an unconfigured server replaces its setup token. Failed submissions leave setup available until the first account commits.
+- A partial credential pair fails development startup with a configuration error that omits the password.

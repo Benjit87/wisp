@@ -1,3 +1,4 @@
+import { sessionKey } from '../src/backend/auth/session';
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -6,14 +7,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
 import { openDatabase } from '../src/backend/database/store';
-import { addUser } from '../src/backend/users/user';
+import { development } from '../src/backend/auth/setup';
+import { addUser, recover, isSuperuser, verifyUser } from '../src/backend/users/user';
 import { sandboxRoutes } from '../src/sandbox/routes';
 import { selfHostedRoutes } from '../src/frontend/router/routes';
 
-async function start(t: TestContext, database: string, args: string[] = []) {
+async function start(t: TestContext, database: string, args: string[] = [], env: NodeJS.ProcessEnv = {}, onToken?: (token: string) => void) {
   const child = spawn(process.execPath, ['--import', 'tsx', 'src/backend/server.ts', ...args], {
     env: {
       ...process.env,
+      WISP_DEV_USERNAME: undefined, WISP_DEV_PASSWORD: undefined, WISP_DEV_AUTO_LOGIN: undefined,
+      ...env,
       PORT: '0',
       WISP_DB: database,
       WISP_SOURCE_PROVIDER: 'database',
@@ -30,6 +34,8 @@ async function start(t: TestContext, database: string, args: string[] = []) {
   const origin = await new Promise<string>((resolve, reject) => {
     child.once('exit', (code) => reject(new Error('Server exited: ' + code)));
     child.stdout.on('data', (data) => {
+      const token = String(data).match(/setup token: ([a-f0-9]{64})/);
+      if (token) onToken?.(token[1]);
       const match = String(data).match(/http:\/\/127\.0\.0\.1:\d+/);
       if (match) resolve(match[0]);
     });
@@ -52,7 +58,7 @@ test('self-hosted routes, isolated revisions, sharing and revocation', { timeout
   for (const name of ['alice', 'bob']) await addUser(db, name, password);
   db.close();
   const request = await start(t, file);
-  for (const path of ['/', '/editor', '/chat', '/workspace-preview/']) {
+  for (const path of ['/', '/editor', '/chat', '/workspace-preview/', '/backoffice', '/admin']) {
     assert.equal((await request(path)).headers.get('location'), selfHostedRoutes.login);
   }
   assert.equal((await request('/login')).status, 200);
@@ -61,6 +67,7 @@ test('self-hosted routes, isolated revisions, sharing and revocation', { timeout
   async function signIn(name: string) {
     const response = await request('/login', '', 'name=' + name + '&password=' + password);
     assert.equal(response.status, 303);
+    assert.equal(response.headers.get('location'), selfHostedRoutes.backoffice);
     return response.headers.get('set-cookie')!.split(';')[0];
   }
   const alice = await signIn('alice'),
@@ -107,7 +114,10 @@ test('self-hosted routes, isolated revisions, sharing and revocation', { timeout
   const next = await signIn('alice');
   assert.equal((await (await request('/__remote-files', next)).json())['home/index.tsx'], content);
   assert.equal((await request('/__create', next, 'name=Another')).status, 303);
-  assert.notEqual((await (await request('/__context', next)).json()).workspace, workspace);
+  const selected = (await (await request('/__context', next)).json()).workspace;
+  assert.notEqual(selected, workspace);
+  assert.equal((await request('/backoffice', next)).status, 200);
+  assert.ok((await (await request('/', next)).text()).includes('data-workspace="' + selected + '"'));
 });
 
 test('sandbox routes always include chat and omit login', () => {
@@ -133,4 +143,98 @@ test('anonymous sandbox always serves chat and requires visitor credentials', {
   for (const path of ['/__agent', '/__agent/models']) {
     assert.equal((await request(path, '', JSON.stringify({url,model:'example'}))).status, 401);
   }
+});
+
+test('first account, admin authorization, retired invitations and recovery', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'wisp-setup-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = join(dir, 'test.sqlite');
+  let token = '';
+  const request = await start(t, file, [], {}, value => { token = value; });
+  const credentials = 'name=first&password=example-password';
+  assert.equal((await request('/')).headers.get('location'), '/setup');
+  assert.equal((await request('/setup', '', credentials)).status, 403);
+  assert.ok(token);
+  const signup = (name: string) => request('/setup', '', 'token=' + token + '&name=' + name + '&password=example-password');
+  const results = await Promise.all([signup('first'), signup('second')]);
+  assert.equal(results.filter(r => r.status === 303).length, 1);
+  assert.equal((await signup('late')).status, 404);
+  const db = openDatabase(file);
+  t.after(() => db.close());
+  const users = db.prepare('SELECT name FROM users').all();
+  assert.equal(users.length, 1);
+  const login = async (name: string) => (await request('/login', '', 'name=' + name + '&password=example-password'))
+    .headers.get('set-cookie')!.split(';')[0];
+  const admin = await login(String(users[0].name));
+  function checkHeader(html: string) {
+    assert.match(html, /href="\/backoffice"/);
+    assert.match(html, /action="\/__logout"/);
+    assert.doesNotMatch(html, /<script|workspace-menu|__select|__create|__member/);
+  }
+  const panel = await (await request('/backoffice', admin)).text();
+  checkHeader(panel);
+  assert.equal(panel.match(/href="\/admin"/g)?.length, 1);
+  assert.match(panel, /href="\/">Open Home/);
+  assert.doesNotMatch(await (await request('/', admin)).text(), /workspace-menu|__logout|Manage accounts/);
+  checkHeader(await (await request('/admin', admin)).text());
+  const invalid = await request('/admin', admin, 'name=invalid');
+  assert.equal(invalid.status, 400);
+  checkHeader(await invalid.text());
+  assert.match(panel, /<h1>Backoffice<\/h1>/);
+  assert.doesNotMatch(panel + await (await request('/admin', admin)).text(), /invit/i);
+  assert.equal((await request('/workspace', admin)).status, 404);
+  assert.equal(db.prepare("SELECT 1 FROM sqlite_master WHERE name='invitations'").get(), undefined);
+  // Simulate a database upgraded with an outstanding, unexpired link.
+  db.exec('CREATE TABLE invitations(digest TEXT PRIMARY KEY, expires INTEGER NOT NULL)');
+  const tokenValue = 'a'.repeat(64);
+  db.prepare('INSERT INTO invitations VALUES(?,?)').run(sessionKey(tokenValue), Date.now() + 86400000);
+  assert.equal((await request('/invite')).status, 404);
+  const details = 'name=guest&password=example-password';
+  assert.equal((await request('/invite', '', details + '&token=' + tokenValue)).status, 404);
+  assert.equal((await request('/admin', admin, 'action=invite&' + details)).status, 400);
+  const created = await request('/admin', admin, details + '&role=superuser');
+  assert.equal(created.status, 200);
+  checkHeader(await created.text());
+  const guest = await login('guest');
+  const regular = await (await request('/backoffice', guest)).text();
+  checkHeader(regular);
+  assert.match(regular, /href="\/">Open Home/);
+  assert.doesNotMatch(regular, /\/admin|<h2>Admin/);
+  for (const body of [undefined, 'action=invite', 'name=blocked&password=example-password']) {
+    const denied = await request('/admin', guest, body);
+    assert.equal(denied.status, 403);
+    const html = await denied.text();
+    checkHeader(html);
+    assert.match(html, /Access Denied/);
+  }
+  assert.equal(db.prepare('SELECT * FROM invitations').all().length, 1);
+  assert.equal(db.prepare("SELECT 1 FROM users WHERE name='blocked'").get(), undefined);
+  assert.equal((await request('/admin', admin, 'name=other&password=example-password')).status, 200);
+  await recover(db, 'guest', 'changed-password');
+  assert.equal((await request('/__context', guest)).status, 401);
+  await recover(db, 'guest');
+  assert.ok(isSuperuser(db, (await verifyUser(db, 'guest', 'changed-password'))!));
+});
+
+test('development seeding, local automatic login and production guards', async t => {
+  const env = { npm_lifecycle_event: 'dev', NODE_ENV: 'development', WISP_DEV_USERNAME: 'local',
+    WISP_DEV_PASSWORD: 'example-password', WISP_DEV_AUTO_LOGIN: 'true' };
+  assert.throws(() => development({ ...env, npm_lifecycle_event: 'start' }));
+  assert.throws(() => development({ ...env, NODE_ENV: 'production' }));
+  assert.throws(() => development({ ...env, WISP_DEV_PASSWORD: undefined }));
+  const dir = await mkdtemp(join(tmpdir(), 'wisp-dev-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = join(dir, 'test.sqlite');
+  const request = await start(t, file, [], env);
+  const auto = await request('/');
+  assert.equal(auto.headers.get('location'), '/backoffice');
+  const cookie = auto.headers.get('set-cookie')!.split(';')[0];
+  assert.equal((await request('/backoffice', cookie)).status, 200);
+  assert.equal((await request('/', cookie)).status, 200);
+  assert.equal((await request('/__logout', cookie, '')).headers.get('location'), '/login');
+  assert.equal((await request('/login')).status, 200);
+  const manual = await start(t, file, [], { ...env, WISP_DEV_AUTO_LOGIN: 'false' });
+  assert.equal((await manual('/')).headers.get('location'), '/login');
+  const changed = await start(t, file, [], { ...env, WISP_DEV_PASSWORD: 'different-password' });
+  assert.equal((await changed('/')).headers.get('location'), '/login');
 });

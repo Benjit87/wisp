@@ -11,6 +11,8 @@
     "start:static": "npm run start:sandbox",
     "start": "node --import tsx --env-file-if-exists=.env src/backend/server.ts",
     "user:add": "node --import tsx --env-file-if-exists=.env scripts/add-user.ts",
+    "user:reset": "node --import tsx --env-file-if-exists=.env scripts/add-user.ts",
+    "user:promote": "node --import tsx --env-file-if-exists=.env scripts/add-user.ts",
     "build:sandbox": "node --env-file-if-exists=.env scripts/build-core.mjs --sandbox && node --import tsx --env-file-if-exists=.env scripts/build-static.ts --sandbox",
     "dev:sandbox": "npm run build:sandbox && npm run start:sandbox",
     "start:sandbox": "node --import tsx --env-file-if-exists=.env src/backend/server.ts --sandbox --static"

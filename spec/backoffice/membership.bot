@@ -1,6 +1,6 @@
 # Workspace access
 - import users/user.human as @Users
-$Membership [./src/backend/database/store.ts][11]
+$Membership [./src/backend/database/store.ts][13]
 - associate one @Users.$User with one workspace and its granted permissions
 - grant the creator ownership at creation
 - only the owner can grant or revoke access for other users
@@ -8,4 +8,4 @@ $Membership [./src/backend/database/store.ts][11]
 - Reject attempts by non-owners to add members or change permissions, including their own.
 
 # Assumptions
-- Start with owner, read-only and read-write access. Ownership transfer and invitations remain open.
+- Start with owner, read-only and read-write access. Ownership transfer remains open.

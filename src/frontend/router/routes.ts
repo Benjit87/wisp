@@ -3,4 +3,6 @@ export const selfHostedRoutes = {
   editor: '/editor',
   chat: '/chat',
   login: '/login',
+  backoffice: '/backoffice',
+  admin: '/admin',
 } as const;

@@ -1,17 +1,11 @@
-# Self-hosted workspaces
+# Self-hosted backoffice
 - import auth/auth.human as @Auth
 - import users/permissions.human as @Access
 - import storage/database.human as @Storage
-@Workspace [./src/backend/workspace/hosted.ts][22] [./src/backend/database/store.ts][30]
+@Backoffice
 - resolve the signed-in user through @Auth.Authentication
 - create a private personal workspace from the starter Home on first use
 - allow users to create additional workspaces and select from those they can access
 - enforce @Access.WorkspacePermissions before reads, changes, compilation and subscriptions
 - persist changes through @Storage.Database and compile saved revisions through @Storage.DatabaseSourceProvider
 - keep sources, previews and change notifications isolated by workspace
-- Initialize the personal workspace once, including when two first-login requests race. Never overwrite an existing Home.
-- Keep separate revision identifiers for identically named files in different workspaces.
-- On selection change drop old subscriptions, preview modules, pending tool calls and editor state before displaying the new workspace.
-
-# Assumptions
-- The interface for selecting workspaces and handling unsaved edits during a switch remains open.

@@ -1,3 +1,4 @@
+import { development } from './auth/setup';
 import { discoverPageRoutes, isPageName } from '../shared/pages/registry';
 import { assertHomeFile, isHomeSource } from '../shared/pages/page';
 import { createServer } from 'node:http';
@@ -15,6 +16,7 @@ import { agentResponse, isAgentRoute } from './api/agent';
 import { providerFetch } from './agent/node-fetch';
 import { routes, output, chatHTML, sourceMode, filesystemMode, coreVersion, coreCode, coreURL, sharedCode, html, editorHTML, workspaceTemplate } from './site';
 
+const dev = process.argv.includes('--sandbox') ? undefined : development(process.env);
 const filesystem = filesystemMode ? new FileSystemSourceProvider() : undefined;
 const compiler = filesystem ? new ModuleCompiler(filesystem) : undefined;
 const errors = new Map<string, string>();
@@ -85,7 +87,7 @@ async function filesystemRegistry() {
 if (filesystemMode) await Promise.all((await filesystemRegistry()).pages.map(page => compile(page.name)));
 
 const agentSecret = process.env.WISP_AGENT_SECRET || crypto.randomUUID();
-const privateApp = sourceMode === 'database' ? (await import('./workspace/hosted')).hosted(agentSecret) : undefined;
+const privateApp = sourceMode === 'database' ? await (await import('./backoffice/hosted')).hosted(agentSecret, dev) : undefined;
 const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? '/', 'http://localhost');
   const send = (status: number, content: string, type = 'text/javascript', immutable = false) => {
