@@ -7,7 +7,7 @@
 - initialize the workspace from saved sources and discover available pages from local entries
 - refresh the file view and page registry on local or cross-tab source changes
 - changed page or missing compatible compiled revision -> submit the complete page snapshot to the stateless compilation API
-- reconnect -> retry compilation for affected pages
+- user selects Retry -> retry compilation once for affected pages using the latest saved sources
 - successful compilation -> trigger local hot reload after the current revision is persisted
 - page deletion -> remove its route and request removal of cached revisions
 - %resetHome

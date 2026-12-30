@@ -1,11 +1,14 @@
 #Background
-- Check backend availability.
 - Keep published Home available offline.
 
 # Frontend fallback
 - use @FrontendFallback when loading the published site
 @FrontendFallback
-- keep edits in the browser and submit page snapshots to /__compile-page
-- check /__health for the active mode and shell version
-- show precompiled Home with a notice when the backend is unavailable and retry every 15 seconds
-- resume live loading when the backend matches the published build
+- load the page directly without a separate availability request or background polling
+- keep edits in the browser and submit page snapshots to /__compile-page when compilation is needed
+- backend unavailable -> show precompiled Home with a notice that live edits are unavailable and a Retry button
+- Retry -> attempt live loading once using the latest saved sources
+- still unavailable -> keep precompiled Home, the notice and Retry visible without scheduling another attempt
+- success -> resume live loading and dismiss the notice and Retry button
+- incompatible core version -> prompt the user to reload the application
+- source compilation errors -> show diagnostics instead of the offline notice

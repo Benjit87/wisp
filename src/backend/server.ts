@@ -104,7 +104,7 @@ const server = createServer(async (request, response) => {
   }
   response.setHeader('Link', '</llms.txt>; rel="describedby"; type="text/markdown"');
   let requestSecret = agentSecret;
-  if (privateApp && !['/__health','/core.js'].includes(url.pathname) && !url.pathname.startsWith('/editor-assets/') && !url.pathname.startsWith('/__shared/')) {
+  if (privateApp && url.pathname !== '/core.js' && !url.pathname.startsWith('/editor-assets/') && !url.pathname.startsWith('/__shared/')) {
     try {
       const key = await privateApp(request,response,url.pathname);
       if (!key) return;
@@ -152,7 +152,7 @@ const server = createServer(async (request, response) => {
     return send(registry ? 200 : 404, JSON.stringify(registry ?? {pages: [], needsSnapshot: true}), 'application/json');
   }
   if (isApiRoute(url.pathname)) {
-    const result = await handleApi(url.pathname, request.method, async () => {
+    const result = await handleApi(request.method, async () => {
       const chunks: Buffer[] = [];
       for await (const chunk of request) chunks.push(Buffer.from(chunk));
       return JSON.parse(Buffer.concat(chunks).toString());

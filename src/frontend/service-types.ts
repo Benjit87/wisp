@@ -12,12 +12,11 @@ export interface Services {
   ): EditorWorkspace;
   editor?(workspace: EditorWorkspace, refresh: () => void): void;
   diagnostics(workspace: EditorWorkspace): Promise<CompilationStatus>;
-  load(page: string): Promise<{ url?: string; error?: string }>;
+  load(page: string): Promise<Omit<PageUpdate, "page">>;
   prepare?(): Promise<void>;
   subscribe(
     update: (event: PageUpdate) => Promise<void>,
     registry: (pages: PageRoute[]) => void,
     error: (message: string) => void
   ): () => void;
-  monitor?(setConnected: (available: boolean) => void): (() => void) | undefined;
 }

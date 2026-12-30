@@ -13,6 +13,6 @@ export default {
     if (config.mode !== 'indexeddb') {
       return Response.json({ error: 'Workers requires an IndexedDB build' }, { status: 503 });
     }
-    return handleApi(url.pathname, request.method, () => request.json(), config);
+    return handleApi(request.method, () => request.json(), config);
   },
 };

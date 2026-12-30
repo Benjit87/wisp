@@ -4,7 +4,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { PageMenu } from '../agent/overlay';
 import { loadPage, type PageUpdate } from '../runtime/hmr-client';
 
-import { HOME_PAGE } from '../../shared/pages/page';
 import { resolvePageRoute } from './resolve';
 import type { PageRoute } from '../../shared/pages/registry';
 import { services } from '../services';
@@ -13,94 +12,92 @@ type PageComponent = React.ComponentType;
 
 export function App() {
   const staticHome = document.documentElement.dataset.staticHome;
-  const [connected, setConnected] = useState<boolean | undefined>(staticHome ? undefined : true);
+  const [offline, setOffline] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const pendingRetry = useRef(false);
   const [pages, setPages] = useState<PageRoute[]>();
   const [path, setPath] = useState(location.pathname);
   const [page, setPage] = useState<{ Component: PageComponent; family: unknown; layers: Layers; revision: number }>();
   const [error, setError] = useState<string>();
   const routes = services.routes;
-  const registry = connected === false ? [{ name: HOME_PAGE }] : pages;
-  const pageName = resolvePageRoute(path, registry, routes.home);
-
-  useEffect(() => services.monitor?.(setConnected), []);
+  const pageName = resolvePageRoute(path, pages, routes.home);
   const active = useRef(pageName);
   active.current = pageName;
   const generation = useRef(0);
 
+  const load = React.useCallback(async (name: string, update?: PageUpdate) => {
+    const request = ++generation.current;
+    const current = () => request === generation.current && active.current === name;
+    try {
+      const revision = update ?? await services.load(name);
+      if (!current()) return;
+      const fallback = revision.unavailable && staticHome;
+      const url = fallback || revision.url;
+      if (!url) {
+        if (revision.error) {
+          setOffline(false);
+          setError(revision.error);
+        }
+        return;
+      }
+      if (update && !fallback) await services.prepare?.();
+      if (!current()) return;
+      const result = await loadPage(url);
+      if (!current()) return;
+      setPage(previous => {
+        const canRefresh = previous && result.family && previous.family === result.family;
+        const layers = !fallback && result.layers.errors && previous
+          ? {...previous.layers, errors:result.layers.errors} : result.layers;
+        return { layers, Component: canRefresh ? previous.Component : result.Component,
+          family: result.family, revision: canRefresh ? previous.revision : (previous?.revision ?? 0) + 1 };
+      });
+      setOffline(Boolean(fallback));
+      setError(fallback ? undefined : revision.error);
+    } catch (cause) {
+      if (current()) setError(String(cause));
+    } finally {
+      if (current()) {
+        pendingRetry.current = false;
+        setRetrying(false);
+      }
+    }
+  }, [staticHome]);
+
   useEffect(() => {
     const onPopState = () => setPath(location.pathname);
     window.addEventListener('popstate', onPopState);
-    if (!connected) {
-      return () => window.removeEventListener('popstate', onPopState);
-    }
     let disposed = false;
-    const applyUpdate = async (update: PageUpdate) => {
-      if (disposed || update.page !== active.current) return;
-      if (update.error) {
-        generation.current++;
-        setError(update.error);
-        return;
-      }
-      const request = ++generation.current;
-      try {
-        await services.prepare?.();
-        const result = await loadPage(update.url!);
-        if (disposed || request !== generation.current || active.current !== update.page) return;
-        setPage(previous => {
-          const canRefresh = previous && result.family && previous.family === result.family;
-          const layers = result.layers.errors && previous ? {...previous.layers, errors:result.layers.errors} : result.layers;
-          return { layers, Component: canRefresh ? previous.Component : result.Component, family: result.family, revision: canRefresh ? previous.revision : (previous?.revision ?? 0) + 1 };
-        });
-        setError(undefined);
-      } catch (cause) {
-        if (request === generation.current) setError(String(cause));
-      }
-    };
-    const disconnect = services.subscribe(applyUpdate, setPages, setError);
-    const onOnline = () => {
-      if (active.current) void services.load(active.current).catch(error => setError(String(error)));
-    };
-    window.addEventListener('online', onOnline);
+    const disconnect = services.subscribe(async update => {
+      if (!disposed && update.page === active.current) await load(update.page, update);
+    }, setPages, setError);
     return () => {
       disposed = true;
-      setPages(undefined);
-      window.removeEventListener('online', onOnline);
       window.removeEventListener('popstate', onPopState);
       disconnect();
     };
-  }, [connected]);
+  }, [load]);
 
   useEffect(() => {
-    const request = ++generation.current;
     setPage(undefined);
     setError(undefined);
-    if (!pageName) return;
-    if (connected === false && staticHome) {
-      loadPage(staticHome).then(result => {
-        if (request === generation.current) setPage({ ...result, revision: 0 });
-      }).catch(cause => {
-        if (request === generation.current) setError(String(cause));
-      });
-      return;
-    }
-    const getRevision = services.load(pageName);
-    getRevision.then(async result => {
-      if (request !== generation.current || active.current !== pageName) return;
-      if (result.error) setError(result.error);
-      if (!result.url) throw new Error(result.error ?? 'Waiting for compilation');
-      return loadPage(result.url);
-    })
-      .then(result => {
-        if (result && request === generation.current && active.current === pageName) setPage({ ...result, revision: 0 });
-      })
-      .catch(cause => {
-        if (request === generation.current) setError(String(cause));
-      });
-  }, [pageName, connected, staticHome]);
+    setOffline(false);
+    pendingRetry.current = false;
+    setRetrying(false);
+    if (pageName) void load(pageName);
+    return () => { generation.current++; };
+  }, [pageName, load]);
+
+  function retry() {
+    if (!pageName || pendingRetry.current) return;
+    pendingRetry.current = true;
+    setRetrying(true);
+    void load(pageName);
+  }
 
   return <>
-    {connected === false && pageName && <aside role="status" style={{padding: '8px 16px', background: '#fff3cd', color: '#614600', textAlign: 'center'}}>
-      No backend connection. Showing the published page. Live edits are unavailable.
+    {offline && pageName && <aside role="status" style={{padding: '8px 16px', background: '#fff3cd', color: '#614600', textAlign: 'center'}}>
+      No backend connection. Showing the published page. Live edits are unavailable.{' '}
+      <button type="button" disabled={retrying} onClick={retry}>{retrying ? 'Retrying…' : 'Retry'}</button>
     </aside>}
     <main>{pageName && page ? <PageProvider layers={page.layers}><page.Component key={page.revision} /></PageProvider> : pageName !== null ? <p>Loading page…</p> : <p>Page not found</p>}</main>
     {pageName && !path.startsWith('/workspace-preview') && <PageMenu />}
