@@ -10,7 +10,7 @@ The browser sends an encrypted HttpOnly session cookie to the agent routes. It e
 
 For Node behind an HTTPS reverse proxy set `WISP_PUBLIC_ORIGIN` to the public origin, such as `https://wisp.example`. Only loopback development allows HTTP. Preserve the browser Origin header and forward the cookie and Set-Cookie headers.
 
-For Cloudflare Workers, build with `npm run build:sandbox` and serve dist/sandbox/static with HTML handling enabled. In the local Wrangler configuration include /__agent, /__agent/credentials and /__agent/models to assets.run_worker_first alongside /__compile-page and /__health. Include global_fetch_strictly_public alongside nodejs_compat in compatibility_flags. Do not bind private networking to the provider fetch path.
+For Cloudflare Workers, build with `npm run build:sandbox` and serve dist/sandbox/static with HTML handling enabled. In the local Wrangler configuration include /__agent, /__agent/credentials and /__agent/models to assets.run_worker_first alongside /__compile-page. Include global_fetch_strictly_public alongside nodejs_compat in compatibility_flags. Do not bind private networking to the provider fetch path.
 
 ## Stateless agent
 

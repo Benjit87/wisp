@@ -4,7 +4,7 @@ import { compiledStatus, type CompilationStatus } from '../shared/diagnostics';
 import { assertHomeFile, HOME_ENTRY, isHomeSource } from '../shared/pages/page';
 import { workingSources, type SourceSnapshot } from '../shared/source-operations';
 
-export type LocalEvent = { type: 'sources'; pages: string[] } | { type: 'compiled'; page: string; coreVersion: string; sourceRevision: string; url?: string; error?: string };
+export type LocalEvent = { type: 'sources'; pages: string[] } | { type: 'compiled'; page: string; coreVersion: string; sourceRevision: string; url?: string; error?: string; unavailable?: boolean };
 export interface LocalRevision {
   page: string;
   sourceRevision: string;

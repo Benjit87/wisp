@@ -37,7 +37,6 @@ export class SandboxWorkspace implements EditorWorkspace {
       });
       this.writes = refresh.catch(error => this.onStatus(String(error)));
     });
-    window.addEventListener('online', () => this.scheduleAll());
     this.scheduleAll();
     this.onStatus('Local workspace ready');
   }

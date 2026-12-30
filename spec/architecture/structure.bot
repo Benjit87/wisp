@@ -27,7 +27,7 @@
 - import hmr/hmr.human as @Compiler
 - import deployment/static-build.human as @Deployment
 
-# Frontend [./src/frontend/shell.tsx][16] [./src/frontend/router/router.tsx][12]
+# Frontend [./src/frontend/shell.tsx][17] [./src/frontend/router/router.tsx][13]
 - src/frontend/
   - main.tsx starts self-hosted Wisp by default and supplies @Routes.SelfHostedRoutes and authenticated services to @Runtime.ApplicationShell
   - router/router.tsx implements @Navigation.Router
@@ -60,7 +60,7 @@
   - backoffice/ implements @Office.Backoffice
   - database/ implements @Database.Database and maintains migrations
   - site.ts and static.ts serve the assets produced by @Deployment.StaticBuild
-- src/backend/api/ handles HTTP requests for compilation, health checks and agent operations
+- src/backend/api/ handles HTTP requests for compilation and agent operations
 - src/backend/agent/ runs @Agent.Agent and connects to AI providers
 - src/backend/compiler/ implements compilation for @Compiler.ModuleServer
 - src/backend/storage/
@@ -80,7 +80,7 @@
   - source-operations.ts defines @Contracts.$SourceChange
 - src/shared/agent/ contains agent messages and tool schemas
 
-# Editable pages [./src/pages/home/index.tsx][75]
+# Editable pages [./src/pages/home/index.tsx][76]
 - src/pages/ is the filesystem source root
 - src/pages/home/ maps to home/ in the workspace
 - src/pages/home/index.tsx is the required entry for @Pages.Page

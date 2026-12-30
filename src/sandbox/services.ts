@@ -61,34 +61,6 @@ export const services: Services = {
       disconnect();
     };
   },
-  monitor(setConnected) {
-    const staticHome = document.documentElement.dataset.staticHome;
-    if (!staticHome) return;
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout>;
-    const check = async () => {
-      let available = false;
-      try {
-        const response = await fetch('/__health', { cache: 'no-store', signal: AbortSignal.timeout(3000) });
-        if (response.ok && response.headers.get('content-type')?.includes('application/json')) {
-          const status = await response.json();
-          available =
-            status.mode === document.documentElement.dataset.sourceMode &&
-            status.coreVersion === document.documentElement.dataset.coreVersion;
-        }
-      } catch {
-        // A static host may have no live service.
-      }
-      if (stopped) return;
-      setConnected(available);
-      timer = setTimeout(check, 15000);
-    };
-    void check();
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-    };
-  },
 };
 
 function addResetHome(browser: SandboxWorkspace, refresh: () => void) {

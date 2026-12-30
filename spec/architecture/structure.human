@@ -59,7 +59,7 @@
   - backoffice/ implements @Office.Backoffice
   - database/ implements @Database.Database and maintains migrations
   - site.ts and static.ts serve the assets produced by @Deployment.StaticBuild
-- src/backend/api/ handles HTTP requests for compilation, health checks and agent operations
+- src/backend/api/ handles HTTP requests for compilation and agent operations
 - src/backend/agent/ runs @Agent.Agent and connects to AI providers
 - src/backend/compiler/ implements compilation for @Compiler.ModuleServer
 - src/backend/storage/

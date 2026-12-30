@@ -15,5 +15,5 @@
 - copy @Build.ShellBundle unchanged into the published site
 - package app, editor and chat HTML, shared modules, editor assets and llms.txt alongside core.js
 - serve /editor from editor HTML and fall back to app HTML for page routes
-- serve /__health and require an authorized workspace for compilation and module requests
+- require an authorized workspace for compilation and module requests
 - enable Node checkout access and WebSocket HMR only for explicit filesystem development

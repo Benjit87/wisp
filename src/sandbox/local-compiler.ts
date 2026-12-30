@@ -2,7 +2,8 @@ import { compiledStatus, compilationError } from '../shared/diagnostics';
 import { isPageName } from '../shared/pages/registry';
 import { pageSnapshot, publishLocal, readRevision, readSources, revisionOf, storeCompilation, storeCompilationStatus } from './local-storage';
 
-const inFlight = new Map<string, Promise<{url?: string; error?: string}>>();
+type Compilation = { url?: string; error?: string; unavailable?: boolean };
+const inFlight = new Map<string, Promise<Compilation>>();
 const coreVersion = () => document.documentElement.dataset.coreVersion ?? '';
 
 export async function ensureModuleWorker() {
@@ -22,7 +23,38 @@ export async function ensureModuleWorker() {
   }
 }
 
-export async function compileLocalPage(page: string): Promise<{url?: string; error?: string}> {
+export class BackendUnavailable extends Error {}
+
+export async function requestCompilation(snapshot: {
+  page: string; files: Record<string, string>; sourceRevision: string; coreVersion: string;
+}) {
+  const signal = AbortSignal.timeout(15000);
+  const request = {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify(snapshot),
+    signal,
+  };
+  let response: Response;
+  try {
+    response = await fetch('/__compile-page', request);
+  } catch (cause) {
+    throw new BackendUnavailable('Compilation service unavailable', { cause });
+  }
+  if (response.status === 409) throw new Error('Core build changed. Reload the application.');
+  if (response.status >= 500 || [404, 405, 408].includes(response.status) ||
+      response.headers.get('content-type')?.includes('text/html')) {
+    throw new BackendUnavailable('Compilation service unavailable');
+  }
+  const result = await response.json().catch((cause) => {
+    if (signal.aborted || cause instanceof TypeError) throw new BackendUnavailable('Compilation interrupted', { cause });
+    throw new Error('Invalid compilation response', { cause });
+  });
+  if (!response.ok) throw new Error(result.error ?? 'Compilation failed');
+  return result;
+}
+
+export async function compileLocalPage(page: string): Promise<Compilation> {
   if (!isPageName(page)) return {error:'Page not found'};
   const files = pageSnapshot(await readSources(), page);
   if (!Object.hasOwn(files, page + '/index.tsx')) return {error:'Page not found'};
@@ -40,13 +72,7 @@ export async function compileLocalPage(page: string): Promise<{url?: string; err
   const compilation = (async () => {
     try {
       await storeCompilationStatus(core, files, {status:'compiling', sourceRevision, diagnostics:[]});
-      const response = await fetch('/__compile-page', {
-        method: 'POST',
-        headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({page, files, sourceRevision, coreVersion:core}),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? 'Compilation failed');
+      const result = await requestCompilation({page, files, sourceRevision, coreVersion:core});
       if (result.coreVersion !== core || result.sourceRevision !== sourceRevision || !result.entry || !result.modules) throw new Error('Invalid compilation result');
       const saved = await storeCompilation(page, files, {
         page, sourceRevision, coreVersion:core, entry:result.entry, themeErrors:result.themeErrors, modules:Object.keys(result.modules),
@@ -58,9 +84,10 @@ export async function compileLocalPage(page: string): Promise<{url?: string; err
       const current = pageSnapshot(await readSources(), page);
       if (JSON.stringify(current) !== JSON.stringify(files)) return {};
       const message = String(error);
+      const unavailable = error instanceof BackendUnavailable;
       await storeCompilationStatus(core, files, {status:'failed', sourceRevision, diagnostics:[compilationError(error)]});
-      publishLocal({type:'compiled', page, coreVersion:core, sourceRevision, error:message});
-      return {url:compatible?.entry, error:message};
+      publishLocal({type:'compiled', page, coreVersion:core, sourceRevision, unavailable, error:message});
+      return {unavailable, error:message};
     }
   })();
   inFlight.set(key, compilation);

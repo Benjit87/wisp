@@ -136,6 +136,10 @@ test('anonymous sandbox always serves chat and requires visitor credentials', {
     assert.match(await response.text(), /id="chat"/);
   }
   assert.equal((await request('/login')).status, 404);
+  assert.equal((await request('/__health')).status, 404);
+  const compile = await request('/__compile-page');
+  assert.equal(compile.status, 405);
+  assert.equal(compile.headers.get('Allow'), 'POST');
   assert.equal((await (await request('/__source-mode')).json()).mode, 'indexeddb');
   const url = 'https://api.openai.com/v1';
   const status = await request('/__agent/credentials', '', JSON.stringify({action:'status',url}));

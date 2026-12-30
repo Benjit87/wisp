@@ -7,6 +7,7 @@ export interface PageUpdate {
   page: string;
   url?: string;
   error?: string;
+  unavailable?: boolean;
 }
 
 export async function loadPage(url: string) {

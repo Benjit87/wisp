@@ -1,13 +1,19 @@
-#Background [./src/sandbox/services.ts][69]
-- Check backend availability.
+#Background
 - Keep published Home available offline.
 
-# Frontend fallback [./src/sandbox/services.ts][69]
+# Frontend fallback
 - use @FrontendFallback when loading the published site
-@FrontendFallback [./src/sandbox/services.ts][69]
-- keep edits in the browser and submit page snapshots to /__compile-page
-- check /__health for the active mode and shell version
-- Use an uncached request with a three-second timeout. Treat a failed request, invalid response, mode mismatch or version mismatch as unavailable. [./src/sandbox/services.ts][72]
-- show precompiled Home with a notice when the backend is unavailable and retry every 15 seconds
-- resume live loading when the backend matches the published build
-- Keep browser edits intact across fallback and recovery. Cancel the retry timer when the view is disposed. [./src/sandbox/services.ts][83]
+@FrontendFallback [./src/frontend/router/router.tsx][28] [./src/frontend/router/router.tsx][90] [./src/sandbox/local-compiler.ts][28]
+- load the page directly without a separate availability request or background polling
+- keep edits in the browser and submit page snapshots to /__compile-page when compilation is needed
+- Reuse a compiled revision only when both the current sources and core version match. Otherwise submit the current snapshot directly.
+- backend unavailable -> show precompiled Home with a notice that live edits are unavailable and a Retry button
+- Treat network failures, timeouts and service unavailability as connection failures. Keep local edits separate from the published Home snapshot.
+- Retry -> attempt live loading once using the latest saved sources
+- Keep Home visible while Retry is pending. Disable the button until the attempt finishes so repeated clicks cannot start concurrent requests.
+- still unavailable -> keep precompiled Home, the notice and Retry visible without scheduling another attempt
+- success -> resume live loading and dismiss the notice and Retry button
+- incompatible core version (HTTP 409) -> prompt the user to reload the application
+- source compilation errors (HTTP 422) -> show diagnostics instead of the offline notice
+- Verify that an unavailable backend shows published Home without replacing browser edits. Advance time and restore connectivity without clicking Retry. Neither action should send another request.
+- Verify that a failed Retry leaves the button usable and a subsequent successful Retry displays the latest saved edits. Ignore late responses after navigation.

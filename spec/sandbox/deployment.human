@@ -9,7 +9,7 @@
 - reuse the shell build with the demo entry point and separate output
 - package src/sandbox/module-worker.ts as a separate service worker
 - capture all Home sources including uncommitted changes as /__workspace-template and precompile Home for @Fallback.FrontendFallback
-- serve static assets, /__health and /__compile-page through Node or src/sandbox/worker.ts on Cloudflare Workers
+- serve static assets and /__compile-page through Node or src/sandbox/worker.ts on Cloudflare Workers
 - always package the shared page menu, chat overlay, /chat document and chat assets without a build or runtime feature flag
 - serve /__agent, /__agent/models and /__agent/credentials through @AI.Agent on Node and Cloudflare Workers
 - unavailable agent backend -> show a connection error in chat and keep the overlay, /chat and local editing available
