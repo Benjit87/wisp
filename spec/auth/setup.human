@@ -12,6 +12,6 @@
 - when configured and no accounts exist, seed the first superuser instead of showing setup, including after a database reset
 - never change existing credentials or roles on startup
 - without development credentials use @Setup
-- WISP_DEV_AUTO_LOGIN=true -> sign in locally with the configured credentials and open /workspace
+- WISP_DEV_AUTO_LOGIN=true -> sign in locally with the configured credentials and open /backoffice
 - missing or invalid credentials -> never grant a session
 - WISP_DEV_AUTO_LOGIN unset or false -> require normal sign-in so developers can test authentication

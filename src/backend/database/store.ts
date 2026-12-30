@@ -8,7 +8,7 @@ export function openDatabase(file = process.env.WISP_DB || 'wisp.sqlite') {
     PRAGMA busy_timeout=5000;
     CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, password TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS superusers(user TEXT PRIMARY KEY REFERENCES users ON DELETE CASCADE);
-    CREATE TABLE IF NOT EXISTS invitations(digest TEXT PRIMARY KEY, expires INTEGER NOT NULL);
+
     CREATE TABLE IF NOT EXISTS workspaces(id TEXT PRIMARY KEY, name TEXT NOT NULL, files TEXT NOT NULL, revision TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS memberships(user TEXT REFERENCES users, workspace TEXT REFERENCES workspaces,
       role TEXT CHECK(role IN ('owner','read','write')), PRIMARY KEY(user,workspace));

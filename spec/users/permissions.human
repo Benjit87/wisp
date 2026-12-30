@@ -1,5 +1,5 @@
 # Authorization
-- import workspace/membership.human as @Access
+- import backoffice/membership.human as @Access
 @WorkspacePermissions
 - check the signed-in user's current @Access.$Membership on the server for each workspace operation
 - require read access for sources, compiled modules and subscriptions and write access for mutations including agent edits

@@ -87,7 +87,7 @@ async function filesystemRegistry() {
 if (filesystemMode) await Promise.all((await filesystemRegistry()).pages.map(page => compile(page.name)));
 
 const agentSecret = process.env.WISP_AGENT_SECRET || crypto.randomUUID();
-const privateApp = sourceMode === 'database' ? await (await import('./workspace/hosted')).hosted(agentSecret, dev) : undefined;
+const privateApp = sourceMode === 'database' ? await (await import('./backoffice/hosted')).hosted(agentSecret, dev) : undefined;
 const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? '/', 'http://localhost');
   const send = (status: number, content: string, type = 'text/javascript', immutable = false) => {

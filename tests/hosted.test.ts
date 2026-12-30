@@ -1,3 +1,4 @@
+import { sessionKey } from '../src/backend/auth/session';
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -57,7 +58,7 @@ test('self-hosted routes, isolated revisions, sharing and revocation', { timeout
   for (const name of ['alice', 'bob']) await addUser(db, name, password);
   db.close();
   const request = await start(t, file);
-  for (const path of ['/', '/editor', '/chat', '/workspace-preview/', '/workspace', '/admin']) {
+  for (const path of ['/', '/editor', '/chat', '/workspace-preview/', '/backoffice', '/admin']) {
     assert.equal((await request(path)).headers.get('location'), selfHostedRoutes.login);
   }
   assert.equal((await request('/login')).status, 200);
@@ -66,7 +67,7 @@ test('self-hosted routes, isolated revisions, sharing and revocation', { timeout
   async function signIn(name: string) {
     const response = await request('/login', '', 'name=' + name + '&password=' + password);
     assert.equal(response.status, 303);
-    assert.equal(response.headers.get('location'), selfHostedRoutes.workspace);
+    assert.equal(response.headers.get('location'), selfHostedRoutes.backoffice);
     return response.headers.get('set-cookie')!.split(';')[0];
   }
   const alice = await signIn('alice'),
@@ -115,7 +116,7 @@ test('self-hosted routes, isolated revisions, sharing and revocation', { timeout
   assert.equal((await request('/__create', next, 'name=Another')).status, 303);
   const selected = (await (await request('/__context', next)).json()).workspace;
   assert.notEqual(selected, workspace);
-  assert.equal((await request('/workspace', next)).status, 200);
+  assert.equal((await request('/backoffice', next)).status, 200);
   assert.ok((await (await request('/', next)).text()).includes('data-workspace="' + selected + '"'));
 });
 
@@ -144,7 +145,7 @@ test('anonymous sandbox always serves chat and requires visitor credentials', {
   }
 });
 
-test('first account, admin authorization, invitation redemption and recovery', async t => {
+test('first account, admin authorization, retired invitations and recovery', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'wisp-setup-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const file = join(dir, 'test.sqlite');
@@ -166,11 +167,11 @@ test('first account, admin authorization, invitation redemption and recovery', a
     .headers.get('set-cookie')!.split(';')[0];
   const admin = await login(String(users[0].name));
   function checkHeader(html: string) {
-    assert.match(html, /href="\/workspace"/);
+    assert.match(html, /href="\/backoffice"/);
     assert.match(html, /action="\/__logout"/);
     assert.doesNotMatch(html, /<script|workspace-menu|__select|__create|__member/);
   }
-  const panel = await (await request('/workspace', admin)).text();
+  const panel = await (await request('/backoffice', admin)).text();
   checkHeader(panel);
   assert.equal(panel.match(/href="\/admin"/g)?.length, 1);
   assert.match(panel, /href="\/">Open Home/);
@@ -179,15 +180,23 @@ test('first account, admin authorization, invitation redemption and recovery', a
   const invalid = await request('/admin', admin, 'name=invalid');
   assert.equal(invalid.status, 400);
   checkHeader(await invalid.text());
-  const link = await (await request('/admin', admin, 'action=invite')).text();
-  checkHeader(link);
-  const invite = link.match(/invite#([a-f0-9]{64})/)![1];
-  const redeem = (name: string) => request('/invite', '', 'token=' + invite + '&name=' + name + '&password=example-password&role=superuser');
-  assert.equal((await redeem(String(users[0].name))).status, 400);
-  assert.equal((await redeem('guest')).status, 303);
-  assert.equal((await redeem('again')).status, 400);
+  assert.match(panel, /<h1>Backoffice<\/h1>/);
+  assert.doesNotMatch(panel + await (await request('/admin', admin)).text(), /invit/i);
+  assert.equal((await request('/workspace', admin)).status, 404);
+  assert.equal(db.prepare("SELECT 1 FROM sqlite_master WHERE name='invitations'").get(), undefined);
+  // Simulate a database upgraded with an outstanding, unexpired link.
+  db.exec('CREATE TABLE invitations(digest TEXT PRIMARY KEY, expires INTEGER NOT NULL)');
+  const tokenValue = 'a'.repeat(64);
+  db.prepare('INSERT INTO invitations VALUES(?,?)').run(sessionKey(tokenValue), Date.now() + 86400000);
+  assert.equal((await request('/invite')).status, 404);
+  const details = 'name=guest&password=example-password';
+  assert.equal((await request('/invite', '', details + '&token=' + tokenValue)).status, 404);
+  assert.equal((await request('/admin', admin, 'action=invite&' + details)).status, 400);
+  const created = await request('/admin', admin, details + '&role=superuser');
+  assert.equal(created.status, 200);
+  checkHeader(await created.text());
   const guest = await login('guest');
-  const regular = await (await request('/workspace', guest)).text();
+  const regular = await (await request('/backoffice', guest)).text();
   checkHeader(regular);
   assert.match(regular, /href="\/">Open Home/);
   assert.doesNotMatch(regular, /\/admin|<h2>Admin/);
@@ -198,7 +207,7 @@ test('first account, admin authorization, invitation redemption and recovery', a
     checkHeader(html);
     assert.match(html, /Access Denied/);
   }
-  assert.equal(db.prepare('SELECT 1 FROM invitations').get(), undefined);
+  assert.equal(db.prepare('SELECT * FROM invitations').all().length, 1);
   assert.equal(db.prepare("SELECT 1 FROM users WHERE name='blocked'").get(), undefined);
   assert.equal((await request('/admin', admin, 'name=other&password=example-password')).status, 200);
   await recover(db, 'guest', 'changed-password');
@@ -218,9 +227,9 @@ test('development seeding, local automatic login and production guards', async t
   const file = join(dir, 'test.sqlite');
   const request = await start(t, file, [], env);
   const auto = await request('/');
-  assert.equal(auto.headers.get('location'), '/workspace');
+  assert.equal(auto.headers.get('location'), '/backoffice');
   const cookie = auto.headers.get('set-cookie')!.split(';')[0];
-  assert.equal((await request('/workspace', cookie)).status, 200);
+  assert.equal((await request('/backoffice', cookie)).status, 200);
   assert.equal((await request('/', cookie)).status, 200);
   assert.equal((await request('/__logout', cookie, '')).headers.get('location'), '/login');
   assert.equal((await request('/login')).status, 200);

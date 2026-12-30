@@ -1,15 +1,15 @@
 # Self-hosted login
 - import auth/session.human as @Sessions
 - import auth/setup.human as @Setup
-@Authentication [./src/backend/users/user.ts][46] [./src/backend/auth/session.ts][6] [./src/backend/workspace/hosted.ts][25]
+@Authentication [./src/backend/users/user.ts][46] [./src/backend/auth/session.ts][6] [./src/backend/backoffice/hosted.ts][25]
 - verify login credentials before issuing a @Sessions.$Session
 - resolve the current user from the server session on each protected request
 - missing or invalid session -> reject protected requests and prompt the browser to sign in
 - logout -> revoke the session and clear private browser state including provider credentials
 - use the same credential checks, sessions and workspace permissions for @Setup.DevelopmentSetup automatic login and manual login
-- successful manual or development automatic login -> open /workspace
+- successful manual or development automatic login -> open /backoffice
 - Resolve identity before serving private HTML data, source files, modules, subscriptions or agent responses.
-- Keep the login screen reachable without opening a workspace. After successful authentication, redirect both roles to /workspace even if sign-in began at another protected route.
+- Keep the login screen reachable without opening a workspace. After successful authentication, redirect both roles to /backoffice even if sign-in began at another protected route.
 - Sign out returns to /login without immediately triggering automatic login.
 - On logout stop active subscriptions and invalidate the session even if another tab still displays an old view.
 - Automatic login must verify the configured username and password before issuing a session. Preserve an existing valid session for another account.

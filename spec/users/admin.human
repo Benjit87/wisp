@@ -1,8 +1,7 @@
 # Self-hosted account management
 - import users/user.human as @Users
 @Administration
-- after setup only a superuser can create or invite additional accounts through the app
+- after setup only a superuser can create additional accounts through the app
 - verify the acting user's system role on the server for each administrative action
 - create additional @Users.$User accounts as regular users by default
-- require a valid invitation for invite-based registration
 - retain server CLI account creation and support password resets and superuser recovery from the server shell

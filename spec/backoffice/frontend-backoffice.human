@@ -1,0 +1,18 @@
+# Self-hosted backoffice UI
+- import users/admin.human as @Admin
+- use @FrontendBackoffice for managing the workspace outside editable pages
+@FrontendBackoffice
+- serve /backoffice and /admin only in authenticated self-hosted mode and leave sandbox unchanged
+- keep both pages application-owned and outside the editable page registry, page editor and coding agent's workspace files
+- share a header on both pages with a Backoffice link to /backoffice and a Sign out action that ends the session and returns to /login
+- remove the floating workspace menu from Home and leave its editable content and chat overlay unchanged
+- defer navigation from Home back to /backoffice until the chat overlay rework
+- hide workspace creation, switching and sharing controls while retaining their backend operations
+- %backoffice
+  - show the Backoffice heading and an Open Home button leading to / for every signed-in user
+  - superuser -> show a single Admin card linking to /admin
+  - regular user -> show no cards and stay on /backoffice
+  - defer page settings and additional cards
+- %admin
+  - superuser -> provide only account creation through @Admin.Administration
+  - signed-in regular user -> return HTTP 403 with an Access Denied page and a link back to /backoffice

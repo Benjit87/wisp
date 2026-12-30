@@ -1,13 +1,13 @@
 # Self-hosted routes
 - import router/router.human as @Navigation
-- import workspace/backoffice.human as @Panel
+- import backoffice/frontend-backoffice.human as @Panel
 - the default entry point supplies @SelfHostedRoutes to @Navigation.Router
 @SelfHostedRoutes
-- require a signed-in session before opening Home, the editor, chat or @Panel.Backoffice
+- require a signed-in session before opening Home, the editor, chat or @Panel.FrontendBackoffice
 - signed-out request for a protected route -> show /login before loading workspace data
 - %routes
   - /login -> public sign-in screen
-  - /workspace -> Workspace landing page
+  - /backoffice -> Backoffice landing page
   - /admin -> check the system role on the server before showing account management
   - / -> Home in the authorized workspace
     - show Editor and Chat links side by side

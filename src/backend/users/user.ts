@@ -19,7 +19,7 @@ export function isSuperuser(db: DB, user: string) {
   return !!db.prepare('SELECT 1 FROM superusers WHERE user=?').get(user);
 }
 
-// Hash before acquiring the write lock. Recheck authorization and consume any invite inside it.
+// Hash before acquiring the write lock. Recheck authorization inside the transaction.
 export async function addUser(db: DB, name: string, password: string, allowed = () => true) {
   const hash = await credentials(name, password);
   return transaction(db, () => {

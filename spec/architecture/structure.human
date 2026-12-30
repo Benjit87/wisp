@@ -16,7 +16,7 @@
 - import agent/frontend-agent.human as @Chat
 - import agent/agent.human as @Agent
 - import auth/auth.human as @Auth
-- import workspace/workspace.human as @Workspaces
+- import backoffice/backoffice.human as @Office
 - import users/permissions.human as @Access
 - import storage/database.human as @Database
 - import storage/common.human as @Storage
@@ -56,7 +56,7 @@
   - auth/ implements @Auth.Authentication
   - users/ manages user accounts
   - permissions/ implements @Access.WorkspacePermissions
-  - workspace/ implements @Workspaces.Workspace
+  - backoffice/ implements @Office.Backoffice
   - database/ implements @Database.Database and maintains migrations
   - site.ts and static.ts serve the assets produced by @Deployment.StaticBuild
 - src/backend/api/ handles HTTP requests for compilation, health checks and agent operations

@@ -19,14 +19,12 @@ export const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll
 export const accountFields = `<label>Username<input name="name" required pattern="[a-zA-Z0-9_.\\-]{1,64}" autocomplete="username"></label>
     <label>Password (12 characters minimum)<input name="password" type="password" minlength="12" required autocomplete="new-password"></label>`;
 
-export function accountPage(path: '/setup' | '/invite', message = '') {
-  const title = path === '/setup' ? 'Create the first superuser' : 'Accept invitation';
-  const token = path === '/setup' ? '<label>Setup token from the server terminal<input name="token" required autocomplete="off"></label>'
-    : path === '/invite' ? '<input type="hidden" name="token" id="invite"><script>document.getElementById("invite").value=location.hash.slice(1)</script>' : '';
+export function setupPage(message = '') {
+  const title = 'Create the first superuser';
   return header.replace('Sign in', title) + `<main>
-    <form method="post" action="${path}"><h1>${title}</h1>
+    <form method="post" action="/setup"><h1>${title}</h1>
     ${message ? `<p role="status">${escape(message)}</p>` : ''}
-    ${token}
+    <label>Setup token from the server terminal<input name="token" required autocomplete="off"></label>
     ${accountFields}
     <button>Create account</button></form>
     </main></html>`;

@@ -23,7 +23,7 @@ button,.primary{display:inline-block;color:white;background:#176747;border-color
 button:hover,.primary:hover{background:#104c34}
 nav button{background:white;color:#284439;border-color:#dce6e0;padding:7px 14px}
 nav button:hover{background:#edf5f1}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px;margin-top:28px;align-items:start}
+section{max-width:460px;margin-top:28px}
 section,.card{background:white;border-radius:16px;border:1px solid #dce6e0;padding:24px;box-shadow:0 3px 9px #14382806}
 .card{margin-top:28px;max-width:460px;flex-wrap:wrap}
 .card:hover{border-color:#549a79}
@@ -31,33 +31,27 @@ section,.card{background:white;border-radius:16px;border:1px solid #dce6e0;paddi
 .card span{margin-left:auto;font-size:22px}
 label,input{display:block;width:100%;margin:12px 0}
 input{margin-top:5px}section button,.primary.back{margin-top:16px}
-code{display:block;overflow-wrap:anywhere;user-select:all;padding:12px;background:#edf5f1;margin-top:14px}
 </style></head><body>
-<header><nav><a href="${routes.workspace}"><img src="/favicon.svg" width="32" height="32" alt="Wisp">Workspace</a>
+<header><nav><a href="${routes.backoffice}"><img src="/favicon.svg" width="32" height="32" alt="Wisp">Backoffice</a>
 <form method="post" action="/__logout"><button>Sign out</button></form></nav></header>
 <main><div class="heading"><h1>${title}</h1>${action}</div>${content}</main></body></html>`;
 }
 
-export function workspacePage(superuser: boolean) {
+export function backofficePage(superuser: boolean) {
   const card = `<a class="card" href="${routes.admin}">
     <svg aria-hidden="true" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
     <path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z"/><path d="m8 12 3 3 5-6"/></svg>
-    <div><h2>Admin</h2><p>Manage accounts and invitations</p></div><span aria-hidden="true">→</span></a>`;
-  return backoffice('Workspace', superuser ? card : '', '<a class="primary" href="/">Open Home</a>');
+    <div><h2>Admin</h2><p>Create user accounts</p></div><span aria-hidden="true">→</span></a>`;
+  return backoffice('Backoffice', superuser ? card : '', '<a class="primary" href="/">Open Home</a>');
 }
 
 export function deniedPage() {
   return backoffice('Access Denied', `<p>Only superusers can manage accounts.</p>
-    <a class="primary back" href="${routes.workspace}">Back to Workspace</a>`);
+    <a class="primary back" href="${routes.backoffice}">Back to Backoffice</a>`);
 }
 
-export function adminPage(message = '', link = '') {
-  return backoffice('Admin', `<div class="grid">
-    <section><h2>Create account</h2>
+export function adminPage(message = '') {
+  return backoffice('Admin', `<section><h2>Create account</h2>
     ${message ? `<p role="status">${escape(message)}</p>` : ''}
-    <form method="post" action="${routes.admin}">${accountFields}<button>Create account</button></form></section>
-    <section><h2>Invite someone</h2><p>Share a single-use link that expires in 24 hours.</p>
-    ${link ? '<code>' + escape(link) + '</code>' : ''}
-    <form method="post" action="${routes.admin}"><button name="action" value="invite">Generate invitation link</button></form>
-    </section></div>`);
+    <form method="post" action="${routes.admin}">${accountFields}<button>Create account</button></form></section>`);
 }

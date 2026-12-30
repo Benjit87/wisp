@@ -1,13 +1,13 @@
 # Self-hosted routes
 - import router/router.human as @Navigation
-- import workspace/backoffice.human as @Panel
+- import backoffice/frontend-backoffice.human as @Panel
 - the default entry point supplies @SelfHostedRoutes to @Navigation.Router
 @SelfHostedRoutes [./src/frontend/router/routes.ts][1]
-- require a signed-in session before opening Home, the editor, chat or @Panel.Backoffice
+- require a signed-in session before opening Home, the editor, chat or @Panel.FrontendBackoffice
 - signed-out request for a protected route -> show /login before loading workspace data
 - %routes [./src/frontend/router/routes.ts][1]
   - /login -> public sign-in screen
-  - /workspace -> Workspace landing page
+  - /backoffice -> Backoffice landing page
   - /admin -> check the system role on the server before showing account management
   - / -> Home in the authorized workspace
     - show Editor and Chat links side by side
@@ -18,6 +18,6 @@
 - Allow sign-in without initializing a workspace. If the session expires, clear the private preview before showing login.
 - Authenticated users can open the editor and chat even when the Home entry is missing.
 - Verify that unknown paths stay on the requested URL and never open a workspace implicitly.
-- Resolve /workspace and /admin independently of editable page discovery. Neither route requires a working Home entry.
+- Resolve /backoffice and /admin independently of editable page discovery. Neither route requires a working Home entry.
 - Check the session before the system role. Signed-out visitors to /admin see login once setup is complete. Signed-in regular users receive HTTP 403 at /admin.
-- Keep existing setup and invitation handlers reachable outside the editable page router.
+- Keep first-run setup outside the editable page router. Treat the retired /invite path as an unknown route for both GET and POST.
