@@ -1,0 +1,21 @@
+# Shared menu for editable pages
+- import agent/frontend-agent.human as @Chat
+- use @PageMenu on Home and future registered editable pages
+@PageMenu
+- float at the bottom center above editable content without changing the page layout
+- %handle
+  - start collapsed as a small rounded pill containing the Wisp logo
+  - hover, tap or keyboard activation -> expand into a compact rounded bar with an icon beside each text label
+  - keep the menu expanded while the pointer or keyboard focus is inside
+  - pointer leaves -> collapse after a short delay unless focus remains inside or the pointer returns
+  - tap outside or press Escape -> collapse immediately
+  - Escape -> return focus to the handle without reopening the menu
+  - show a small indicator on the collapsed handle while the chat panel is open
+- %actions
+  - self-hosted -> Backoffice, Editor, Chat in that order
+  - sandbox -> Editor, Chat in that order
+  - Backoffice -> open /backoffice in a new tab
+  - Editor -> open /editor in a new tab
+  - Chat -> toggle the floating @Chat.AgentChat panel on the current page
+  - keep the page and its chat session active when opening another tab
+  - expanding or collapsing the menu leaves the chat panel unchanged

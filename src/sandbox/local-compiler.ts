@@ -1,4 +1,4 @@
-import { compilationError } from '../shared/diagnostics';
+import { compiledStatus, compilationError } from '../shared/diagnostics';
 import { isPageName } from '../shared/pages/registry';
 import { pageSnapshot, publishLocal, readRevision, readSources, revisionOf, storeCompilation, storeCompilationStatus } from './local-storage';
 
@@ -31,7 +31,7 @@ export async function compileLocalPage(page: string): Promise<{url?: string; err
   const cached = await readRevision(page, core);
   const compatible = cached?.coreVersion === core ? cached : undefined;
   if (compatible?.sourceRevision === sourceRevision) {
-    await storeCompilationStatus(core, files, {status:'succeeded', sourceRevision, diagnostics:[]});
+    await storeCompilationStatus(core, files, compiledStatus(sourceRevision, compatible.themeErrors));
     return {url:compatible.entry};
   }
   const key = page + ':' + core + ':' + sourceRevision;
@@ -49,7 +49,7 @@ export async function compileLocalPage(page: string): Promise<{url?: string; err
       if (!response.ok) throw new Error(result.error ?? 'Compilation failed');
       if (result.coreVersion !== core || result.sourceRevision !== sourceRevision || !result.entry || !result.modules) throw new Error('Invalid compilation result');
       const saved = await storeCompilation(page, files, {
-        page, sourceRevision, coreVersion:core, entry:result.entry, modules:Object.keys(result.modules),
+        page, sourceRevision, coreVersion:core, entry:result.entry, themeErrors:result.themeErrors, modules:Object.keys(result.modules),
       }, result.modules);
       if (!saved) return {};
       publishLocal({type:'compiled', page, coreVersion:core, sourceRevision, url:result.entry});

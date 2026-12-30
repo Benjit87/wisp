@@ -1,4 +1,4 @@
-import { assertHomeFile, HOME_ENTRY, isHomeSource } from './pages/page';
+import { assertHomeFile, HOME_ENTRY, isWorkspaceSource } from './pages/page';
 
 export type SourceSnapshot = Record<string, string>;
 export type SourceChange = { path: string; type: 'create' | 'update' | 'delete'; content?: string };
@@ -46,7 +46,7 @@ function protect(path: string) {
 }
 
 export function workingSources(files: SourceSnapshot): SourceSnapshot {
-  return Object.fromEntries(Object.entries(files).filter(([file]) => isHomeSource(file)).sort(([a], [b]) => a.localeCompare(b)));
+  return Object.fromEntries(Object.entries(files).filter(([file]) => isWorkspaceSource(file)).sort(([a], [b]) => a.localeCompare(b)));
 }
 
 export function applySourceOperations(files: SourceSnapshot, changes: FileOperation[]) {

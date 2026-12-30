@@ -6,7 +6,8 @@
 - use only the following public routes with the anonymous demo workspace
 - %routes
   - / -> Home from the local @Registry.PageRegistry
-    - always show the Editor and Chat links side by side on starter Home
+    - omit inline Editor and Chat buttons from starter Home and preserve saved pages
+    - use the shared page menu for Editor and floating Chat
   - /editor -> Source editor for the local workspace
   - /chat -> public full-page agent chat with BYOK setup available on direct visits and reloads
   - /login and all other paths -> Page not found without prompting for login

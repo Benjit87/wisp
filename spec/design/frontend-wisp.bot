@@ -1,0 +1,32 @@
+# Wisp application design system
+- import design/frontend-pages.human as @Pages
+- apply @WispDesign to every application-owned surface
+@WispDesign [./src/shared/design.ts][47] [./src/frontend/design/provider.tsx][50]
+- cover login, setup, Backoffice, Admin, Design System, editor chrome, full-page and floating Chat, shared menu and sandbox controls
+- use Ant Design components first and custom components when no suitable component exists
+- centralize the Wisp green identity, neutral backgrounds and rounded corners through Ant Design ConfigProvider
+- define colors, typography, spacing, border radius, shadows, breakpoints, animation durations and component sizes in shared application tokens
+- keep application styling and popups isolated from editable page styles and tokens, including in the preview
+- Share semantic tokens across documents and embedded interfaces. Scope style resets, portal containers and overlays to the owning surface.
+- Verify keyboard navigation, visible focus, contrast and reduced motion in both themes, including form errors and disabled states.
+- %appearance [./src/frontend/design/portal.tsx][72]
+  - self-hosted -> offer Light, Dark and System with System as the default
+  - persist the selection in browser localStorage and share it across application surfaces and tabs including before login
+  - System -> follow operating system preference changes
+  - sandbox -> always follow the system, ignore the saved Wisp choice and omit manual controls
+  - Resolve the preference before first render. Missing, malformed or inaccessible storage falls back to System.
+  - Apply changes immediately in the current document and synchronize open Wisp tabs and frames without reloading. Explicit Light and Dark modes ignore system changes.
+  - Persist only the preference and retain it across logout so the login screen follows the same selection.
+- %reference [./src/frontend/design/portal.tsx][174]
+  - make /design-system available to every signed-in user through Backoffice
+  - Wisp tab -> select appearance and inspect the active palette, typography, spacing, other tokens and live application components
+  - Pages tab -> show deployed core libraries, resolved @Pages.PageDesign tokens and live component examples for the selected workspace
+  - keep both token references read-only and apply appearance changes only to Wisp
+  - render examples from validated tokens without executing editable workspace code in Backoffice
+  - Check the session and workspace access on direct loads and refreshes. Discard stale workspace values on selection change or sign-out.
+  - Show representative buttons, inputs, cards and feedback states using the actual theme providers. Keep examples independent of account and page mutations.
+  - Display token names and effective values. Identify the winning layer for page overrides. Verify opposite page and application color modes simultaneously.
+
+# Assumptions
+- Open Wisp first. Use Home for page examples when available and fall back to workspace defaults otherwise.
+- Use the current Wisp green as the primary color baseline. Exact token values remain design choices.

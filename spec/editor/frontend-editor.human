@@ -12,7 +12,7 @@
 - use the workspace supplied by the application
 - use @EditorAPI for source file operations and compilation diagnostics
 - list workspace files and open selected files from the active source
-- list and edit files within home/ only
+- list and edit files under home/ and the optional workspace file design/theme.ts
 - allow creating, editing, renaming and deleting page-local dependency files
 - hide New Page and reject creation of any additional page
 - protect home/index.tsx from deletion or renaming while allowing source edits
@@ -25,7 +25,7 @@
 @EditorAPI
 - shared asynchronous source editing interface for the editor UI, application code and AI agents
 - use the active @Workspace.EditorWorkspace as the source of truth
-- restrict all paths to home/ and protect home/index.tsx from deletion or renaming
+- restrict paths to home/ and design/theme.ts and protect home/index.tsx from deletion or renaming
 - return structured success results or errors with actionable details
 - successful source changes -> persist + compile + HMR
 - %listDir(path)

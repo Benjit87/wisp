@@ -1,5 +1,5 @@
 import { type PageRoute } from '../shared/pages/registry';
-import { isHomeSource } from '../shared/pages/page';
+import { isWorkspaceSource } from '../shared/pages/page';
 import {
   loadHomeTemplate, openDatabase, readSources, updateSources, replaceHome,
   publishLocal, subscribeLocal, sourcePages, revisionOf, type SourceUpdate,
@@ -42,7 +42,7 @@ export class SandboxWorkspace implements EditorWorkspace {
     this.onStatus('Local workspace ready');
   }
 
-  listFiles() { return Object.keys(this.files).filter(isHomeSource).sort(); }
+  listFiles() { return Object.keys(this.files).filter(isWorkspaceSource).sort(); }
   readFile(file: string) { return readWorkspaceFile(this.files, file); }
   async snapshot() {
     await this.writes;

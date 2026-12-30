@@ -2,7 +2,7 @@ import type { ServerResponse } from 'node:http';
 import { ModuleCompiler } from '../compiler/compiler';
 import { DatabaseSourceProvider } from '../storage/database';
 import type { DB } from '../database/store';
-import { compilationError, type CompilationStatus } from '../../shared/diagnostics';
+import { compiledStatus, compilationError, type CompilationStatus } from '../../shared/diagnostics';
 import { discoverPageRoutes } from '../../shared/pages/registry';
 import { session } from '../auth/session';
 import { membership } from '../permissions/access';
@@ -14,6 +14,7 @@ export class LiveWorkspace {
   private listeners = new Set<Listener>();
   private compiler?: ModuleCompiler;
   private generation = 0;
+  private themeFallback = false;
   private timer?: ReturnType<typeof setTimeout>;
   private task?: Promise<void>;
   status: CompilationStatus = { status: 'idle', diagnostics: [] };
@@ -72,7 +73,7 @@ export class LiveWorkspace {
     return {
       page: 'home',
       url: this.compiler?.getEntry('home'),
-      error: this.status.status === 'failed' ? this.status.diagnostics[0]?.message : undefined,
+      error: this.status.status === 'failed' && !this.themeFallback ? this.status.diagnostics[0]?.message : undefined,
     };
   }
   module(url: string) {
@@ -99,11 +100,13 @@ export class LiveWorkspace {
       .then(() => {
         if (generation !== this.generation) return;
         this.compiler = compiler;
-        this.status = { status: 'succeeded', sourceRevision, diagnostics: [] };
+        this.themeFallback = compiler.themeErrors.length > 0;
+        this.status = compiledStatus(sourceRevision, compiler.themeErrors);
       })
       .catch((error) => {
-        if (generation === this.generation)
-          this.status = { status: 'failed', sourceRevision, diagnostics: [compilationError(error)] };
+        if (generation !== this.generation) return;
+        this.themeFallback = false;
+        this.status = { status: 'failed', sourceRevision, diagnostics: [compilationError(error)] };
       })
       .then(() => {
         if (generation === this.generation) this.publish(this.entry());

@@ -1,5 +1,6 @@
+import { workspaceTheme } from '../shared/design';
 import { discoverPageRoutes } from '../shared/pages/registry';
-import type { CompilationStatus } from '../shared/diagnostics';
+import { compiledStatus, type CompilationStatus } from '../shared/diagnostics';
 import { assertHomeFile, HOME_ENTRY, isHomeSource } from '../shared/pages/page';
 import { workingSources, type SourceSnapshot } from '../shared/source-operations';
 
@@ -9,6 +10,7 @@ export interface LocalRevision {
   sourceRevision: string;
   coreVersion: string;
   entry: string;
+  themeErrors?: string[];
   modules: string[];
 }
 
@@ -116,7 +118,7 @@ export async function updateSources(database: IDBDatabase, update: SourceUpdate)
 export function replaceHome(template: SourceSnapshot): SourceUpdate {
   return latest => {
     const other = Object.fromEntries(Object.entries(latest).filter(([path]) => !isHomeSource(path)));
-    const files = { ...other, ...template };
+    const files = { ...other, ...Object.fromEntries(Object.entries(template).filter(([file]) => isHomeSource(file))) };
     const paths = new Set([...Object.keys(workingSources(latest)), ...Object.keys(template)]);
     return { files, changedPaths: [...paths].filter(path => latest[path] !== files[path]).sort() };
   };
@@ -127,7 +129,7 @@ export function sourcePages(files: SourceSnapshot) {
 }
 
 export function pageSnapshot(files: SourceSnapshot, page: string) {
-  return Object.fromEntries(Object.entries(files).filter(([file]) => file.startsWith(page + '/')).sort(([a], [b]) => a.localeCompare(b)));
+  return Object.fromEntries(Object.entries(files).filter(([file]) => file === workspaceTheme || file.startsWith(page + '/')).sort(([a], [b]) => a.localeCompare(b)));
 }
 
 export async function revisionOf(files: SourceSnapshot) {
@@ -176,7 +178,7 @@ export async function storeCompilation(page: string, snapshot: SourceSnapshot, r
     const store = transaction.objectStore('modules');
     for (const [url, code] of Object.entries(modules)) store.put(code, url);
     transaction.objectStore('revisions').put(revision, page + ':' + revision.coreVersion);
-    transaction.objectStore('workspace').put({status:'succeeded', sourceRevision:revision.sourceRevision, diagnostics:[]}, 'diagnostics:' + revision.coreVersion);
+    transaction.objectStore('workspace').put(compiledStatus(revision.sourceRevision, revision.themeErrors), 'diagnostics:' + revision.coreVersion);
     await done;
     return true;
   } finally { db.close(); }

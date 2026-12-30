@@ -1,3 +1,6 @@
+import { readThemes } from '../compiler/theme';
+import { DatabaseSourceProvider } from '../storage/database';
+import libraries from '../../../dist/libraries.json' with { type: 'json' };
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createHmac } from 'node:crypto';
 import { loginHTML, setupPage } from '../auth/login';
@@ -8,7 +11,7 @@ import { addUser, empty, verifyUser } from '../users/user';
 import { grant, membership } from '../permissions/access';
 import { commitBatch, createWorkspace, openDatabase, snapshot, transaction } from '../database/store';
 import { routes, coreVersion, workspaceTemplate, html, editorHTML, chatHTML } from '../site';
-import { adminPage, deniedPage, backofficePage } from './backoffice';
+import { adminPage, deniedPage, backofficePage, designPage } from './backoffice';
 import { LiveWorkspace } from './live';
 import { isAgentRoute } from '../api/agent';
 
@@ -24,7 +27,7 @@ async function body(req: IncomingMessage, limit = 8192) {
 }
 export async function hosted(secret: string, dev: ReturnType<typeof development>) {
   const { backoffice: landing, admin } = routes;
-  if (!landing || !admin) throw new Error('Missing backoffice routes. Run npm run build.');
+  if (!landing || !admin || !routes.design) throw new Error('Missing backoffice routes. Run npm run build.');
   const db = openDatabase();
   const setupToken = await setup(db, dev);
   const rooms = new Map<string, LiveWorkspace>();
@@ -123,7 +126,7 @@ export async function hosted(secret: string, dev: ReturnType<typeof development>
       return;
     }
     const internal = path.startsWith('/__');
-    const page = [routes.home, '/workspace-preview', '/workspace-preview/', routes.editor, routes.chat].includes(
+    const page = [routes.home, routes.design, '/workspace-preview', '/workspace-preview/', routes.editor, routes.chat].includes(
       path
     );
     if (!page && !internal) return reply(404, 'Page not found');
@@ -160,6 +163,16 @@ export async function hosted(secret: string, dev: ReturnType<typeof development>
       .digest('hex');
     const supplied = req.headers['x-wisp-context'] ?? new URL(req.url!, origin).searchParams.get('context');
     if (supplied && supplied !== context) return json(409, { error: 'Workspace changed' });
+    if (path === routes.design) {
+      res.setHeader('X-Frame-Options', 'DENY');
+      return post ? reply(405, 'Method not allowed') : reply(200, designPage(context));
+    }
+    if (path === '/__design') {
+      const source = new DatabaseSourceProvider(db, workspace);
+      const layers = await readThemes(source, 'home');
+      if (!authorized()) return json(403, {error:'Access revoked'});
+      return json(200, {layers, libraries:Object.keys(libraries)});
+    }
     if (page) {
       const document = path === routes.editor ? editorHTML : path === routes.chat ? chatHTML : html;
       return reply(

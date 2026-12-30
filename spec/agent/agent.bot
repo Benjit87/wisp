@@ -46,7 +46,8 @@
 - %conversation [./src/backend/agent/service.ts][232]
   - start each turn from the user message, selected mode, previous conversation state if present and browser-supplied workspace data
   - Reset both budgets only for a new user message. Use the signed history for prior turns and treat workspace text as data.
-  - construct model context from conversation history, llms.txt, available project documentation and the current home/ file tree
+  - prefer resolved page design tokens and registered components while allowing custom styling for user designs within the deployed library restrictions
+  - construct model context from conversation history, llms.txt, available project documentation and the current home/ file tree and available design/theme.ts
   - automatically summarize older messages near the model context limit, preserving decisions, pending work and recent messages
   - preserve conversation context across mode changes
   - calculate usage and estimated cost including summaries and repairs using available pricing and mark unavailable values
@@ -60,7 +61,7 @@
   - Reject missing, duplicate, unexpected or mismatched results before invoking the model. Record each accepted result against its original call, including tool errors.
 - %run [./src/backend/agent/service.ts][65]
   - decide when to invoke the model, request browser tools or compilation checks, repair, or finish
-  - validate tool calls against the active mode and page scope before dispatching them to the browser
+  - validate tool calls against the active mode, authorized page scope and exact workspace theme exception before dispatching them to the browser
   - Check the entire action before returning it, including rename destinations and protected files. Never dispatch a partially valid batch.
   - enforce six regular tool steps per user turn across continuations and report unfinished work when exhausted
   - At the limit allow a final answer without regular tools and any remaining Build repairs. Never reset counters on a continuation.

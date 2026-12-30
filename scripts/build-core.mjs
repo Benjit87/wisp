@@ -43,6 +43,7 @@ if (demo) await writeFile('dist/libraries.json', JSON.stringify(libraries), {fla
 
 await build({
   entryPoints: {
+    ...(!demo && { portal: 'src/frontend/design/portal.tsx' }),
     chat: 'src/frontend/agent/chat.tsx',
     editor: 'src/frontend/editor/editor.ts',
     'editor.worker': 'node_modules/monaco-editor/esm/vs/editor/editor.worker.js',

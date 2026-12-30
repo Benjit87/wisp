@@ -1,0 +1,30 @@
+# Shared menu for editable pages
+- import agent/frontend-agent.human as @Chat
+- use @PageMenu on Home and future registered editable pages
+@PageMenu [./src/frontend/agent/overlay.tsx][8]
+- float at the bottom center above editable content without changing the page layout
+- Keep controls inside the viewport safe area. Leave the rest of the page interactive and scrollable.
+- Use Wisp appearance independently of page colors and fonts.
+- %handle [./src/frontend/agent/overlay.tsx][18]
+  - start collapsed as a small rounded pill containing the Wisp logo
+  - hover, tap or keyboard activation -> expand into a compact rounded bar with an icon beside each text label
+  - keep the menu expanded while the pointer or keyboard focus is inside
+  - pointer leaves -> collapse after a short delay unless focus remains inside or the pointer returns
+  - tap outside or press Escape -> collapse immediately
+  - Escape -> return focus to the handle without reopening the menu
+  - show a small indicator on the collapsed handle while the chat panel is open
+  - Use a named button with expanded state, visible focus, Enter and Space support and reduced motion. Announce open Chat without relying on color alone.
+  - Keep the handle and actions in one interaction region. Cancel pending collapse on re-entry. Exclude hidden controls from the tab order.
+- %actions [./src/frontend/agent/overlay.tsx][18]
+  - self-hosted -> Backoffice, Editor, Chat in that order
+  - sandbox -> Editor, Chat in that order
+  - Backoffice -> open /backoffice in a new tab
+  - Editor -> open /editor in a new tab
+  - Chat -> toggle the floating @Chat.AgentChat panel on the current page
+  - keep the page and its chat session active when opening another tab
+  - expanding or collapsing the menu leaves the chat panel unchanged
+  - Use registered links with opener isolation for new tabs. Expose Chat as a toggle reflecting the panel state even when minimized inside the panel.
+  - Verify a draft and active request survive menu dismissal, opening Editor and a page hot reload without duplicate submissions.
+
+# Assumptions
+- Use a 250 ms pointer-exit delay. An outside tap dismisses the menu even when touch leaves focus on a control.

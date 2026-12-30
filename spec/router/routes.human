@@ -8,10 +8,11 @@
 - %routes
   - /login -> public sign-in screen
   - /backoffice -> Backoffice landing page
+  - /design-system -> signed-in Wisp and Pages design reference
   - /admin -> check the system role on the server before showing account management
   - / -> Home in the authorized workspace
-    - omit Editor and Chat links from the self-hosted starter Home only
-    - preserve existing workspace sources and Home chat overlay behavior
+    - omit inline Editor and Chat links from self-hosted starter Home
+    - preserve existing workspace sources and provide the shared page menu through the shell
   - /editor -> Source editor
   - /chat -> Agent chat
   - any other path -> Page not found

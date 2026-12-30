@@ -1,0 +1,37 @@
+# Editable page design system
+- import runtime/shared-library.human as @Libraries
+- apply @PageDesign to editable pages and editor previews independently of Wisp application styling
+@PageDesign [./src/frontend/design/provider.tsx][55]
+- use only dependencies installed and registered by developers through @Libraries.LibraryRegistry before building and deploying core.js
+- expose the deployed registry for inspection without runtime package installation
+- Read the deployed manifest. Application dependencies alone never authorize page imports.
+- Use one schema for editor declarations, validation, runtime values and the read-only reference. Scope variables and component popups to the page.
+- provide a typed theme object and scoped CSS custom properties from the same resolved token values
+- automatically map resolved tokens to the page's Ant Design ConfigProvider and allow custom CSS and other registered libraries
+- %tokens [./src/shared/design.ts][38]
+  - define framework-independent colors, typography, spacing, border radius, shadows, breakpoints, animation durations and component sizes
+  - default to the system color mode independently of Wisp and allow Light, Dark or System at each override level
+  - resolve each token and mode from core.js defaults, then workspace design/theme.ts, then theme.ts beside the page entry such as home/theme.ts
+  - missing file or omitted value -> inherit the preceding level
+  - System -> react to operating system preference changes
+  - Resolve the mode before selecting its default palette. Merge by token path so overriding one color preserves siblings and unrelated groups.
+  - Removing a page override reveals the workspace value. Removing that value restores the core default. Never persist inherited values into source files.
+- %overrides [./src/backend/compiler/theme.ts][54] [./src/backend/compiler/theme.ts][106]
+  - allow the Editor and coding agent to edit optional theme files under existing workspace permissions
+  - accept only a declarative default export of typed literal values with optional satisfies PageTheme
+  - provide PageTheme declarations, autocomplete and diagnostics without requiring a runtime import
+  - reject unknown tokens, invalid values, imports, functions and computed expressions without evaluating the module
+  - Parse TypeScript syntax as data. Reject spreads, references, calls and invalid units or ranges with file and source location diagnostics.
+  - Validate editor edits, agent writes and stored themes consistently. Never import a theme as executable code to inspect its values.
+  - expose design/theme.ts as a shared configuration file without allowing arbitrary cross-page imports or access to other design files
+- %updates [./src/frontend/router/router.tsx][37] [./src/backend/compiler/compiler.ts][152]
+  - workspace theme change -> update all affected open pages and previews
+  - page theme change -> update only that page and its previews
+  - creation, edit or removal -> refresh the resolved theme without reloading the page, rebuilding core.js or losing component state
+  - invalid change -> show source diagnostics and retain the last valid theme until corrected
+  - Publish typed values, CSS variables and Ant Design settings together for the latest valid revision. Ignore stale results from previous pages or workspaces.
+  - Verify updates with stateful widgets, editor previews and an open chat panel. Theme-only changes must preserve local state.
+
+# Assumptions
+- Prefix page CSS variables with --wisp-page- and provide the typed theme through a reactive shell API.
+- If no valid theme has been applied yet, use the nearest valid inherited values and report the rejected layer.

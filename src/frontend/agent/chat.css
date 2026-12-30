@@ -2,15 +2,15 @@
   box-sizing: border-box;
 }
 :root {
-  color-scheme: dark;
+
   font:
     15px/1.55 system-ui,
     sans-serif;
-  background: #101416;
-  color: #ecf1f1;
-  --line: #30393d;
-  --muted: #9ba8ad;
-  --accent: #8ce8de;
+  background: var(--wisp-colors-background);
+  color: var(--wisp-colors-text);
+  --line: var(--wisp-colors-border);
+  --muted: var(--wisp-colors-muted);
+  --accent: var(--wisp-colors-primary);
 }
 body,
 h1,
@@ -33,7 +33,7 @@ header,
 }
 header {
   padding: 16px 4vw;
-  border-bottom: 1px solid #232b2e;
+  border-bottom: 1px solid var(--wisp-colors-border);
 }
 .brand {
   font-weight: 600;
@@ -58,7 +58,7 @@ textarea {
   color: inherit;
   background: transparent;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--wisp-radius-medium);
   padding: 8px 14px;
 }
 button,
@@ -68,7 +68,7 @@ select {
 }
 button:hover:not(:disabled),
 select:hover {
-  background: #253033;
+  background: color-mix(in srgb,var(--wisp-colors-primary) 14%,var(--wisp-colors-surface));
 }
 button:disabled {
   opacity: 0.55;
@@ -115,7 +115,7 @@ h1 {
   flex: 1;
   text-align: left;
   padding: 16px;
-  background: #171d20;
+  background: var(--wisp-colors-surface);
   border-radius: 14px;
 }
 .starters small {
@@ -129,8 +129,8 @@ footer {
 }
 .composer,
 dialog {
-  background: #1a2024;
-  border: 1px solid #384348;
+  background: var(--wisp-colors-surface);
+  border: 1px solid var(--wisp-colors-border);
   border-radius: 20px;
   box-shadow: 0 8px 30px #0002;
 }
@@ -140,7 +140,7 @@ dialog {
 }
 .composer:focus-within,
 input:focus {
-  border-color: #619891;
+  border-color: var(--wisp-colors-primary);
 }
 textarea {
   resize: none;
@@ -150,19 +150,11 @@ textarea {
   padding: 4px 6px;
 }
 select {
-  background: #20292d;
+  background: var(--wisp-colors-surface);
 }
 .composer span {
   font-size: 12px;
   margin-right: auto;
-}
-button.primary {
-  background: var(--accent);
-  color: #112423;
-  font-weight: 600;
-}
-button.primary:hover:not(:disabled) {
-  background: #b4fff5;
 }
 .send {
   width: 40px;
@@ -188,14 +180,14 @@ article p {
 }
 .user {
   margin-left: auto;
-  background: #243438;
+  background: color-mix(in srgb,var(--wisp-colors-primary) 14%,var(--wisp-colors-surface));
   border-radius: 18px 18px 3px 18px;
   padding: 11px 18px;
   width: fit-content;
   max-width: 88%;
 }
 .notice {
-  color: #ffc892;
+  color: light-dark(#954400,#ffc892);
 }
 a {
   color: var(--accent);
@@ -204,8 +196,8 @@ details,
 pre,
 table {
   overflow: auto;
-  background: #151b1e;
-  border-radius: 10px;
+  background: var(--wisp-colors-surface);
+  border-radius: var(--wisp-radius-medium);
   padding: 12px;
   font-size: 13px;
 }
@@ -234,7 +226,7 @@ label {
   font-size: 14px;
 }
 input {
-  background: #101416;
+  background: var(--wisp-colors-background);
   min-width: 0;
   width: 100%;
 }
@@ -284,3 +276,5 @@ header:has(.minimize) .brand {
   padding: 0;
   font-size: 20px;
 }
+
+.ant-btn span {color:inherit}

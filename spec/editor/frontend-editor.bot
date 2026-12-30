@@ -1,24 +1,25 @@
-#Background [./src/frontend/editor/editor.ts][63]
+#Background [./src/frontend/editor/editor.ts][66]
 - Edit and preview Home in the browser.
 - Show compilation errors alongside the source.
 - Share editing tools with applications and agents.
 
-# Browser source editor [./src/frontend/editor/editor.ts][63]
+# Browser source editor [./src/frontend/editor/editor.ts][66]
 - import hmr/frontend-hmr.human as @HMR
 - import editor/frontend-workspace.human as @Workspace
 - use @Editor to edit page source files in @Workspace.EditorWorkspace and preview changes through @HMR.HotReload
-@Editor [./src/frontend/editor/editor.ts][63]
+@Editor [./src/frontend/editor/editor.ts][66]
 - use Monaco Editor for TypeScript, JSX, JavaScript and CSS source editing
 - use the workspace supplied by the application
 - use @EditorAPI for source file operations and compilation diagnostics
 - list workspace files and open selected files from the active source
-- list and edit files within home/ only
+- list and edit files under home/ and the optional workspace file design/theme.ts
+- Allow creating design/theme.ts when absent. Offer PageTheme completion and diagnostics in both theme files.
 - allow creating, editing, renaming and deleting page-local dependency files
 - hide New Page and reject creation of any additional page
 - protect home/index.tsx from deletion or renaming while allowing source edits
 - support TypeScript syntax highlighting, autocomplete and diagnostics
 - load registered library types for autocomplete and diagnostics
-- Fetch /editor-assets/library-types.json and register the declarations with Monaco alongside React and the application API types. [./src/frontend/editor/editor.ts][44]
+- Fetch /editor-assets/library-types.json and register the declarations with Monaco alongside React and the application API types. [./src/frontend/editor/editor.ts][47]
 - save source changes automatically through the active workspace
 - debounce compilation requests while typing
 - display the live page preview and compilation diagnostics
@@ -26,7 +27,7 @@
 @EditorAPI [./src/frontend/editor/editor-api.ts][43]
 - shared asynchronous source editing interface for the editor UI, application code and AI agents
 - use the active @Workspace.EditorWorkspace as the source of truth
-- restrict all paths to home/ and protect home/index.tsx from deletion or renaming
+- restrict paths to home/ and design/theme.ts and protect home/index.tsx from deletion or renaming
 - return structured success results or errors with actionable details
 - Resolve each call with success and data or an error containing a code, message and optional path. Mutations return changedPaths and sourceRevision. [./src/frontend/editor/editor-api.ts][6]
 - successful source changes -> persist + compile + HMR
@@ -81,6 +82,6 @@
 - respect the active workspace permissions
 - continue normal application operation when WebMCP is unavailable
 
-# Assumptions [./src/frontend/editor/editor.ts][63]
+# Assumptions [./src/frontend/editor/editor.ts][66]
 - Use case-sensitive literal search. Return mutation results after persistence while compilation continues asynchronously.
 - Scope WebMCP registration to the current top-level document.

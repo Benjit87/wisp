@@ -1,3 +1,6 @@
+import { Button } from 'antd';
+import { WispProvider } from '../design/provider';
+import { styleChrome } from '../design/appearance';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { marked } from 'marked';
@@ -9,6 +12,7 @@ import { credential, Reconnect, post, run, type Item } from './session';
 import type { Mode, Model, Settings } from '../../shared/agent/protocol';
 
 import { loadConnection, store, initial } from './settings';
+styleChrome();
 const overlay = window.parent !== window && new URLSearchParams(location.search).has('overlay');
 const startup = loadConnection();
 
@@ -211,9 +215,9 @@ function Connection({
           <button type="button" disabled={busy} onClick={disconnect}>
             Disconnect
           </button>
-          <button disabled={busy} className="primary">
+          <Button type="primary" htmlType="submit" disabled={busy}>
             {connected ? 'Save connection' : 'Connect'}
-          </button>
+          </Button>
         </div>
       </form>
     </dialog>
@@ -343,9 +347,9 @@ function Chat() {
           <img src="/favicon.svg" alt="" />
           Wisp <span>/</span> Chat
         </div>
-        <button className="model" disabled={busy} onClick={() => toggle(true)}>
+        <Button className="model" disabled={busy} onClick={() => toggle(true)}>
           {(connected && settings.model) || 'Connect model'} ⌄
-        </button>
+        </Button>
         {overlay && (
           <button type="button" className="minimize" aria-label="Minimize chat"
             onClick={() => window.parent.postMessage('wisp:minimize-chat', location.origin)}>
@@ -426,15 +430,15 @@ function Chat() {
                 <option key={name}>{name}</option>
               ))}
             </select>
-            <span>{mode === 'Build' ? 'Auto-apply · home/' : 'Read only · home/'}</span>
-            <button
-              className="primary send"
+            <span>{mode === 'Build' ? 'Auto-apply · workspace' : 'Read only · workspace'}</span>
+            <Button type="primary"
+              className="send"
               disabled={!busy && !prompt.trim()}
               aria-label={busy ? 'Stop' : 'Send'}
               onClick={() => (busy ? controller.current?.abort() : void send())}
             >
               {busy ? '■' : '↑'}
-            </button>
+            </Button>
           </div>
         </div>
         <small>
@@ -467,4 +471,4 @@ function Chat() {
     </>
   );
 }
-createRoot(document.getElementById('chat')!).render(<Chat />);
+createRoot(document.getElementById('chat')!).render(<WispProvider><Chat /></WispProvider>);

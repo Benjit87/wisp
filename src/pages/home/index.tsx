@@ -1,11 +1,12 @@
 import { Button, Card, Checkbox, ConfigProvider, Input, Typography } from 'antd';
 import { useEffect, useState } from 'react';
+import { usePageTheme } from '@core';
 import './style.css';
 
 const scope = document.documentElement.dataset.storageScope;
 const homeKey = scope ? 'wisp.home.' + scope : 'wisp.home';
-const colors = { Red: '#b71c1c', Blue: '#1856b4', Green: '#087452' };
-type Theme = keyof typeof colors;
+const accents = { Red: '#b71c1c', Blue: '#1856b4', Green: '#087452' };
+type Theme = 'Default' | keyof typeof accents;
 type Task = { id: string; title: string; done: boolean };
 
 function TodoList() {
@@ -73,9 +74,10 @@ function SalesChart({ color }: { color: string }) {
 }
 
 export default function Home() {
+  const colors = { Default: usePageTheme().colors.primary, ...accents };
   const [theme, setTheme] = useState<Theme>(() => {
     const saved = localStorage.getItem(homeKey + '.theme');
-    return saved === 'Blue' || saved === 'Green' ? saved : 'Red';
+    return saved === 'Blue' || saved === 'Green' || saved === 'Red' ? saved : 'Default';
   });
   return <ConfigProvider theme={{ token: { colorPrimary: colors[theme] } }}>
     <main className="personal-home" style={{color: colors[theme]}}>
@@ -91,10 +93,6 @@ export default function Home() {
         <Typography.Paragraph>
           {scope ? 'Edits to this page are saved in your workspace. Widget settings stay in this browser.' : 'Each browser stores your data locally.'} Use the Editor to customize this page or build your own widgets.
         </Typography.Paragraph>
-        {!scope && <>
-          <Button href="/editor" target="_top">Open Editor</Button>
-          <Button href="/chat" target="_top" style={{ marginInlineStart: 8 }}>Chat</Button>
-        </>}
       </header>
       <div className="home-cards">
         <TodoList />

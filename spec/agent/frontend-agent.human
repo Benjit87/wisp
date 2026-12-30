@@ -11,19 +11,15 @@
 - at /chat use a full-page text conversation without a split view, embedded editor or preview
 @AgentChat
 - %overlay
-  - start collapsed into the bottom-right corner
-  - show a compact tab attached to the right edge
-  - show only a left-pointing chevron on the collapsed tab
-  - keep the chevron visible as an expansion indicator
-  - hover or focus -> slide the tab slightly outward
-  - activate the tab -> expand into a floating chat panel
-  - minimize -> retract into the corner tab
+  - start hidden with no separate launcher or right-edge tab
+  - select Chat from the shared page menu -> open the floating panel at the bottom right
+  - select Chat again or minimize the panel -> hide it independently of the menu
   - preserve the conversation, draft and active requests while minimized
   - allow interaction with the page while chat is open
   - reuse the full-page chat capabilities
 - %transport
   - send same-origin requests to @Service.Agent with the latest opaque state when available
-  - on user submission send the message, selected mode, llms.txt, available project documentation and current home/ file tree
+  - on user submission send the message, selected mode, llms.txt, available project documentation and current home/ file tree and available design/theme.ts
   - wait for one complete JSON response without streaming or a streaming fallback
   - validate the complete response and retain the returned state in memory without interpreting or modifying it
   - execute only the requested browser action and return its results with matching call IDs and updated state until the backend finishes
@@ -53,7 +49,7 @@
   - switching modes preserves conversation context
 - %run
   - expose typed tools backed by the existing @Editor.EditorAPI in the browser
-  - sandbox all file tools to the active page folder, currently home/ only
+  - restrict file tools to the active page folder, currently home/, plus exactly design/theme.ts
   - validate every path including rename destinations before execution
   - inspect relevant files and search source within the sandbox
   - respect workspace restrictions including protection of home/index.tsx

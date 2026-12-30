@@ -8,11 +8,12 @@
 - %routes [./src/frontend/router/routes.ts][1]
   - /login -> public sign-in screen
   - /backoffice -> Backoffice landing page
+  - /design-system -> signed-in Wisp and Pages design reference
   - /admin -> check the system role on the server before showing account management
   - / -> Home in the authorized workspace
-    - omit Editor and Chat links from the self-hosted starter Home only
-    - preserve existing workspace sources and Home chat overlay behavior
-    - Verify newly initialized self-hosted Home has neither navigation link and sandbox starter Home retains both side by side.
+    - omit inline Editor and Chat links from self-hosted starter Home
+    - preserve existing workspace sources and provide the shared page menu through the shell
+    - Verify neither starter Home renders inline Editor or Chat links. The shared menu supplies those actions.
     - Leave links in previously saved Home sources intact, including unmodified copies of the earlier starter.
   - /editor -> Source editor
   - /chat -> Agent chat
@@ -21,6 +22,6 @@
 - Allow sign-in without initializing a workspace. If the session expires, clear the private preview before showing login.
 - Authenticated users can open the editor and chat even when the Home entry is missing.
 - Verify that unknown paths stay on the requested URL and never open a workspace implicitly.
-- Resolve /backoffice and /admin independently of editable page discovery. Neither route requires a working Home entry.
+- Resolve /backoffice, /design-system and /admin independently of editable page discovery. Neither route requires a working Home entry.
 - Check the session before the system role. Signed-out visitors to /admin see login once setup is complete. Signed-in regular users receive HTTP 403 at /admin.
 - Keep first-run setup outside the editable page router. Treat the retired /invite path as an unknown route for both GET and POST.

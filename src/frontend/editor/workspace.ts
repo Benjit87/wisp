@@ -1,6 +1,6 @@
 import { contextHeaders, eventsForWorkspace } from '../context';
 import { type PageRoute } from '../../shared/pages/registry';
-import { isHomeSource } from '../../shared/pages/page';
+import { isWorkspaceSource } from '../../shared/pages/page';
 import {
   applySourceOperations, workingSources, normalizeEditorPath, EditorOperationError,
   type FileOperation, type SourceSnapshot,
@@ -39,7 +39,7 @@ abstract class ServerWorkspace implements EditorWorkspace {
     await this.refresh();
     this.connect();
   }
-  listFiles() { return Object.keys(this.files).filter(isHomeSource).sort(); }
+  listFiles() { return Object.keys(this.files).filter(isWorkspaceSource).sort(); }
   readFile(file: string) { return readWorkspaceFile(this.files, file); }
   async snapshot() {
     await this.queue;

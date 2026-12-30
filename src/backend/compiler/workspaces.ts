@@ -9,5 +9,5 @@ export async function compileBrowserPage(page: string, files: SourceSnapshot, co
   const provider = new SnapshotSourceProvider(files, page);
   const compiler = new ModuleCompiler(provider, '/__local-modules/', 'browser/', coreVersion);
   const entry = await compiler.compile(page);
-  return { entry, modules: compiler.getCompiledOutputs() };
+  return { entry, themeErrors:compiler.themeErrors, modules: compiler.getCompiledOutputs() };
 }

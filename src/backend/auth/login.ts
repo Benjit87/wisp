@@ -1,3 +1,4 @@
+import { appearanceHead } from '../appearance';
 const header = `<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in · Wisp</title>
 <style>
@@ -7,7 +8,7 @@ h1{margin:0 0 28px;font-size:26px}label{display:block;margin:16px 0}
 input,button{box-sizing:border-box;margin-top:7px;padding:12px;width:100%;font:inherit;border:1px solid #cad2df;border-radius:8px}
 button{background:#274bc9;color:white;cursor:pointer;border:0}p{color:#ad2430}
 a{color:#274bc9}code{display:block;overflow-wrap:anywhere;margin:16px 0;user-select:all}
-</style>`;
+</style>${appearanceHead}<link rel="stylesheet" href="/editor-assets/portal.css"><script type="module" src="/editor-assets/portal.js"></script>`;
 
 export const loginHTML = header + `
 <form method="post" action="/login"><h1>Sign in to Wisp</h1>

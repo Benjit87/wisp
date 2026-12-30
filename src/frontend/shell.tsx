@@ -11,6 +11,7 @@ import { createRoot } from 'react-dom/client';
 export { React, ReactDOM, ReactDOMClient, JSX, JSXDev, Refresh };
 export { editorAPI } from './editor/editor-api';
 export { executeEditorTool, dispatchEditorToolMessage, editorTools } from './editor/editor-tools';
+export { usePageTheme } from './design/provider';
 export { Button } from './components/button';
 
 createRoot(document.getElementById('root')!).render(<App />);

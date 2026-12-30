@@ -10,7 +10,7 @@
 - package src/sandbox/module-worker.ts as a separate service worker
 - capture all Home sources including uncommitted changes as /__workspace-template and precompile Home for @Fallback.FrontendFallback
 - serve static assets, /__health and /__compile-page through Node or src/sandbox/worker.ts on Cloudflare Workers
-- always package the chat overlay, /chat document and chat assets without a build or runtime feature flag
+- always package the shared page menu, chat overlay, /chat document and chat assets without a build or runtime feature flag
 - serve /__agent, /__agent/models and /__agent/credentials through @AI.Agent on Node and Cloudflare Workers
 - unavailable agent backend -> show a connection error in chat and keep the overlay, /chat and local editing available
 - Remove WISP_SANDBOX_CHAT from configuration, build scripts, documentation and tests. Remove the conditional chat checks from route selection, static serving and Worker dispatch.

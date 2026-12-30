@@ -13,8 +13,8 @@
 - listFiles and readFile use the current in-memory view synchronously after initialization
 - asynchronous mutations resolve after persistence and reject on failure
 - keep the interface and file operation rules independent of browser and server APIs
-- restrict all reads and changes to workspace-relative paths under home/
-- preserve files outside home/ and exclude them from listings and snapshots
+- restrict all reads and changes to workspace-relative paths under home/ or exactly design/theme.ts
+- preserve all other files and exclude them from listings and snapshots
 - never delete or rename home/index.tsx or replace it through a rename
 - %initialize
   - initialize(): Promise<void>
@@ -57,7 +57,7 @@
 - submit each batch with its expected revision and refresh on conflicts without discarding unsaved edits
 - on workspace switch or logout unsubscribe and discard stale responses and cached views
 @FilesystemWorkspace
-- implement @EditorWorkspace through the Node backend with edits limited to the home/ workspace directory
+- implement @EditorWorkspace through the Node backend with edits limited to home/ and design/theme.ts
 - request disk reads through the filesystem API and listen for external change notifications
 - fetch the current workspace from /__filesystem-files and submit ordered changes with the expected snapshot to /__filesystem-batch
 - conflict -> report affected paths and block further saves to those files until resolved

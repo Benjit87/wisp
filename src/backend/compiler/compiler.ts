@@ -1,3 +1,5 @@
+import { readThemes } from './theme';
+import { pageTheme } from '../../shared/design';
 import type { SourceProvider } from '../storage/common';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -45,6 +47,7 @@ async function resolveLocal(provider: SourceProvider, owner: string, importer: s
   for (const file of [candidate, ...extensions.map(ext => candidate + ext), ...extensions.map(ext => path.posix.join(candidate, 'index' + ext))]) {
     if (!(await provider.exists(file))) continue;
     if (!extensions.includes(path.posix.extname(file))) throw new Error('Unsupported module type: ' + specifier);
+    if (file === pageTheme(owner)) throw new Error('Use usePageTheme from @core instead of importing theme.ts');
     return file;
   }
   throw new Error('Cannot resolve ' + specifier);
@@ -63,6 +66,7 @@ export class ModuleCompiler {
   private readonly outputs = new Map<string, string>();
   private readonly sourceCache = new Map<string, SourceModule>();
   private revision = 0;
+  themeErrors: string[] = [];
 
   getEntry(page: string) { return this.pages.get(page)?.entry; }
   getOutput(url: string) { return this.outputs.get(url); }
@@ -160,6 +164,13 @@ ${refreshed?.code ?? script}`;
       }
     };
     await visit(entry);
+    const layers = await readThemes(this.provider, page);
+    this.themeErrors = layers.errors ?? [];
+    const metadata = JSON.stringify(layers);
+    const original = modules.get(entry)!;
+    // Keep the transform cache pristine. Theme metadata participates in the entry content hash.
+    modules.set(entry, { ...original, code: original.code + '\nexport const __wispTheme = ' + metadata + ';',
+      source: original.source + '\0' + metadata });
 
     const hasExport = (target: string, name: string, visited = new Set<string>()): boolean => {
       if (target.startsWith('/__shared/')) {
