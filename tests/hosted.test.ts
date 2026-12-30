@@ -57,7 +57,7 @@ test('self-hosted routes, isolated revisions, sharing and revocation', { timeout
   for (const name of ['alice', 'bob']) await addUser(db, name, password);
   db.close();
   const request = await start(t, file);
-  for (const path of ['/', '/editor', '/chat', '/workspace-preview/']) {
+  for (const path of ['/', '/editor', '/chat', '/workspace-preview/', '/workspace', '/admin']) {
     assert.equal((await request(path)).headers.get('location'), selfHostedRoutes.login);
   }
   assert.equal((await request('/login')).status, 200);
@@ -66,6 +66,7 @@ test('self-hosted routes, isolated revisions, sharing and revocation', { timeout
   async function signIn(name: string) {
     const response = await request('/login', '', 'name=' + name + '&password=' + password);
     assert.equal(response.status, 303);
+    assert.equal(response.headers.get('location'), selfHostedRoutes.workspace);
     return response.headers.get('set-cookie')!.split(';')[0];
   }
   const alice = await signIn('alice'),
@@ -112,7 +113,10 @@ test('self-hosted routes, isolated revisions, sharing and revocation', { timeout
   const next = await signIn('alice');
   assert.equal((await (await request('/__remote-files', next)).json())['home/index.tsx'], content);
   assert.equal((await request('/__create', next, 'name=Another')).status, 303);
-  assert.notEqual((await (await request('/__context', next)).json()).workspace, workspace);
+  const selected = (await (await request('/__context', next)).json()).workspace;
+  assert.notEqual(selected, workspace);
+  assert.equal((await request('/workspace', next)).status, 200);
+  assert.ok((await (await request('/', next)).text()).includes('data-workspace="' + selected + '"'));
 });
 
 test('sandbox routes always include chat and omit login', () => {
@@ -161,15 +165,41 @@ test('first account, admin authorization, invitation redemption and recovery', a
   const login = async (name: string) => (await request('/login', '', 'name=' + name + '&password=example-password'))
     .headers.get('set-cookie')!.split(';')[0];
   const admin = await login(String(users[0].name));
-  assert.match(await (await request('/', admin)).text(), /Manage accounts/);
+  function checkHeader(html: string) {
+    assert.match(html, /href="\/workspace"/);
+    assert.match(html, /action="\/__logout"/);
+    assert.doesNotMatch(html, /<script|workspace-menu|__select|__create|__member/);
+  }
+  const panel = await (await request('/workspace', admin)).text();
+  checkHeader(panel);
+  assert.equal(panel.match(/href="\/admin"/g)?.length, 1);
+  assert.match(panel, /href="\/">Open Home/);
+  assert.doesNotMatch(await (await request('/', admin)).text(), /workspace-menu|__logout|Manage accounts/);
+  checkHeader(await (await request('/admin', admin)).text());
+  const invalid = await request('/admin', admin, 'name=invalid');
+  assert.equal(invalid.status, 400);
+  checkHeader(await invalid.text());
   const link = await (await request('/admin', admin, 'action=invite')).text();
+  checkHeader(link);
   const invite = link.match(/invite#([a-f0-9]{64})/)![1];
   const redeem = (name: string) => request('/invite', '', 'token=' + invite + '&name=' + name + '&password=example-password&role=superuser');
   assert.equal((await redeem(String(users[0].name))).status, 400);
   assert.equal((await redeem('guest')).status, 303);
   assert.equal((await redeem('again')).status, 400);
   const guest = await login('guest');
-  assert.equal((await request('/admin', guest, 'action=invite')).status, 403);
+  const regular = await (await request('/workspace', guest)).text();
+  checkHeader(regular);
+  assert.match(regular, /href="\/">Open Home/);
+  assert.doesNotMatch(regular, /\/admin|<h2>Admin/);
+  for (const body of [undefined, 'action=invite', 'name=blocked&password=example-password']) {
+    const denied = await request('/admin', guest, body);
+    assert.equal(denied.status, 403);
+    const html = await denied.text();
+    checkHeader(html);
+    assert.match(html, /Access Denied/);
+  }
+  assert.equal(db.prepare('SELECT 1 FROM invitations').get(), undefined);
+  assert.equal(db.prepare("SELECT 1 FROM users WHERE name='blocked'").get(), undefined);
   assert.equal((await request('/admin', admin, 'name=other&password=example-password')).status, 200);
   await recover(db, 'guest', 'changed-password');
   assert.equal((await request('/__context', guest)).status, 401);
@@ -187,7 +217,10 @@ test('development seeding, local automatic login and production guards', async t
   t.after(() => rm(dir, { recursive: true, force: true }));
   const file = join(dir, 'test.sqlite');
   const request = await start(t, file, [], env);
-  const cookie = (await request('/')).headers.get('set-cookie')!.split(';')[0];
+  const auto = await request('/');
+  assert.equal(auto.headers.get('location'), '/workspace');
+  const cookie = auto.headers.get('set-cookie')!.split(';')[0];
+  assert.equal((await request('/workspace', cookie)).status, 200);
   assert.equal((await request('/', cookie)).status, 200);
   assert.equal((await request('/__logout', cookie, '')).headers.get('location'), '/login');
   assert.equal((await request('/login')).status, 200);

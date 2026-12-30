@@ -7,7 +7,7 @@ Wisp runs a React Home page, a browser editor and a [coding agent](src/frontend/
 Use Node.js 24. Install dependencies and build with `npm ci` and `npm run build`.
 Run `npm start` and open [Wisp](http://localhost:3000/). On an empty database, enter the single-use token printed in the server terminal, choose a username and a password of at least 12 characters, then sign in. Restarting replaces an unused token.
 
-The first account is a superuser. Use **Workspace → Manage accounts** to create regular users or generate single-use invitation links valid for 24 hours. Superusers still need explicit access to other people's workspaces.
+The first account is a superuser. Use **Workspace → Admin** to create regular users or generate single-use invitation links valid for 24 hours. Superusers still need explicit access to other people's workspaces.
 
 For local development, set `WISP_DEV_USERNAME` and `WISP_DEV_PASSWORD` together in `.env` and run `npm run dev`. This seeds an empty database once. Existing credentials stay unchanged. Set `WISP_DEV_AUTO_LOGIN=true` to sign in automatically on a local visit to `/`. Leave it unset or false to test manual login. Use a separate development database and keep the development server private. Remove all three settings before using `npm start`.
 
@@ -19,7 +19,7 @@ WISP_PASSWORD="$password" npm run user:reset -- alice
 unset password
 ```
 
-[Sign in](http://localhost:3000/login) to open your personal workspace. The **Workspace** menu on Home creates and switches workspaces, grants existing accounts read or write access, removes access, and signs out. Selection applies across tabs in that browser session. Save work before switching. Sessions expire after 24 hours.
+Manual and automatic sign-in open [Workspace](http://localhost:3000/workspace). Choose **Open Home** to visit `/`. Return to `/workspace` directly to sign out or open Admin. Workspace creation, switching and sharing remain available through the backend only. Sessions expire after 24 hours.
 
 Wisp uses a single Node process and SQLite (`WISP_DB`, default `wisp.sqlite`). Keep the database outside public assets. Use an HTTPS reverse proxy with `WISP_PUBLIC_ORIGIN` set to the public origin and disable proxy buffering for `/__events`. Only share workspaces with trusted collaborators. Editable page code runs in the signed-in browser on the application origin and can make requests as the viewer.
 

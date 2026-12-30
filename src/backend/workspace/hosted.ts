@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createHmac } from 'node:crypto';
-import { loginHTML, controls, accountPage } from '../auth/login';
+import { loginHTML, accountPage } from '../auth/login';
 import { login, session, sessionKey } from '../auth/session';
 import { setup, localRequest, type development } from '../auth/setup';
 import { administrator, consume, invite } from '../users/admin';
@@ -8,6 +8,7 @@ import { addUser, empty, verifyUser } from '../users/user';
 import { grant, membership } from '../permissions/access';
 import { commitBatch, createWorkspace, openDatabase, snapshot, transaction } from '../database/store';
 import { routes, coreVersion, workspaceTemplate, html, editorHTML, chatHTML } from '../site';
+import { adminPage, deniedPage, workspacePage } from './backoffice';
 import { LiveWorkspace } from './live';
 import { isAgentRoute } from '../api/agent';
 
@@ -22,6 +23,8 @@ async function body(req: IncomingMessage, limit = 8192) {
   return Buffer.concat(chunks).toString();
 }
 export async function hosted(secret: string, dev: ReturnType<typeof development>) {
+  const { workspace: landing, admin } = routes;
+  if (!landing || !admin) throw new Error('Missing backoffice routes. Run npm run build.');
   const db = openDatabase();
   const setupToken = await setup(db, dev);
   const rooms = new Map<string, LiveWorkspace>();
@@ -56,30 +59,44 @@ export async function hosted(secret: string, dev: ReturnType<typeof development>
     const current = session(db, id);
     const first = setupToken && empty(db);
     if (first && !path.startsWith('/__') && path !== '/setup') return redirect('/setup');
-    if (path === '/setup' || path === '/invite' || path === '/admin') {
+    if (path === landing || path === admin) {
+      if (!current) return redirect('/login');
+      res.setHeader('Referrer-Policy', 'no-referrer');
+      res.setHeader('X-Frame-Options', 'DENY');
+      const superuser = administrator(db, id);
+      if (path === landing) return post ? reply(405, 'Method not allowed') : reply(200, workspacePage(superuser));
+      if (!superuser) return reply(403, deniedPage());
+      if (!post) return reply(200, adminPage());
+      const fields = new URLSearchParams(await body(req));
+      if (!administrator(db, id)) return reply(403, deniedPage());
+      if (fields.get('action') === 'invite')
+        return reply(200, adminPage('', origin + '/invite#' + invite(db, id)));
+      try {
+        await addUser(db, fields.get('name') ?? '', fields.get('password') ?? '', () => administrator(db, id));
+      } catch {
+        if (!administrator(db, id)) return reply(403, deniedPage());
+        return reply(400, adminPage('Could not create account. Check the username and password.'));
+      }
+      return reply(200, adminPage('Account created.'));
+    }
+    if (path === '/setup' || path === '/invite') {
       res.setHeader('Referrer-Policy', 'no-referrer');
       res.setHeader('X-Frame-Options', 'DENY');
       if (path === '/setup' && !first) return reply(404, 'Setup closed');
-      if (path === '/admin' && !administrator(db, id)) return reply(403, 'Superuser required');
       if (!post) return reply(200, accountPage(path));
       const fields = new URLSearchParams(await body(req));
-      if (path === '/admin' && fields.get('action') === 'invite') {
-        const link = origin + '/invite#' + invite(db, id);
-        return reply(200, accountPage(path, '', link));
-      }
       const submitted = fields.get('token') ?? '';
       if (path === '/setup' && submitted !== setupToken)
         return reply(403, accountPage(path, 'Check the token in the server terminal.'));
       try {
         await addUser(db, fields.get('name') ?? '', fields.get('password') ?? '', () => {
           if (path === '/setup') return empty(db);
-          if (path === '/invite') return consume(db, submitted);
-          return administrator(db, id);
+          return consume(db, submitted);
         });
       } catch {
         return reply(400, accountPage(path, 'Could not create account. Check the username, password and any token.'));
       }
-      return path === '/admin' ? reply(200, accountPage(path, 'Account created.')) : redirect('/login');
+      return redirect('/login');
     }
     const automatic = dev?.auto && !current && path === '/' && req.method === 'GET' && localRequest(req);
     if (path === routes.login || automatic) {
@@ -97,7 +114,7 @@ export async function hosted(secret: string, dev: ReturnType<typeof development>
       const next = login(db, user, await workspaceTemplate());
       db.prepare('DELETE FROM sessions WHERE id=?').run(id);
       cookie(next);
-      redirect('/');
+      redirect(landing);
       validate();
       return;
     }
@@ -147,11 +164,7 @@ export async function hosted(secret: string, dev: ReturnType<typeof development>
     const supplied = req.headers['x-wisp-context'] ?? new URL(req.url!, origin).searchParams.get('context');
     if (supplied && supplied !== context) return json(409, { error: 'Workspace changed' });
     if (page) {
-      const list = db
-        .prepare('SELECT id,name,role FROM workspaces JOIN memberships ON workspace=id WHERE user=? ORDER BY name')
-        .all(user) as { id: string; name: string; role: string }[];
       const document = path === routes.editor ? editorHTML : path === routes.chat ? chatHTML : html;
-      const toolbar = path === '/' ? controls(workspace, list, administrator(db, id)) : '';
       return reply(
         200,
         document
@@ -167,7 +180,6 @@ export async function hosted(secret: string, dev: ReturnType<typeof development>
               workspace +
               '" '
           )
-          .replace('<script type="module"', () => toolbar + '<script type="module"')
       );
     }
     if (isAgentRoute(path))

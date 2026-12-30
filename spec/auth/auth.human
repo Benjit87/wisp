@@ -7,3 +7,4 @@
 - missing or invalid session -> reject protected requests and prompt the browser to sign in
 - logout -> revoke the session and clear private browser state including provider credentials
 - use the same credential checks, sessions and workspace permissions for @Setup.DevelopmentSetup automatic login and manual login
+- successful manual or development automatic login -> open /workspace
