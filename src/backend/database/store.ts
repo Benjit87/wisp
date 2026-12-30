@@ -1,21 +1,61 @@
+import { pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { applySourceOperations, type FileOperation, type SourceSnapshot } from '../../shared/source-operations';
 
-export function openDatabase(file = process.env.WISP_DB || 'wisp.sqlite') {
-  const db = new DatabaseSync(file);
-  db.exec(`
-    PRAGMA busy_timeout=5000;
-    CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, password TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS superusers(user TEXT PRIMARY KEY REFERENCES users ON DELETE CASCADE);
+const tables = {
+  users: `id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, password TEXT NOT NULL`,
+  superusers: `user TEXT PRIMARY KEY REFERENCES users ON DELETE CASCADE`,
+  workspaces: `id TEXT PRIMARY KEY, name TEXT NOT NULL, files TEXT NOT NULL, revision TEXT NOT NULL`,
+  memberships: `user TEXT REFERENCES users, workspace TEXT REFERENCES workspaces,
+      role TEXT CHECK(role IN ('owner','read','write')), PRIMARY KEY(user,workspace)`,
+  sessions: `id TEXT PRIMARY KEY, user TEXT REFERENCES users, workspace TEXT REFERENCES workspaces, expires INTEGER NOT NULL`,
+};
 
-    CREATE TABLE IF NOT EXISTS workspaces(id TEXT PRIMARY KEY, name TEXT NOT NULL, files TEXT NOT NULL, revision TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS memberships(user TEXT REFERENCES users, workspace TEXT REFERENCES workspaces,
-      role TEXT CHECK(role IN ('owner','read','write')), PRIMARY KEY(user,workspace));
-    CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, user TEXT REFERENCES users, workspace TEXT REFERENCES workspaces, expires INTEGER NOT NULL);
-  `);
+function connect(file: string, mode: 'rw' | 'rwc') {
+  const db = new DatabaseSync(pathToFileURL(file).href + '?mode=' + mode);
+  db.exec('PRAGMA busy_timeout=5000');
   return db;
 }
+
+function databaseFile() {
+  return process.env.WISP_DB || 'wisp.sqlite';
+}
+
+export function initializeDatabase(file = databaseFile()) {
+  const db = connect(file, 'rwc');
+  try {
+    transaction(db, () => {
+      for (const [name, columns] of Object.entries(tables)) {
+        db.exec(`CREATE TABLE IF NOT EXISTS ${name}(${columns})`);
+      }
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export function openDatabase(file = databaseFile()) {
+  let db: DatabaseSync;
+  try {
+    db = connect(file, 'rw');
+  } catch (cause) {
+    throw new Error(`Cannot open ${file}. If missing, run npm run db:init.`, { cause });
+  }
+  try {
+    const rows = db.prepare("SELECT name FROM sqlite_schema WHERE type='table'").all();
+    const existing = new Set(rows.map(row => row.name));
+    const missing = Object.keys(tables).filter(name => !existing.has(name));
+    if (missing.length) {
+      throw new Error(`Missing tables in ${file}: ${missing.join(', ')}. Run npm run db:init.`);
+    }
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
+
 export type DB = ReturnType<typeof openDatabase>;
 export function transaction<T>(db: DB, action: () => T) {
   db.exec('BEGIN IMMEDIATE');
