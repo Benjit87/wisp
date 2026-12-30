@@ -171,8 +171,14 @@ test('first account, admin authorization, retired invitations and recovery', asy
     assert.match(html, /action="\/__logout"/);
     assert.doesNotMatch(html, /<script|workspace-menu|__select|__create|__member/);
   }
+  function cardLinks(html: string) {
+    return Array.from(html.matchAll(/<a class="card" href="([^"]+)">[\s\S]*?<h2>([^<]+)<\/h2>/g),
+      ([, href, title]) => [href, title]);
+  }
+  const tools = [['/editor', 'Editor'], ['/chat', 'Chat']];
   const panel = await (await request('/backoffice', admin)).text();
   checkHeader(panel);
+  assert.deepEqual(cardLinks(panel), [...tools, ['/admin', 'Admin']]);
   assert.equal(panel.match(/href="\/admin"/g)?.length, 1);
   assert.match(panel, /href="\/">Open Home/);
   assert.doesNotMatch(await (await request('/', admin)).text(), /workspace-menu|__logout|Manage accounts/);
@@ -198,6 +204,8 @@ test('first account, admin authorization, retired invitations and recovery', asy
   const guest = await login('guest');
   const regular = await (await request('/backoffice', guest)).text();
   checkHeader(regular);
+  assert.deepEqual(cardLinks(regular), tools);
+  for (const [path] of tools) assert.equal((await request(path, guest)).status, 200);
   assert.match(regular, /href="\/">Open Home/);
   assert.doesNotMatch(regular, /\/admin|<h2>Admin/);
   for (const body of [undefined, 'action=invite', 'name=blocked&password=example-password']) {

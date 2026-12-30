@@ -5,20 +5,27 @@
 - serve /backoffice and /admin only in authenticated self-hosted mode and leave sandbox unchanged
 - keep both pages application-owned and outside the editable page registry, page editor and coding agent's workspace files
 - share a header on both pages with a Backoffice link to /backoffice and a Sign out action that ends the session and returns to /login
-- remove the floating workspace menu from Home and leave its editable content and chat overlay unchanged
+- remove the floating workspace menu from Home and preserve existing workspace content and the chat overlay
 - defer navigation from Home back to /backoffice until the chat overlay rework
 - hide workspace creation, switching and sharing controls while retaining their backend operations
 - Render the shared header on the Access Denied page and after account creation.
 - Serve the panel without loading editable Home modules or mounting the chat overlay.
 - Keep the existing authorization checks on workspace operations even when the corresponding controls are hidden.
-- %backoffice [./src/backend/backoffice/backoffice.ts][40]
+- %backoffice [./src/backend/backoffice/backoffice.ts][50]
   - show the Backoffice heading and an Open Home button leading to / for every signed-in user
-  - superuser -> show a single Admin card linking to /admin
-  - regular user -> show no cards and stay on /backoffice
+  - show Editor then Chat to every signed-in user, linking to /editor and /chat respectively
+  - superuser -> append an Admin card linking to /admin
+  - regular user -> omit Admin without reserving a blank card
+  - use a responsive grid with three columns on desktop and one column on mobile
+  - give each card a consistent size, icon, title and short description
+  - open cards in the same tab and preserve existing workspace permissions
+  - keep Editor and Chat as standalone pages with unchanged navigation until the shared menu bar is designed
   - defer page settings and additional cards
+  - Make each entire card one keyboard-accessible link. Match focus order to visual order and keep a visible focus indicator.
+  - Verify that regular users see exactly Editor and Chat and superusers see Admin third. Preserve that order when cards stack without horizontal scrolling.
+  - Open each destination in the selected workspace session. Showing the Editor card does not grant write access.
   - Open Home uses the current session and selected workspace. Do not start a second login or redirect the user back to the panel.
-  - Omit the Admin card and link entirely for regular users. Keep Open Home available without an empty card placeholder.
-- %admin [./src/backend/backoffice/backoffice.ts][53]
+- %admin [./src/backend/backoffice/backoffice.ts][65]
   - superuser -> provide only account creation through @Admin.Administration
   - signed-in regular user -> return HTTP 403 with an Access Denied page and a link back to /backoffice
   - Check the current system role on every page request and form submission. A denied submission must not create an account.

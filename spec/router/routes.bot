@@ -10,7 +10,10 @@
   - /backoffice -> Backoffice landing page
   - /admin -> check the system role on the server before showing account management
   - / -> Home in the authorized workspace
-    - show Editor and Chat links side by side
+    - omit Editor and Chat links from the self-hosted starter Home only
+    - preserve existing workspace sources and Home chat overlay behavior
+    - Verify newly initialized self-hosted Home has neither navigation link and sandbox starter Home retains both side by side.
+    - Leave links in previously saved Home sources intact, including unmodified copies of the earlier starter.
   - /editor -> Source editor
   - /chat -> Agent chat
   - any other path -> Page not found
