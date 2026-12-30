@@ -19,7 +19,25 @@ WISP_PASSWORD="$password" npm run user:reset -- alice
 unset password
 ```
 
-Manual and automatic sign-in open [Backoffice](http://localhost:3000/backoffice). Choose **Open Home** to visit `/`. Return to `/backoffice` directly to sign out or open Admin. Workspace creation, switching and sharing remain available through the backend only. Sessions expire after 24 hours.
+Manual and automatic sign-in open [Backoffice](http://localhost:3000/backoffice). Choose **Open Home** to visit `/`. Hover over or tap the bottom-center Wisp logo to open Backoffice or Editor in another tab, or toggle floating Chat. Backoffice cards open in the same tab. Workspace creation, switching and sharing remain available through the backend only. Sessions expire after 24 hours.
+
+### Appearance and editable page themes
+
+Open **Backoffice → Design System**. The Wisp tab selects Light, Dark or System for application controls in this browser. Sandbox controls always follow the system. The Pages tab lists deployed libraries and shows Home tokens with their source and a live preview.
+
+Create `design/theme.ts` in the Editor for workspace defaults or `home/theme.ts` for Home overrides. Both accept literal default exports only.
+
+```ts
+export default {
+  mode: 'system',
+  colors: { primary: '#177353' },
+  radius: { medium: 12 },
+} satisfies PageTheme;
+```
+
+The runtime merges individual values over the core defaults, then applies them to Ant Design. Use `usePageTheme()` from `@core` inside React components or CSS variables like `var(--wisp-page-colors-primary)`. Dimensions are numeric pixels, durations are milliseconds and colors are hex. Remove a value to inherit it again. Theme files are data and cannot be imported as modules. Changes hot reload without rebuilding the core. Adding libraries still requires installation, registration in `src/shared/library.ts` and a new build.
+
+### Hosting
 
 Wisp uses a single Node process and SQLite (`WISP_DB`, default `wisp.sqlite`). Keep the database outside public assets. Use an HTTPS reverse proxy with `WISP_PUBLIC_ORIGIN` set to the public origin and disable proxy buffering for `/__events`. Only share workspaces with trusted collaborators. Editable page code runs in the signed-in browser on the application origin and can make requests as the viewer.
 

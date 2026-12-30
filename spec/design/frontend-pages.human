@@ -1,0 +1,25 @@
+# Editable page design system
+- import runtime/shared-library.human as @Libraries
+- apply @PageDesign to editable pages and editor previews independently of Wisp application styling
+@PageDesign
+- use only dependencies installed and registered by developers through @Libraries.LibraryRegistry before building and deploying core.js
+- expose the deployed registry for inspection without runtime package installation
+- provide a typed theme object and scoped CSS custom properties from the same resolved token values
+- automatically map resolved tokens to the page's Ant Design ConfigProvider and allow custom CSS and other registered libraries
+- %tokens
+  - define framework-independent colors, typography, spacing, border radius, shadows, breakpoints, animation durations and component sizes
+  - default to the system color mode independently of Wisp and allow Light, Dark or System at each override level
+  - resolve each token and mode from core.js defaults, then workspace design/theme.ts, then theme.ts beside the page entry such as home/theme.ts
+  - missing file or omitted value -> inherit the preceding level
+  - System -> react to operating system preference changes
+- %overrides
+  - allow the Editor and coding agent to edit optional theme files under existing workspace permissions
+  - accept only a declarative default export of typed literal values with optional satisfies PageTheme
+  - provide PageTheme declarations, autocomplete and diagnostics without requiring a runtime import
+  - reject unknown tokens, invalid values, imports, functions and computed expressions without evaluating the module
+  - expose design/theme.ts as a shared configuration file without allowing arbitrary cross-page imports or access to other design files
+- %updates
+  - workspace theme change -> update all affected open pages and previews
+  - page theme change -> update only that page and its previews
+  - creation, edit or removal -> refresh the resolved theme without reloading the page, rebuilding core.js or losing component state
+  - invalid change -> show source diagnostics and retain the last valid theme until corrected

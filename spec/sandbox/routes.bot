@@ -6,8 +6,9 @@
 - use only the following public routes with the anonymous demo workspace
 - %routes [./src/sandbox/routes.ts][1]
   - / -> Home from the local @Registry.PageRegistry
-    - always show the Editor and Chat links side by side on starter Home
-    - Mount the shared chat overlay on Home only. Keep it out of the editor and its preview.
+    - omit inline Editor and Chat buttons from starter Home and preserve saved pages
+    - use the shared page menu for Editor and floating Chat
+    - Show only Editor and Chat in the page menu. Omit Backoffice and theme selection. Keep the menu and overlay outside the editor and preview.
   - /editor -> Source editor for the local workspace
   - /chat -> public full-page agent chat with BYOK setup available on direct visits and reloads
     - Serve the chat document directly without embedding Home or mounting a second overlay.

@@ -1,5 +1,7 @@
+import { PageProvider } from '../design/provider';
+import type { Layers } from '../../shared/design';
 import React, { useEffect, useRef, useState } from 'react';
-import { ChatOverlay } from '../agent/overlay';
+import { PageMenu } from '../agent/overlay';
 import { loadPage, type PageUpdate } from '../runtime/hmr-client';
 
 import { HOME_PAGE } from '../../shared/pages/page';
@@ -14,7 +16,7 @@ export function App() {
   const [connected, setConnected] = useState<boolean | undefined>(staticHome ? undefined : true);
   const [pages, setPages] = useState<PageRoute[]>();
   const [path, setPath] = useState(location.pathname);
-  const [page, setPage] = useState<{ Component: PageComponent; family: unknown; revision: number }>();
+  const [page, setPage] = useState<{ Component: PageComponent; family: unknown; layers: Layers; revision: number }>();
   const [error, setError] = useState<string>();
   const routes = services.routes;
   const registry = connected === false ? [{ name: HOME_PAGE }] : pages;
@@ -35,6 +37,7 @@ export function App() {
     const applyUpdate = async (update: PageUpdate) => {
       if (disposed || update.page !== active.current) return;
       if (update.error) {
+        generation.current++;
         setError(update.error);
         return;
       }
@@ -45,7 +48,8 @@ export function App() {
         if (disposed || request !== generation.current || active.current !== update.page) return;
         setPage(previous => {
           const canRefresh = previous && result.family && previous.family === result.family;
-          return { Component: canRefresh ? previous.Component : result.Component, family: result.family, revision: canRefresh ? previous.revision : (previous?.revision ?? 0) + 1 };
+          const layers = result.layers.errors && previous ? {...previous.layers, errors:result.layers.errors} : result.layers;
+          return { layers, Component: canRefresh ? previous.Component : result.Component, family: result.family, revision: canRefresh ? previous.revision : (previous?.revision ?? 0) + 1 };
         });
         setError(undefined);
       } catch (cause) {
@@ -87,7 +91,7 @@ export function App() {
       return loadPage(result.url);
     })
       .then(result => {
-        if (result && request === generation.current && active.current === pageName) setPage({ Component: result.Component, family: result.family, revision: 0 });
+        if (result && request === generation.current && active.current === pageName) setPage({ ...result, revision: 0 });
       })
       .catch(cause => {
         if (request === generation.current) setError(String(cause));
@@ -98,8 +102,9 @@ export function App() {
     {connected === false && pageName && <aside role="status" style={{padding: '8px 16px', background: '#fff3cd', color: '#614600', textAlign: 'center'}}>
       No backend connection. Showing the published page. Live edits are unavailable.
     </aside>}
-    <main>{pageName && page ? <page.Component key={page.revision} /> : pageName !== null ? <p>Loading page…</p> : <p>Page not found</p>}</main>
-    {pageName && path === routes.home && <ChatOverlay />}
+    <main>{pageName && page ? <PageProvider layers={page.layers}><page.Component key={page.revision} /></PageProvider> : pageName !== null ? <p>Loading page…</p> : <p>Page not found</p>}</main>
+    {pageName && !path.startsWith('/workspace-preview') && <PageMenu />}
+    {page?.layers.errors && <pre role="alert" style={{position:'fixed',top:0,left:0,right:0,padding:12,background:'#902034',color:'white',whiteSpace:'pre-wrap'}}>{page.layers.errors.join('\n')}</pre>}
     {error && <pre role="alert" style={{ position: 'fixed', inset: 'auto 0 0', margin: 0, padding: 20, color: '#fff', background: '#901d25', whiteSpace: 'pre-wrap' }}>{error}</pre>}
   </>;
 }

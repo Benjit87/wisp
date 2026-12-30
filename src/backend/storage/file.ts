@@ -1,3 +1,4 @@
+import { workspaceTheme } from '../../shared/design';
 import { readFile, readdir, realpath, stat, lstat, mkdir, writeFile, rename, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import chokidar from 'chokidar';
@@ -15,6 +16,7 @@ export class FileSystemSourceProvider implements SourceProvider {
     const resolved = await realpath(path.join(this.root, normalizeSourcePath(file)));
     const root = await realpath(this.root);
     if (!resolved.startsWith(root + path.sep)) throw new Error('Source escapes workspace');
+    if (file === workspaceTheme && resolved !== path.join(root, workspaceTheme)) throw new Error('Invalid theme path');
     const owner = file.split('/')[0];
     const actualOwner = path.relative(root, resolved).split(path.sep)[0];
     if (owner !== actualOwner) throw new Error('Page imports must remain inside their owning page');
@@ -112,6 +114,7 @@ export class FileSystemSourceProvider implements SourceProvider {
   }
   async readHomeSources() {
     const files = (await this.listFiles('home')).filter(file => /\.(tsx?|jsx?|css)$/.test(file));
+    if (await this.exists(workspaceTheme)) files.push(workspaceTheme);
     return workingSources(Object.fromEntries(await Promise.all(files.map(async file => [file, await this.readFile(file)]))));
   }
 

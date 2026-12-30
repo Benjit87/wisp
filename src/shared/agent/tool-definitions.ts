@@ -43,7 +43,7 @@ export const editorTools = {
   listDir: {description:'List immediate files and subdirectories under home/.', inputSchema:object({path:text}, []), outputSchema:resultSchema(array(object({name:text,path:text,type:text}))), readOnly:true},
   readFile: {description:'Read the complete content of a workspace source file.', inputSchema:object({path:text}), outputSchema:resultSchema(object({path:text,content:text})), readOnly:true},
   exists: {description:'Check whether a workspace file or directory exists.', inputSchema:object({path:text}), outputSchema:resultSchema(object({exists:{type:'boolean'}})), readOnly:true},
-  createFile: {description:'Create a new source file in home/.', inputSchema:object({path:text,content:text}), outputSchema:resultSchema(mutationResult), readOnly:false},
+  createFile: {description:'Create a new source file in home/ or design/theme.ts.', inputSchema:object({path:text,content:text}), outputSchema:resultSchema(mutationResult), readOnly:false},
   writeFile: {description:'Replace an existing source file with complete contents.', inputSchema:object({path:text,content:text}), outputSchema:resultSchema(mutationResult), readOnly:false},
   editFile: {description:'Replace one exact text match in an existing source file.', inputSchema:object({path:text,oldText:text,newText:text}), outputSchema:resultSchema(mutationResult), readOnly:false},
   renameFile: {description:'Rename or move a page-local source file.', inputSchema:object({from:text,to:text}), outputSchema:resultSchema(mutationResult), readOnly:false},

@@ -4,10 +4,12 @@
 - Recover from compilation errors.
 
 # Browser hot reload
+- import design/frontend-pages.human as @Design
 - import runtime/frontend-runtime.human as @Shell
 - apply updates through @HotReload
 - keep @Shell.ApplicationShell loaded across page updates
 @HotReload
+- apply @Design.PageDesign updates independently of component refresh and keep state when only tokens change
 - use React Fast Refresh for compatible state preservation
 - update affected modules of the active page without rebuilding the shell or refreshing the browser
 - self-hosted -> apply only authorized module updates for the active workspace revision

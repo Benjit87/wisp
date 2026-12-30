@@ -4,5 +4,6 @@ export const selfHostedRoutes = {
   chat: '/chat',
   login: '/login',
   backoffice: '/backoffice',
+  design: '/design-system',
   admin: '/admin',
 } as const;

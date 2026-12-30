@@ -12,12 +12,12 @@
 - reopen saved sources and initialize a missing Home entry from the starter template without overwriting edits
 - apply each batch to the latest stored sources in one read-write transaction
 - after commit notify local subscribers and other same-origin tabs through BroadcastChannel
-- retain edits offline and preserve files outside home/ without exposing them in Home snapshots
+- retain edits offline and include design/theme.ts in workspace snapshots while preserving and excluding all other files outside home/
 - page deletion -> remove cached revisions and modules for that page
 - reuse compiled output only when the source revision and shell build match
 - successful compilation of current sources -> save modules and revision together and notify subscribers after commit
 - discard stale compilation results and retain the last successful revision on failure
 - %resetHome
   - on confirmed reset load the captured Home snapshot from /__workspace-template
-  - atomically replace only home/ with the snapshot including removal of extra Home files
+  - preserve design/theme.ts and atomically replace only home/ with the snapshot including removal of extra Home files
   - template or transaction failure -> leave saved sources unchanged

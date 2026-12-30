@@ -1,0 +1,85 @@
+html body {
+  background: var(--wisp-colors-background);
+  color: var(--wisp-colors-text);
+  font-family: var(--wisp-typography-family);
+}
+body header,
+body section,
+body .card,
+body form:not(nav form, section form),
+body input:not(.ant-input) {
+  color: inherit;
+  background: var(--wisp-colors-surface);
+  border-color: var(--wisp-colors-border);
+}
+body .card svg {
+  background: color-mix(in srgb, var(--wisp-colors-primary) 12%, transparent);
+}
+body .card span,
+body .card svg,
+body a:not(.primary):hover {
+  color: var(--wisp-colors-primary);
+}
+body p,
+body small {
+  color: var(--wisp-colors-muted);
+}
+body .primary {
+  background: var(--wisp-colors-primary);
+  color: var(--wisp-colors-surface);
+}
+body .primary:hover {
+  filter: brightness(0.94);
+  background: var(--wisp-colors-primary);
+}
+body form p[role='alert'] {
+  color: light-dark(#b11f39, #ff8594);
+}
+body :focus-visible {
+  outline: 2px solid var(--wisp-colors-primary);
+  outline-offset: 3px;
+}
+body form label > span { display:block; margin-top:6px }
+body form label input.ant-input { margin:0 }
+body form button.ant-btn {
+  margin-top: 16px;
+}
+body nav button.ant-btn {
+  margin: 0;
+}
+#design-reference {
+  margin-top: 20px;
+}
+#design-reference .stack,
+.token-grid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.token-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 370px), 1fr));
+}
+.token-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  flex-wrap: wrap;
+}
+.token-row + .token-row {
+  border-top: 1px solid var(--wisp-colors-border);
+}
+.token-row code {
+  margin-left: auto;
+  overflow-wrap: anywhere;
+}
+.token-row small {
+  width: 74px;
+  text-align: right;
+}
+.swatch {
+  width: 25px;
+  height: 25px;
+  border-radius: 8px;
+  border: 1px solid var(--wisp-colors-border);
+}

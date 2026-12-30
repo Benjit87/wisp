@@ -1,21 +1,21 @@
-#Background [./src/backend/storage/file.ts][12]
+#Background [./src/backend/storage/file.ts][13]
 - Read and watch source files on disk.
-- Limit writes to the Home directory.
+- Limit writes to Home and the workspace theme.
 - Detect conflicting edits before saving.
 
-# Filesystem storage [./src/backend/storage/file.ts][12]
+# Filesystem storage [./src/backend/storage/file.ts][13]
 - import storage/common.human as @Storage
 - use @FileSystemSourceProvider for disk access in filesystem mode
-@FileSystemSourceProvider [./src/backend/storage/file.ts][12]
+@FileSystemSourceProvider [./src/backend/storage/file.ts][13]
 - implement @Storage.SourceProvider on the Node backend using the workspace source root
 - read files from disk and use chokidar to report creation, update and deletion until unsubscribed
 - keep write operations outside the compiler read interface
-- validate paths on the server and reject any operation that escapes the home/ workspace directory
-- Check parent directories and both rename paths on the server. Reject links that escape Home. [./src/backend/storage/file.ts][55]
+- validate paths on the server and allow only paths inside home/ or the exact workspace file design/theme.ts after resolving the path
+- Check parent directories and both rename paths on the server. Reject links that escape their allowed source paths. [./src/backend/storage/file.ts][57]
 - check for conflicting disk changes before writing and never silently overwrite a conflict
-- Compare the expected snapshot before starting. Recheck each target before writing and preserve concurrent changes during recovery. [./src/backend/storage/file.ts][118]
+- Compare the expected snapshot before starting. Recheck each target before writing and preserve concurrent changes during recovery. [./src/backend/storage/file.ts][121]
 - conflict -> reject the batch and report the conflict to the workspace
-- Roll back completed changes in reverse order. Skip any target whose contents have changed since this batch wrote it, continue restoring other files and report incomplete recovery. [./src/backend/storage/file.ts][135]
+- Roll back completed changes in reverse order. Skip any target whose contents have changed since this batch wrote it, continue restoring other files and report incomplete recovery. [./src/backend/storage/file.ts][138]
 
-# Assumptions [./src/backend/storage/file.ts][12]
-- A mismatch anywhere in the expected Home snapshot invalidates the entire batch.
+# Assumptions [./src/backend/storage/file.ts][13]
+- A mismatch anywhere in the expected workspace snapshot invalidates the entire batch.

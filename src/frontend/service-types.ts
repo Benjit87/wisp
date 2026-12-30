@@ -5,7 +5,7 @@ import type { SourceSnapshot } from '../shared/source-operations';
 import type { CompilationStatus } from '../shared/diagnostics';
 
 export interface Services {
-  routes: { home: '/'; editor: '/editor'; chat: '/chat'; login?: '/login' };
+  routes: { home: '/'; editor: '/editor'; chat: '/chat'; login?: '/login'; backoffice?: '/backoffice'; design?: '/design-system' };
   workspace(
     status: (message: string) => void,
     change: (before: SourceSnapshot, after: SourceSnapshot) => void

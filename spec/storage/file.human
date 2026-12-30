@@ -1,6 +1,6 @@
 #Background
 - Read and watch source files on disk.
-- Limit writes to the Home directory.
+- Limit writes to Home and the workspace theme.
 - Detect conflicting edits before saving.
 
 # Filesystem storage
@@ -10,6 +10,6 @@
 - implement @Storage.SourceProvider on the Node backend using the workspace source root
 - read files from disk and use chokidar to report creation, update and deletion until unsubscribed
 - keep write operations outside the compiler read interface
-- validate paths on the server and reject any operation that escapes the home/ workspace directory
+- validate paths on the server and allow only paths inside home/ or the exact workspace file design/theme.ts after resolving the path
 - check for conflicting disk changes before writing and never silently overwrite a conflict
 - conflict -> reject the batch and report the conflict to the workspace

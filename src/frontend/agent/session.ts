@@ -59,6 +59,10 @@ async function files(signal: AbortSignal, path = 'home'): Promise<string[]> {
     if (item.type === 'file') paths.push(item.path);
     else paths.push(...(await files(signal, item.path)));
   }
+  if (path === 'home') {
+    const shared = await editorAPI.exists('design/theme.ts');
+    if (shared.success && shared.data.exists) paths.push('design/theme.ts');
+  }
   return paths;
 }
 

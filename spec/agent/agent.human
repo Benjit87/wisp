@@ -35,7 +35,8 @@
 - enforce read-only tools in Ask and Plan modes and permit mutations only in Build mode
 - %conversation
   - start each turn from the user message, selected mode, previous conversation state if present and browser-supplied workspace data
-  - construct model context from conversation history, llms.txt, available project documentation and the current home/ file tree
+  - prefer resolved page design tokens and registered components while allowing custom styling for user designs within the deployed library restrictions
+  - construct model context from conversation history, llms.txt, available project documentation and the current home/ file tree and available design/theme.ts
   - automatically summarize older messages near the model context limit, preserving decisions, pending work and recent messages
   - preserve conversation context across mode changes
   - calculate usage and estimated cost including summaries and repairs using available pricing and mark unavailable values

@@ -1,6 +1,6 @@
 import { development } from './auth/setup';
 import { discoverPageRoutes, isPageName } from '../shared/pages/registry';
-import { assertHomeFile, isHomeSource } from '../shared/pages/page';
+import { assertHomeFile, isWorkspaceSource } from '../shared/pages/page';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -9,7 +9,7 @@ import { FileSystemSourceProvider } from './storage/file';
 import { handleApi, isApiRoute } from './api/routes';
 import { WebSocketServer, WebSocket } from 'ws';
 import { ModuleCompiler } from './compiler/compiler';
-import { compilationError, type CompilationStatus } from '../shared/diagnostics';
+import { compiledStatus, compilationError, type CompilationStatus } from '../shared/diagnostics';
 import { EditorOperationError, type SourceSnapshot, type SourceChange } from '../shared/source-operations';
 import { Readable } from 'node:stream';
 import { agentResponse, isAgentRoute } from './api/agent';
@@ -67,7 +67,7 @@ function compile(page: string) {
       if (!(await filesystemRegistry()).pages.some(entry => entry.name === page)) { errors.delete(page); return; }
       const recovered = errors.delete(page);
       const url = await compiler!.compile(page);
-      filesystemStatus = {status:'succeeded', sourceRevision, diagnostics:[]};
+      filesystemStatus = compiledStatus(sourceRevision, compiler!.themeErrors);
       if (url || recovered) broadcast({ page, url: url ?? compiler!.getEntry(page) });
     } catch (cause) {
       const error = String(cause);
@@ -262,7 +262,7 @@ wss.on('connection', async socket => {
 
 filesystem?.watch(changes => {
   if (editingFilesystem) return;
-  const relevant = changes.filter(change => isHomeSource(change.path));
+  const relevant = changes.filter(change => isWorkspaceSource(change.path));
   if (!relevant.length) return;
   broadcast({type:'source-changes', changes:relevant});
   void filesystemRegistry().then(broadcast).catch(console.error);

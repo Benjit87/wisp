@@ -1,3 +1,4 @@
+import type { Layers } from '../../shared/design';
 import type { PageRoute } from '../../shared/pages/registry';
 import Refresh from 'react-refresh/runtime';
 import type { ComponentType } from 'react';
@@ -14,7 +15,7 @@ export async function loadPage(url: string) {
   if (!Refresh.isLikelyComponentType(Component)) throw new Error('Page entry must export a React component');
   const family = Refresh.getFamilyByType(Component);
   Refresh.performReactRefresh();
-  return { Component, family };
+  return { Component, family, layers: (module.__wispTheme ?? {}) as Layers };
 }
 
 export function connectHMR(onUpdate: (update: PageUpdate) => Promise<void>, endpoint = '/__hmr', onRegistry: (pages: PageRoute[]) => void = () => {}) {

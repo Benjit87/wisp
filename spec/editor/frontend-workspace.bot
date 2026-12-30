@@ -13,8 +13,9 @@
 - listFiles and readFile use the current in-memory view synchronously after initialization
 - asynchronous mutations resolve after persistence and reject on failure
 - keep the interface and file operation rules independent of browser and server APIs
-- restrict all reads and changes to workspace-relative paths under home/
-- preserve files outside home/ and exclude them from listings and snapshots
+- restrict all reads and changes to workspace-relative paths under home/ or exactly design/theme.ts
+- preserve all other files and exclude them from listings and snapshots
+- Include the optional workspace theme in snapshots, conflict checks and notifications. Check both rename paths and reject arbitrary siblings in design/.
 - never delete or rename home/index.tsx or replace it through a rename
 - %initialize [./src/frontend/editor/workspace.ts][16]
   - initialize(): Promise<void>
@@ -61,13 +62,13 @@
 - On a rejected batch keep local edits separate from the last committed view and require reconciliation before retrying a stale write.
 - Ignore a late save response from a previous workspace even if both workspaces have the same file paths and revision.
 @FilesystemWorkspace [./src/frontend/editor/workspace.ts][119]
-- implement @EditorWorkspace through the Node backend with edits limited to the home/ workspace directory
+- implement @EditorWorkspace through the Node backend with edits limited to home/ and design/theme.ts
 - request disk reads through the filesystem API and listen for external change notifications
 - fetch the current workspace from /__filesystem-files and submit ordered changes with the expected snapshot to /__filesystem-batch
 - Queue GET refreshes with POST batches. Adopt the returned files only after a successful save and refresh on conflict. [./src/frontend/editor/workspace.ts][68]
 - conflict -> report affected paths and block further saves to those files until resolved
 - external disk change -> refresh the editor view and trigger HMR through the development server
-- %resolveConflict [./src/frontend/editor/workspace.ts][56] [./src/frontend/editor/editor.ts][148]
+- %resolveConflict [./src/frontend/editor/workspace.ts][56] [./src/frontend/editor/editor.ts][152]
   - accept the disk version or explicitly save the chosen text against the refreshed workspace
   - Omitting replacement text accepts the refreshed version. An explicit empty string saves an empty file through the checked write path. [./src/frontend/editor/workspace.ts][56]
 

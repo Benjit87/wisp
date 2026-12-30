@@ -58,7 +58,7 @@ test('self-hosted routes, isolated revisions, sharing and revocation', { timeout
   for (const name of ['alice', 'bob']) await addUser(db, name, password);
   db.close();
   const request = await start(t, file);
-  for (const path of ['/', '/editor', '/chat', '/workspace-preview/', '/backoffice', '/admin']) {
+  for (const path of ['/', '/editor', '/chat', '/workspace-preview/', '/backoffice', '/admin', '/design-system']) {
     assert.equal((await request(path)).headers.get('location'), selfHostedRoutes.login);
   }
   assert.equal((await request('/login')).status, 200);
@@ -169,10 +169,16 @@ test('first account, admin authorization, retired invitations and recovery', asy
   function checkHeader(html: string) {
     assert.match(html, /href="\/backoffice"/);
     assert.match(html, /action="\/__logout"/);
-    assert.doesNotMatch(html, /<script|workspace-menu|__select|__create|__member/);
+    assert.doesNotMatch(html, /core\.js|workspace-menu|__select|__create|__member/);
   }
+  function cardLinks(html: string) {
+    return Array.from(html.matchAll(/<a class="card" href="([^"]+)">[\s\S]*?<h2>([^<]+)<\/h2>/g),
+      ([, href, title]) => [href, title]);
+  }
+  const tools = [['/editor', 'Editor'], ['/chat', 'Chat'], ['/design-system', 'Design System']];
   const panel = await (await request('/backoffice', admin)).text();
   checkHeader(panel);
+  assert.deepEqual(cardLinks(panel), [...tools, ['/admin', 'Admin']]);
   assert.equal(panel.match(/href="\/admin"/g)?.length, 1);
   assert.match(panel, /href="\/">Open Home/);
   assert.doesNotMatch(await (await request('/', admin)).text(), /workspace-menu|__logout|Manage accounts/);
@@ -198,6 +204,30 @@ test('first account, admin authorization, retired invitations and recovery', asy
   const guest = await login('guest');
   const regular = await (await request('/backoffice', guest)).text();
   checkHeader(regular);
+  const design = await (await request('/design-system', guest)).text();
+  checkHeader(design);
+  assert.match(design, /design-reference/);
+  assert.ok((await (await request('/__design', guest)).json()).libraries.includes('antd'));
+  assert.equal((await request('/__design')).status, 401);
+  async function saveTheme(content: string, type = 'writeFile') {
+    const sources = await request('/__remote-files', guest);
+    const response = await request('/__remote-batch', guest, JSON.stringify({
+      revision: sources.headers.get('x-revision'), changes:[{type, path:'design/theme.ts', content}]
+    }));
+    assert.equal(response.status,200);
+    return (await request('/__remote-diagnostics',guest)).json();
+  }
+  const valid = await saveTheme("export default {colors:{primary:'#123456'}} satisfies PageTheme", 'createFile');
+  assert.equal(valid.status,'succeeded');
+  assert.equal((await (await request('/__design',guest)).json()).layers.workspace.colors.primary,'#123456');
+  assert.deepEqual((await (await request('/__design',admin)).json()).layers,{});
+  const broken = await saveTheme("export default {colors:{primary:42}}");
+  assert.equal(broken.status,'failed');
+  assert.equal(broken.diagnostics[0].path,'design/theme.ts');
+  assert.ok((await (await request('/__page/home',guest)).json()).url);
+  assert.equal((await saveTheme('export default {}')).status,'succeeded');
+  assert.deepEqual(cardLinks(regular), tools);
+  for (const [path] of tools) assert.equal((await request(path, guest)).status, 200);
   assert.match(regular, /href="\/">Open Home/);
   assert.doesNotMatch(regular, /\/admin|<h2>Admin/);
   for (const body of [undefined, 'action=invite', 'name=blocked&password=example-password']) {

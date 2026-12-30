@@ -1,0 +1,20 @@
+# Wisp application design system
+- import design/frontend-pages.human as @Pages
+- apply @WispDesign to every application-owned surface
+@WispDesign
+- cover login, setup, Backoffice, Admin, Design System, editor chrome, full-page and floating Chat, shared menu and sandbox controls
+- use Ant Design components first and custom components when no suitable component exists
+- centralize the Wisp green identity, neutral backgrounds and rounded corners through Ant Design ConfigProvider
+- define colors, typography, spacing, border radius, shadows, breakpoints, animation durations and component sizes in shared application tokens
+- keep application styling and popups isolated from editable page styles and tokens, including in the preview
+- %appearance
+  - self-hosted -> offer Light, Dark and System with System as the default
+  - persist the selection in browser localStorage and share it across application surfaces and tabs including before login
+  - System -> follow operating system preference changes
+  - sandbox -> always follow the system, ignore the saved Wisp choice and omit manual controls
+- %reference
+  - make /design-system available to every signed-in user through Backoffice
+  - Wisp tab -> select appearance and inspect the active palette, typography, spacing, other tokens and live application components
+  - Pages tab -> show deployed core libraries, resolved @Pages.PageDesign tokens and live component examples for the selected workspace
+  - keep both token references read-only and apply appearance changes only to Wisp
+  - render examples from validated tokens without executing editable workspace code in Backoffice

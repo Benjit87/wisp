@@ -52,10 +52,14 @@ Available editor operations:
 - applyChanges(changes) — apply an ordered, atomic batch of file operations.
 - getDiagnostics() — check compilation status and diagnostics.
 
-Use the discovered schemas for exact argument shapes. Paths are workspace-relative and restricted to home/. The required home/index.tsx entry may be edited and cannot be renamed or deleted. Read existing source before editing. Changes persist using the configured workspace mode, trigger compilation, and update the live preview through HMR. A successful mutation confirms persistence; getDiagnostics reports compilation separately.
+Use the discovered schemas for exact argument shapes. Paths are workspace-relative and restricted to home/ and the exact workspace file design/theme.ts. The required home/index.tsx entry may be edited and cannot be renamed or deleted. Read existing source before editing. Changes persist using the configured workspace mode, trigger compilation, and update the live preview through HMR. A successful mutation confirms persistence; getDiagnostics reports compilation separately.
 
 Results contain either {success: true, data} or {success: false, error: {code, message, path?}}.
 
 ### Browser execution
 
 The registered WebMCP callbacks dispatch calls to EditorAPI inside the user's browser. Self-hosted Wisp requires login and stores workspace files in a server database. The public demo stores them in IndexedDB. Explicit checkout development uses the local filesystem. WebMCP discovery and invocation use the connected browser's tool interface. An ordinary HTTP request to this documentation cannot execute editor tools.
+
+Use the deployed libraries and page tokens first. Read current tokens with the usePageTheme hook from @core or CSS variables such as var(--wisp-page-colors-primary). Custom styling is allowed. Set workspace defaults in design/theme.ts and page overrides in home/theme.ts. Theme modules are declarative only. Example
+export default { mode: 'system', colors: { primary: '#177353' }, radius: { medium: 12 } } satisfies PageTheme;
+Do not import theme files. The runtime applies them automatically.

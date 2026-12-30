@@ -1,3 +1,5 @@
+import { appDark, styleChrome } from '../design/appearance';
+import { pageTheme, themeTypes, workspaceTheme } from '../../shared/design';
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import 'monaco-editor/esm/vs/language/typescript/monaco.contribution';
 import 'monaco-editor/esm/vs/language/css/monaco.contribution';
@@ -13,6 +15,7 @@ import { FilesystemWorkspace, RemoteWorkspace } from './workspace';
 };
 
 const defaults = monaco.languages.typescript.typescriptDefaults;
+defaults.addExtraLib(themeTypes(), 'file:///page-theme.d.ts');
 defaults.setCompilerOptions({
   target: monaco.languages.typescript.ScriptTarget.ESNext,
   module: monaco.languages.typescript.ModuleKind.ESNext,
@@ -60,7 +63,8 @@ const workspace = services.workspace(onStatus, syncModels);
 let updatingModels = false;
 const conflicts = new Set<string>();
 const pendingModelWrites = new Map<string, number>();
-const editor = monaco.editor.create(document.getElementById('code')!, { theme: 'vs-dark', automaticLayout: true, minimap: { enabled: false }, fontSize: 14 });
+const editor = monaco.editor.create(document.getElementById('code')!, { theme: appDark() ? 'vs-dark' : 'vs', automaticLayout: true, minimap: { enabled: false }, fontSize: 14 });
+styleChrome(dark => monaco.editor.setTheme(dark ? 'vs-dark' : 'vs'));
 let active: string | undefined;
 const models = new Map<string, monaco.editor.ITextModel>();
 const language = (file: string) => file.endsWith('.css') ? 'css' : /\.jsx?$/.test(file) ? 'javascript' : 'typescript';
@@ -162,7 +166,8 @@ document.getElementById('create')!.onclick = async () => {
   if (!file) return;
   try {
     if (workspace.listFiles().includes(file)) throw new Error('File already exists');
-    unwrap(await editorAPI.createFile(file, ''));
+    const starter = file === workspaceTheme || file === pageTheme('home') ? 'export default {\n  \n} satisfies PageTheme;\n' : '';
+    unwrap(await editorAPI.createFile(file, starter));
     open(file);
   } catch (error) { status.textContent = String(error); }
 };
