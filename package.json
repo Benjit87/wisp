@@ -10,6 +10,7 @@
     "build:static": "npm run build:sandbox",
     "start:static": "npm run start:sandbox",
     "start": "node --import tsx --env-file-if-exists=.env src/backend/server.ts",
+    "db:init": "node --import tsx --env-file-if-exists=.env scripts/init-database.ts",
     "user:add": "node --import tsx --env-file-if-exists=.env scripts/add-user.ts",
     "user:reset": "node --import tsx --env-file-if-exists=.env scripts/add-user.ts",
     "user:promote": "node --import tsx --env-file-if-exists=.env scripts/add-user.ts",

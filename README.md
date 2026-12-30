@@ -5,6 +5,8 @@ Wisp runs a React Home page, a browser editor and a [coding agent](src/frontend/
 ## Self-hosted Wisp
 
 Use Node.js 24. Install dependencies and build with `npm ci` and `npm run build`.
+Before the first `npm start` or `npm run dev`, run `npm run db:init` with the same `WISP_DB` setting as the server. It creates the database and any missing tables, preserving existing data. Repeat this step if startup reports missing tables.
+
 Run `npm start` and open [Wisp](http://localhost:3000/). On an empty database, enter the single-use token printed in the server terminal, choose a username and a password of at least 12 characters, then sign in. Restarting replaces an unused token.
 
 The first account is a superuser. Use **Backoffice → Admin** to create regular users. Superusers still need explicit access to other people's workspaces.

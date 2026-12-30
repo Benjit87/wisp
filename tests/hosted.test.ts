@@ -6,7 +6,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
-import { openDatabase } from '../src/backend/database/store';
+import { initializeDatabase, openDatabase } from '../src/backend/database/store';
 import { development } from '../src/backend/auth/setup';
 import { addUser, recover, isSuperuser, verifyUser } from '../src/backend/users/user';
 import { sandboxRoutes } from '../src/sandbox/routes';
@@ -52,6 +52,7 @@ async function start(t: TestContext, database: string, args: string[] = [], env:
 test('self-hosted routes, isolated revisions, sharing and revocation', { timeout: 30000 }, async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'wisp-session-'));
   const file = join(dir, 'test.sqlite');
+  initializeDatabase(file);
   t.after(() => rm(dir, { recursive: true, force: true }));
   const db = openDatabase(file);
   const password = 'test-local-password';
@@ -153,6 +154,7 @@ test('first account, admin authorization, retired invitations and recovery', asy
   const dir = await mkdtemp(join(tmpdir(), 'wisp-setup-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const file = join(dir, 'test.sqlite');
+  initializeDatabase(file);
   let token = '';
   const request = await start(t, file, [], {}, value => { token = value; });
   const credentials = 'name=first&password=example-password';
@@ -259,6 +261,7 @@ test('development seeding, local automatic login and production guards', async t
   const dir = await mkdtemp(join(tmpdir(), 'wisp-dev-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const file = join(dir, 'test.sqlite');
+  initializeDatabase(file);
   const request = await start(t, file, [], env);
   const auto = await request('/');
   assert.equal(auto.headers.get('location'), '/backoffice');
