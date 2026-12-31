@@ -11,5 +11,26 @@
 - Keep page-local dependencies within the editable page directory and reuse shell exports for shared dependencies.
 - Validate that the loaded module has a renderable default export before replacing the preview.
 
+# Self-hosted page isolation [./src/frontend/router/isolated.tsx][76]
+- give every page including Home a permanent ID independent of its unique workspace slug
+- preserve existing Home files, data and history when assigning its ID
+- give each page its own source and asset folder with index.tsx as its entry
+- bind local resources, compilation, Wisp history and storage to the workspace and page ID across slug changes
+- allow rich apps within a single route and ordinary URL links between pages
+- isolate app execution and storage so one page cannot access another page's files, records or Wisp session
+- support both app data shared within the page and private data accessible only to the corresponding visitor within that page
+- bind private records to the signed-in account, workspace and permanent page ID across browsers and devices
+- enforce page scope and private visitor access on the server
+- run each self-hosted app in a sandboxed frame with an opaque origin while the shell owns the URL and Wisp overlay
+  - expose only page-scoped APIs through the shell and use Wisp APIs for shared and private storage without additional domains
+  - Keep the frame isolated from the parent DOM, session credentials, Wisp history and management APIs
+  - Bind the API channel to the active frame and page. Reject messages from unrelated frames and revoke the channel on navigation or logout.
+  - Resolve the account from the session and ignore caller-supplied identity claims. Verify private records follow the same account on another device.
+- Resolve page identity independently of the URL and use the same Home identity for both entry URLs
+- Derive storage scope from trusted workspace and page identity. Bind private reads and writes to the authenticated visitor.
+- Prevent app code from reading other pages through shared browser storage, shell APIs, caches or preview messages
+- Verify with two pages and two visitors that shared records remain page-local and private records never cross visitors
+- Verify that a rename retains the same storage and a duplicate starts empty even when keys match
+
 # Assumptions
 - The entry exports a React component as its default export.

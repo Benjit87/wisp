@@ -1,3 +1,5 @@
+import { signer } from '../src/backend/agent/state';
+import { createHmac } from 'node:crypto';
 import { sessionKey } from '../src/backend/auth/session';
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
@@ -40,12 +42,12 @@ async function start(t: TestContext, database: string, args: string[] = [], env:
       if (match) resolve(match[0]);
     });
   });
-  return (path: string, cookie = '', body?: string) =>
+  return (path: string, cookie = '', body?: string, context?:string) =>
     fetch(origin + path, {
       redirect: 'manual',
       method: body === undefined ? 'GET' : 'POST',
       body,
-      headers: { origin, cookie, ...(path.startsWith('/__agent') ? {'Content-Type':'application/json'} : {}) },
+      headers: { origin, cookie, ...(context ? {'X-Wisp-Context':context} : {}), ...(path.startsWith('/__agent') ? {'Content-Type':'application/json'} : {}) },
     });
 }
 
@@ -181,7 +183,7 @@ test('first account, admin authorization, retired invitations and recovery', asy
     return Array.from(html.matchAll(/<a class="card" href="([^"]+)">[\s\S]*?<h2>([^<]+)<\/h2>/g),
       ([, href, title]) => [href, title]);
   }
-  const tools = [['/editor', 'Editor'], ['/chat', 'Chat'], ['/design-system', 'Design System']];
+  const tools = [['/editor', 'Editor'], ['/chat', 'Chat'], ['/design-system', 'Design System'], ['/backoffice/pages','Pages']];
   const panel = await (await request('/backoffice', admin)).text();
   checkHeader(panel);
   assert.deepEqual(cardLinks(panel), [...tools, ['/admin', 'Admin']]);
@@ -274,4 +276,123 @@ test('development seeding, local automatic login and production guards', async t
   assert.equal((await manual('/')).headers.get('location'), '/login');
   const changed = await start(t, file, [], { ...env, WISP_DEV_PASSWORD: 'different-password' });
   assert.equal((await changed('/')).headers.get('location'), '/login');
+});
+
+test('Backoffice page lifecycle, scoped editing, records and private overlay history', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'wisp-pages-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = join(dir, 'pages.sqlite');
+  initializeDatabase(file);
+  const db = openDatabase(file);
+  t.after(() => db.close());
+  for (const name of ['amy', 'ben']) await addUser(db, name, 'example-password');
+  const request = await start(t, file, [], { WISP_AGENT_SECRET: 'test-history' });
+  const login = async (name: string) =>
+    (await request('/login', '', 'name=' + name + '&password=example-password')).headers
+      .get('set-cookie')!
+      .split(';')[0];
+  const amy = await login('amy'),
+    ben = await login('ben');
+  const document = async (path: string, cookie = amy) => {
+    const response = await request(path, cookie);
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    return {
+      context: html.match(/data-context="([^"]+)"/)![1],
+      id: html.match(/data-page="([^"]+)"/)?.[1] ?? '',
+    };
+  };
+  const home = await document('/page/home');
+  assert.equal((await document('/')).id, home.id);
+  const panel = await document('/backoffice/pages');
+  const manage = (data: string) => request('/backoffice/pages', amy, 'context=' + panel.context + '&' + data);
+  for (const slug of ['Bad', 'a--b', 'a_b', '-a', 'b-', 'a/b', 'home'])
+    assert.equal((await manage('action=create&slug=' + slug)).status, 400);
+  assert.equal((await manage('action=delete&id=' + home.id + '&original=home&confirm=home')).status, 400);
+  assert.equal((await manage('action=create&slug=shop-1')).headers.get('location'), '/page/shop-1');
+  const shop = await document('/page/shop-1');
+  assert.notEqual(shop.id, home.id);
+  assert.equal((await request('/page/shop-1/cart', amy)).status, 404);
+  assert.equal((await request('/page/shop-1', ben)).status, 404);
+  const chat = await document('/chat?overlay&page=' + shop.id);
+  const files = await request('/__remote-files', amy, undefined, chat.context);
+  assert.match((await files.json())['home/index.tsx'], /return null/);
+  const batch = (path: string) =>
+    request(
+      '/__remote-batch',
+      amy,
+      JSON.stringify({
+        revision: files.headers.get('x-revision'),
+        changes: [{ type: 'writeFile', path, content: 'export default function Shop(){return "Only shop"}' }],
+      }),
+      chat.context,
+    );
+  assert.equal((await batch('design/theme.ts')).status, 403);
+  assert.equal((await batch('home/index.tsx')).status, 200);
+  assert.doesNotMatch((await (await request('/__remote-files', amy)).json())['home/index.tsx'], /Only shop/);
+  assert.equal(
+    (await request('/__remote-files', amy, undefined, chat.context.replace(shop.id, home.id))).status,
+    409,
+  );
+  const record = (scope: string, context: string, cookie = amy, value?: number) =>
+    request(
+      '/__records',
+      cookie,
+      JSON.stringify({ scope, key: 'count', action: value === undefined ? 'get' : 'set', value }),
+      context,
+    );
+  assert.equal((await record('private', chat.context)).status, 403);
+  for (const scope of ['private', 'shared'])
+    assert.equal((await record(scope, shop.context, amy, 7)).status, 200);
+  const user = db.prepare("SELECT id FROM users WHERE name='amy'").get()!.id;
+  const secret = createHmac('sha256', 'test-history')
+    .update('history:' + user + home.id + shop.id)
+    .digest('hex');
+  const state = await (
+    await signer(secret)
+  ).seal({ version: 1, messages: [], usage: { input: 0, output: 0, cost: 0 } });
+  const save = () =>
+    request(
+      '/__history',
+      amy,
+      JSON.stringify({ version: 0, items: [{ kind: 'user', text: 'private' }], state }),
+      chat.context,
+    );
+  assert.equal((await save()).status, 200);
+  assert.equal((await save()).status, 409);
+  await request('/__member', amy, 'workspace=' + home.id + '&name=ben&role=read');
+  await request('/__select', ben, 'workspace=' + home.id);
+  const visitor = await document('/page/shop-1', ben);
+  assert.equal(await (await record('private', visitor.context, ben)).json(), null);
+  assert.equal(await (await record('shared', visitor.context, ben)).json(), 7);
+  const other = await document('/chat?overlay&page=' + shop.id, ben);
+  assert.deepEqual((await (await request('/__history', ben, undefined, other.context)).json()).items, []);
+  const target = '&id=' + shop.id + '&original=shop-1';
+  assert.equal((await manage('action=duplicate&slug=copy' + target)).status, 303);
+  const copy = await document('/page/copy');
+  assert.equal(await (await record('shared', copy.context)).json(), null);
+  assert.equal((await manage('action=rename&slug=new' + target)).status, 303);
+  assert.equal((await request('/page/shop-1', amy)).status, 404);
+  assert.equal((await manage('action=create&slug=shop-1')).status, 400);
+  const again = await login('amy');
+  const renamed = await document('/page/new', again);
+  assert.equal(renamed.id, shop.id);
+  assert.equal(await (await record('private', renamed.context, again)).json(), 7);
+  const restored = await document('/chat?overlay&page=' + shop.id, again);
+  assert.equal(
+    (await (await request('/__history', again, undefined, restored.context)).json()).items[0].text,
+    'private',
+  );
+  const del = 'action=delete&original=new&id=' + shop.id;
+  assert.equal((await manage(del)).status, 400);
+  assert.equal((await manage(del + '&confirm=new')).status, 303);
+  assert.equal((await request('/page/new', amy)).status, 404);
+  assert.equal((await manage('action=create&slug=new')).status, 400);
+  assert.equal((await request('/__remote-files', amy, undefined, chat.context)).status, 409);
+  for (const table of ['page_records', 'page_history'])
+    assert.equal(db.prepare('SELECT 1 FROM ' + table + ' WHERE page=?').get(shop.id), undefined);
+  assert.match(
+    (await (await request('/__remote-files', amy, undefined, copy.context)).json())['home/index.tsx'],
+    /Only shop/,
+  );
 });

@@ -91,7 +91,7 @@ export default function Home() {
       <header>
         <Typography.Title>{scope ? 'Wisp Home' : 'Wisp Personal Sandbox'}</Typography.Title>
         <Typography.Paragraph>
-          {scope ? 'Edits to this page are saved in your workspace. Widget settings stay in this browser.' : 'Each browser stores your data locally.'} Use the Editor to customize this page or build your own widgets.
+          {scope ? 'Edits to this page are saved in your workspace. Widget settings are private to your account.' : 'Each browser stores your data locally.'} Use the Editor to customize this page or build your own widgets.
         </Typography.Paragraph>
       </header>
       <div className="home-cards">

@@ -3,16 +3,21 @@
 - import backoffice/frontend-backoffice.human as @Panel
 - the default entry point supplies @SelfHostedRoutes to @Navigation.Router
 @SelfHostedRoutes
-- require a signed-in session before opening Home, the editor, chat or @Panel.FrontendBackoffice
+- require a signed-in session before opening any editable page, the editor, chat or @Panel.FrontendBackoffice
 - signed-out request for a protected route -> show /login before loading workspace data
 - %routes
   - /login -> public sign-in screen
+  - /backoffice/pages -> Backoffice page management
   - /backoffice -> Backoffice landing page
   - /design-system -> signed-in Wisp and Pages design reference
   - /admin -> check the system role on the server before showing account management
   - / -> Home in the authorized workspace
     - omit inline Editor and Chat links from self-hosted starter Home
     - preserve existing workspace sources and provide the shared page menu through the shell
+  - /page/<slug> -> open the matching page in the authorized workspace with its page-scoped Wisp overlay
+    - /page/home and / share the same Home page and identity
+    - unknown slug or nested page path -> HTTP 404 without redirect
+    - retired slug after rename or deletion -> permanently return HTTP 404 without redirect in that workspace
   - /editor -> Source editor
   - /chat -> Agent chat
   - any other path -> Page not found

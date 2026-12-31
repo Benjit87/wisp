@@ -13,9 +13,9 @@
 - listFiles and readFile use the current in-memory view synchronously after initialization
 - asynchronous mutations resolve after persistence and reject on failure
 - keep the interface and file operation rules independent of browser and server APIs
-- restrict all reads and changes to workspace-relative paths under home/ or exactly design/theme.ts
+- restrict all reads and changes to workspace-relative paths under the active page folder or exactly design/theme.ts when authorized
 - preserve all other files and exclude them from listings and snapshots
-- never delete or rename home/index.tsx or replace it through a rename
+- never delete or rename the active page entry or replace it through a rename
 - %initialize
   - initialize(): Promise<void>
   - load the active workspace and subscribe to changes before reporting readiness

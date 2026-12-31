@@ -13,10 +13,13 @@
 - listFiles and readFile use the current in-memory view synchronously after initialization
 - asynchronous mutations resolve after persistence and reject on failure
 - keep the interface and file operation rules independent of browser and server APIs
-- restrict all reads and changes to workspace-relative paths under home/ or exactly design/theme.ts
+- restrict all reads and changes to workspace-relative paths under the active page folder or exactly design/theme.ts when authorized
+- Bind snapshots, subscriptions, pending saves and compilation results to the active workspace and page ID
+- Recheck scope before saving and reject the entire batch if any operation crosses folders or modifies a protected resource
+- Discard stale results on page switches and reject further writes after deletion even if another page uses the same slug
 - preserve all other files and exclude them from listings and snapshots
 - Include the optional workspace theme in snapshots, conflict checks and notifications. Check both rename paths and reject arbitrary siblings in design/.
-- never delete or rename home/index.tsx or replace it through a rename
+- never delete or rename the active page entry or replace it through a rename
 - %initialize [./src/frontend/editor/workspace.ts][16]
   - initialize(): Promise<void>
   - load the active workspace and subscribe to changes before reporting readiness
@@ -26,7 +29,7 @@
 - %readFile [./src/frontend/editor/workspace.ts][20]
   - readFile(file: string): string
   - return the text of an existing file from the current view
-  - Validate the path before reading the cache. Report INVALID_PATH for an invalid path and NOT_FOUND for an absent file. [./src/frontend/editor/workspace.ts][9]
+  - Validate the path before reading the cache. Report INVALID_PATH for an invalid path and NOT_FOUND for an absent file.
 - %snapshot [./src/frontend/editor/workspace.ts][17]
   - snapshot(): Promise<SourceSnapshot>
   - wait for pending writes then read a fresh @Contracts.$SourceSnapshot from storage
@@ -46,7 +49,7 @@
   - applyChanges(changes: FileOperation[]): Promise<{ changedPaths: string[], sourceRevision: string }>
   - accept an ordered list of @Contracts.$FileOperation values
   - validate each operation against the result of preceding operations before persisting the batch
-  - Stage changes against a copy and compare the final contents with the starting snapshot. Omit paths with no net change. [./src/shared/source-operations.ts][52]
+  - Stage changes against a copy and compare the final contents with the starting snapshot. Omit paths with no net change.
   - invalid operation -> reject the batch without saving any changes
   - serialize writes and apply the same rules to single file mutations
   - successful save -> refresh the workspace view and return sorted unique changedPaths and the resulting sourceRevision
@@ -65,12 +68,12 @@
 - implement @EditorWorkspace through the Node backend with edits limited to home/ and design/theme.ts
 - request disk reads through the filesystem API and listen for external change notifications
 - fetch the current workspace from /__filesystem-files and submit ordered changes with the expected snapshot to /__filesystem-batch
-- Queue GET refreshes with POST batches. Adopt the returned files only after a successful save and refresh on conflict. [./src/frontend/editor/workspace.ts][68]
+- Queue GET refreshes with POST batches. Adopt the returned files only after a successful save and refresh on conflict.
 - conflict -> report affected paths and block further saves to those files until resolved
 - external disk change -> refresh the editor view and trigger HMR through the development server
-- %resolveConflict [./src/frontend/editor/workspace.ts][56] [./src/frontend/editor/editor.ts][152]
+- %resolveConflict [./src/frontend/editor/workspace.ts][56]
   - accept the disk version or explicitly save the chosen text against the refreshed workspace
-  - Omitting replacement text accepts the refreshed version. An explicit empty string saves an empty file through the checked write path. [./src/frontend/editor/workspace.ts][56]
+  - Omitting replacement text accepts the refreshed version. An explicit empty string saves an empty file through the checked write path.
 
-# Assumptions [./src/frontend/editor/workspace.ts][15]
+# Assumptions
 - The human contract specifies reads of existing files only. Missing paths raise NOT_FOUND to match the editor API.

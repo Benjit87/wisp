@@ -2,7 +2,7 @@
 - import auth/auth.human as @Auth
 - import users/permissions.human as @Access
 - import storage/database.human as @Storage
-@Backoffice [./src/backend/backoffice/hosted.ts][25] [./src/backend/database/store.ts][32]
+@Backoffice [./src/backend/backoffice/hosted.ts][31] [./src/backend/database/store.ts][84]
 - resolve the signed-in user through @Auth.Authentication
 - create a private personal workspace from the starter Home on first use
 - allow users to create additional workspaces and select from those they can access
@@ -12,6 +12,28 @@
 - Initialize the personal workspace once, including when two first-login requests race. Never overwrite an existing Home.
 - Keep separate revision identifiers for identically named files in different workspaces.
 - On selection change drop old subscriptions, preview modules, pending tool calls and editor state before displaying the new workspace.
+
+# Page management [./src/backend/backoffice/pages.ts][14]
+- restrict page creation, duplication, rename and deletion to @Backoffice with server-side workspace permission checks
+- creation and rename -> accept only lowercase ASCII letters and digits with optional single hyphens between groups
+  - reject invalid input without rewriting it and reject active or retired workspace slugs without overwriting pages
+  - Accept my-shop and shop2. Reject empty input, My-Shop, my_shop, -shop, shop- and my--shop.
+- permanently reserve the previous slug within the workspace on rename or deletion, even against reuse by the original page
+  - Commit retirement and the route change atomically. Failed or cancelled operations leave the existing slug active.
+  - Retain only the workspace slug reservation after deletion. Check it during creation, duplication and rename.
+- create a blank page with a completely empty canvas and Wisp overlay or duplicate any existing page including Home
+  - allocate a new permanent page ID and folder with empty storage and fresh Wisp history
+  - duplication -> independently copy app files, local assets and storage definitions without live records or visitor state
+  - publish immediately at /page/<slug> once creation succeeds and never expose partial copies
+- reject rename and deletion of Home on the server
+- rename -> change only the slug and preserve the ID, files, storage and Wisp history
+- confirmed deletion -> revoke active access and permanently remove the page, local files, assets, storage and Wisp history without affecting other pages
+- Validate the decoded slug on the server and reject empty segments, dot paths, separators and ambiguous encodings
+- Enforce uniqueness within the workspace during concurrent creation and rename. Leave existing routes intact on failure.
+- Copy a consistent source revision and bind all local references to the destination folder and data namespace
+- Never execute a duplicate with access to source records or carry over source credentials, pending calls or chat state
+- Confirm deletion against the displayed ID and slug. Reject stale requests and reject stale operations on deleted pages.
+- Verify that deleting either copy leaves the other functional and that failed creation leaves no visible registry entry
 
 # Assumptions
 - The interface for selecting workspaces and handling unsaved edits during a switch remains open.

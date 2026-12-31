@@ -18,6 +18,15 @@ export function PageMenu() {
 function MenuControls({ root }: { root: ShadowRoot }) {
   const [expanded, expand] = useState(false);
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!document.documentElement.dataset.page) return;
+    try {
+      if (sessionStorage.getItem('wisp.openChat') === location.pathname) setOpen(true);
+      sessionStorage.removeItem('wisp.openChat');
+    } catch {
+      /* The menu still opens manually when browser storage is disabled. */
+    }
+  }, []);
   const handle = useRef<HTMLButtonElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const bar = useRef<HTMLElement>(null);
@@ -99,7 +108,16 @@ function MenuControls({ root }: { root: ShadowRoot }) {
                 Backoffice
               </a>
             )}
-            <a href={editor} target="_blank" rel="noopener">
+            <a
+              href={
+                editor +
+                (document.documentElement.dataset.page
+                  ? '?page=' + document.documentElement.dataset.page
+                  : '')
+              }
+              target="_blank"
+              rel="noopener"
+            >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M7 6l-5 6 5 6M17 6l5 6-5 6M14 3l-4 18" />
               </svg>
@@ -150,7 +168,11 @@ export function ChatOverlay({ open, minimize }: { open: boolean; minimize: () =>
       ref={panel}
       onLoad={focus}
       hidden={!open}
-      src={services.routes.chat + '?overlay'}
+      src={
+        services.routes.chat +
+        '?overlay' +
+        (document.documentElement.dataset.page ? '&page=' + document.documentElement.dataset.page : '')
+      }
     />
   ) : null;
 }

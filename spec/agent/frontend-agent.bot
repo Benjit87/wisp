@@ -1,16 +1,16 @@
-#Background [./src/frontend/agent/chat.tsx][232]
+#Background [./src/frontend/agent/chat.tsx][236]
 - Chat about the current workspace.
 - Execute permitted tools in the browser.
 - Relay backend actions and return workspace results.
 
-# Agent chat [./src/frontend/agent/chat.tsx][232]
+# Agent chat [./src/frontend/agent/chat.tsx][236]
 - import agent/agent.human as @Service
 - import editor/frontend-editor.human as @Editor
 - when registered open @AgentChat at /chat
-- scope conversations and pending tool calls to the current session and workspace and clear them on logout or workspace change
+- scope conversations and pending tool calls to the current session and workspace and clear local state on logout or workspace change without deleting saved history
 - at /chat use a full-page text conversation without a split view, embedded editor or preview
-@AgentChat [./src/frontend/agent/chat.tsx][232]
-- %overlay [./src/frontend/agent/overlay.tsx][122]
+@AgentChat [./src/frontend/agent/chat.tsx][236]
+- %overlay [./src/frontend/agent/overlay.tsx][140]
   - start hidden with no separate launcher or right-edge tab
   - select Chat from the shared page menu -> open the floating panel at the bottom right
   - Keep the panel within the viewport and focus the message input when available. Hover alone never opens Chat.
@@ -25,7 +25,7 @@
 - %transport [./src/frontend/agent/session.ts][32]
   - send same-origin requests to @Service.Agent with the latest opaque state when available
   - POST JSON to /__agent with the configured endpoint and model. Use same-origin cookies for authentication. Reuse the cancellation signal across continuations.
-  - on user submission send the message, selected mode, llms.txt, available project documentation and current home/ file tree and available design/theme.ts
+  - on user submission send the message, selected mode, llms.txt, available project documentation and the active page file tree and permitted shared design references
   - Collect workspace inputs without constructing prompts, summarizing history or selecting the next operation.
   - wait for one complete JSON response without streaming or a streaming fallback
   - validate the complete response and retain the returned state in memory without interpreting or modifying it
@@ -34,7 +34,7 @@
   - Echo the state unchanged with each result batch. Return tool failures under their original IDs. Never calculate budgets or initiate repairs locally.
   - discard pending actions on error or cancellation and propagate cancellation to the backend
   - Ignore late responses after Stop. Do not repeat or roll back committed edits. Keep the last completed conversation state for the next message.
-- %connection [./src/frontend/agent/chat.tsx][60]
+- %connection [./src/frontend/agent/chat.tsx][61]
   - configure the endpoint base URL, model ID and API key in /chat
   - request model discovery through the backend and allow manual model ID entry if discovery fails or is incomplete
   - Use /__agent/models independently of the active conversation. Keep manual entry available for empty results.
@@ -51,25 +51,35 @@
   - Check status on reload and when the endpoint changes. Changing only the model keeps the connection. Ignore stale responses for a previous endpoint.
   - On a reconnect error stop the run, discard pending calls and prompt for a fresh key. Never automatically replay an edit after reconnecting.
   - If disconnect fails, report that the cookie may remain active and offer a retry. Clearing local settings alone cannot clear an HttpOnly cookie.
-- keep one conversation in memory and discard it on reload or page close
+- self-hosted page overlay -> restore the signed-in user's private Wisp history across reloads, browsers, devices and slug changes
+  - restore only the current workspace and page conversation without replaying pending actions
+  - Verify that a second device restores completed turns for the same account and another account sees none of them.
+  - Ignore late history responses after logout or a change in account, workspace or page.
+- standalone chat and other modes -> keep one conversation in memory and discard it on reload or page close
 - show a waiting indicator during each request and render complete Markdown answers with syntax-highlighted code blocks
 - show tool calls and text results in collapsible sections with affected file names and edit diffs
 - Enter sends, Shift+Enter inserts a newline and Escape stops the active request
 - provide a Stop button to cancel the active request and prevent further tool calls
 - display backend-reported conversation token totals, estimated cost and unavailable values without manual price configuration
 - keep credentials out of prompts, tool results, logs and workspace files
-- %modes [./src/frontend/agent/chat.tsx][239]
+- %modes [./src/frontend/agent/chat.tsx][243]
   - start each session in Build mode
   - Ask -> inspect sources and answer questions without modifying files
   - Plan -> inspect sources and propose implementation steps without modifying files
-  - Build -> edit Home and verify compilation
+  - Build -> edit the active page and verify compilation
   - switching modes preserves conversation context
 - %run [./src/frontend/agent/session.ts][98]
   - expose typed tools backed by the existing @Editor.EditorAPI in the browser
-  - restrict file tools to the active page folder, currently home/, plus exactly design/theme.ts
+  - isolate self-hosted overlay history and tools by signed-in account, workspace and permanent page ID
+  - limit self-hosted overlay writes to the active page folder and reads to that folder and read-only shared design resources
+  - allow copying a shared component into the active folder and editing the local copy
+  - in other modes retain access to home/ and design/theme.ts
+  - clear the displayed conversation, pending calls and recovery state on scope change before loading another page
+  - ignore late tool results from a previous scope and retain in-memory history when only the slug changes
+  - verify that editing a local component copy leaves its shared original and other pages unchanged
   - validate every path including rename destinations before execution
   - inspect relevant files and search source within the sandbox
-  - respect workspace restrictions including protection of home/index.tsx
+  - respect workspace restrictions including protection of the active page entry
   - expose mutation tools only in Build mode
   - Check the entire action against the selected mode and workspace restrictions before execution. Reject invalid batches without applying any part.
   - apply each backend-requested edit batch automatically through applyChanges on @Editor.EditorAPI without diff approval or checkpoints

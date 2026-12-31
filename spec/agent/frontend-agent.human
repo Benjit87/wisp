@@ -7,7 +7,7 @@
 - import agent/agent.human as @Service
 - import editor/frontend-editor.human as @Editor
 - when registered open @AgentChat at /chat
-- scope conversations and pending tool calls to the current session and workspace and clear them on logout or workspace change
+- scope conversations and pending tool calls to the current session and workspace and clear local state on logout or workspace change without deleting saved history
 - at /chat use a full-page text conversation without a split view, embedded editor or preview
 @AgentChat
 - %overlay
@@ -19,7 +19,7 @@
   - reuse the full-page chat capabilities
 - %transport
   - send same-origin requests to @Service.Agent with the latest opaque state when available
-  - on user submission send the message, selected mode, llms.txt, available project documentation and current home/ file tree and available design/theme.ts
+  - on user submission send the message, selected mode, llms.txt, available project documentation and the active page file tree and permitted shared design references
   - wait for one complete JSON response without streaming or a streaming fallback
   - validate the complete response and retain the returned state in memory without interpreting or modifying it
   - execute only the requested browser action and return its results with matching call IDs and updated state until the backend finishes
@@ -34,7 +34,9 @@
   - require reconnection when the provider base URL changes or the backend reports unusable credentials
   - disconnect -> ask the backend to clear the cookie and clear local connection settings
   - warn that same-origin scripts can still initiate authenticated requests
-- keep one conversation in memory and discard it on reload or page close
+- self-hosted page overlay -> restore the signed-in user's private Wisp history across reloads, browsers, devices and slug changes
+  - restore only the current workspace and page conversation without replaying pending actions
+- standalone chat and other modes -> keep one conversation in memory and discard it on reload or page close
 - show a waiting indicator during each request and render complete Markdown answers with syntax-highlighted code blocks
 - show tool calls and text results in collapsible sections with affected file names and edit diffs
 - Enter sends, Shift+Enter inserts a newline and Escape stops the active request
@@ -45,14 +47,17 @@
   - start each session in Build mode
   - Ask -> inspect sources and answer questions without modifying files
   - Plan -> inspect sources and propose implementation steps without modifying files
-  - Build -> edit Home and verify compilation
+  - Build -> edit the active page and verify compilation
   - switching modes preserves conversation context
 - %run
   - expose typed tools backed by the existing @Editor.EditorAPI in the browser
-  - restrict file tools to the active page folder, currently home/, plus exactly design/theme.ts
+  - isolate self-hosted overlay history and tools by signed-in account, workspace and permanent page ID
+  - limit self-hosted overlay writes to the active page folder and reads to that folder and read-only shared design resources
+  - allow copying a shared component into the active folder and editing the local copy
+  - in other modes retain access to home/ and design/theme.ts
   - validate every path including rename destinations before execution
   - inspect relevant files and search source within the sandbox
-  - respect workspace restrictions including protection of home/index.tsx
+  - respect workspace restrictions including protection of the active page entry
   - expose mutation tools only in Build mode
   - apply each backend-requested edit batch automatically through applyChanges on @Editor.EditorAPI without diff approval or checkpoints
   - use normal workspace persistence and return the saved source revision

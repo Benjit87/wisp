@@ -9,3 +9,16 @@
 - enforce @Access.WorkspacePermissions before reads, changes, compilation and subscriptions
 - persist changes through @Storage.Database and compile saved revisions through @Storage.DatabaseSourceProvider
 - keep sources, previews and change notifications isolated by workspace
+
+# Page management
+- restrict page creation, duplication, rename and deletion to @Backoffice with server-side workspace permission checks
+- creation and rename -> accept only lowercase ASCII letters and digits with optional single hyphens between groups
+  - reject invalid input without rewriting it and reject active or retired workspace slugs without overwriting pages
+- permanently reserve the previous slug within the workspace on rename or deletion, even against reuse by the original page
+- create a blank page with a completely empty canvas and Wisp overlay or duplicate any existing page including Home
+  - allocate a new permanent page ID and folder with empty storage and fresh Wisp history
+  - duplication -> independently copy app files, local assets and storage definitions without live records or visitor state
+  - publish immediately at /page/<slug> once creation succeeds and never expose partial copies
+- reject rename and deletion of Home on the server
+- rename -> change only the slug and preserve the ID, files, storage and Wisp history
+- confirmed deletion -> revoke active access and permanently remove the page, local files, assets, storage and Wisp history without affecting other pages

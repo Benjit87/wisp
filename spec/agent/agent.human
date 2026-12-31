@@ -11,7 +11,9 @@
   - disable streaming between browser, backend and provider for all agent operations with no toggle or streaming fallback
   - use AI SDK generateText for model responses, summaries and repairs
   - route all provider requests including model discovery, summarization and repairs through the backend
-  - keep no conversation, workspace or run state between requests
+  - keep no conversation, workspace or run state in the agent process between requests
+  - persist self-hosted overlay history separately in private workspace storage keyed by signed-in account and permanent page ID
+  - authorize each history read and write against the account, workspace and page and exclude credentials and pending actions
   - return one complete JSON response per request or a structured error
   - each successful agent turn or continuation returns updated state, available usage and either a browser action with call IDs or a final answer
   - propagate cancellation to the provider
@@ -36,12 +38,15 @@
 - %conversation
   - start each turn from the user message, selected mode, previous conversation state if present and browser-supplied workspace data
   - prefer resolved page design tokens and registered components while allowing custom styling for user designs within the deployed library restrictions
-  - construct model context from conversation history, llms.txt, available project documentation and the current home/ file tree and available design/theme.ts
+  - construct model context from conversation history, llms.txt, available project documentation and the active page file tree and permitted shared design references
   - automatically summarize older messages near the model context limit, preserving decisions, pending work and recent messages
   - preserve conversation context across mode changes
   - calculate usage and estimated cost including summaries and repairs using available pricing and mark unavailable values
 - %state
   - return conversation and run state as an opaque signed value carried by the browser, excluding credentials
+  - bind self-hosted overlay state and every operation to the signed-in account, authorized workspace and permanent page ID on the server
+  - reject cross-page continuations, access after deletion and paths escaping the active folder including through links
+  - deny overlay access to page management and direct access to live records
   - verify the signature before using returned state and reject invalid state
   - include the active mode, pending calls, step and repair counts and conversation usage totals in state
   - resume only with results matching the pending call IDs and expected action

@@ -2,8 +2,9 @@
 - import pages/page.human as @Pages
 - use @PageRegistry to discover editable entries independently of application URLs
 @PageRegistry
-- register Home as the only editable @Pages.Page when home/index.tsx exists
-- missing entry -> return an empty registry
+- self-hosted -> register each @Pages.Page with its permanent ID, current slug and folder entry, including Home at home/index.tsx
+- other modes -> register only Home when home/index.tsx exists
+- missing entry -> omit that page without hiding other valid entries
 - self-hosted -> load entries from the authorized workspace
 - filesystem mode -> receive the page registry from the server
 - source initialization and changes -> update the registry through local or backend notifications
