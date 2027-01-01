@@ -1,19 +1,19 @@
-#Background [./src/backend/storage/snapshot.ts][5]
+#Background [./src/backend/storage/snapshot.ts][6]
 - Read an immutable copy of one page.
 - Use it for browser compilation requests and static builds.
 - Keep reads independent of the original workspace.
 
-# Snapshot storage [./src/backend/storage/snapshot.ts][5]
+# Snapshot storage [./src/backend/storage/snapshot.ts][6]
 - import storage/common.human as @Storage
 - import storage/shared-contracts.human as @Contracts
 - use @SnapshotSourceProvider for browser compilation requests and static Home builds
-@SnapshotSourceProvider [./src/backend/storage/snapshot.ts][5]
-- implement @Storage.SourceProvider over an immutable in-memory copy of one page's @Contracts.$SourceSnapshot
+@SnapshotSourceProvider [./src/backend/storage/snapshot.ts][6]
+- implement @Storage.ISourceProvider over an immutable in-memory copy of one page's @Contracts.$SourceSnapshot
 - validate workspace-relative paths and string contents and reject files outside the requested page
-- Normalize each key, verify the requested page prefix and copy the text into a private map before serving reads. [./src/backend/storage/snapshot.ts][8]
+- Normalize each key, verify the requested page prefix and copy the text into a private map before serving reads.
 - serve reads, listings and existence checks exclusively from the snapshot without accessing the original storage
 - watch emits no events and returns a no-op unsubscribe function
-- Return an unsubscribe function that can be called safely without starting a watcher. [./src/backend/storage/snapshot.ts][27]
+- Return an unsubscribe function that can be called safely without starting a watcher.
 - create one instance per compilation request or static build and release it when compilation finishes
 - never persist submitted source files or maintain a backend browser workspace
-- Reject missing reads, return false for absent paths and filter listings by the requested directory prefix. [./src/backend/storage/snapshot.ts][17]
+- Reject missing reads, return false for absent paths and filter listings by the requested directory prefix.

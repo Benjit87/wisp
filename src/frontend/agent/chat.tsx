@@ -1,3 +1,4 @@
+import { contextHeaders } from '../context';
 import { Button } from 'antd';
 import { WispProvider } from '../design/provider';
 import { styleChrome } from '../design/appearance';
@@ -107,8 +108,11 @@ function Connection({
         if (signal.aborted) return;
         if (error instanceof Reconnect) mark(false);
         notify(
-          checking ? 'Cannot reach the chat backend. Close and reopen to retry.' :
-            error instanceof Reconnect ? error.message : 'Check the endpoint or enter a model ID manually.',
+          checking
+            ? 'Cannot reach the chat backend. Close and reopen to retry.'
+            : error instanceof Reconnect
+              ? error.message
+              : 'Check the endpoint or enter a model ID manually.',
         );
       }
     }, 300);
@@ -246,12 +250,38 @@ function Chat() {
   const model = useRef<Model | undefined>(undefined);
   const field = useRef<HTMLTextAreaElement>(null);
   const thread = useRef<HTMLElement>(null);
-  const busy = !!status;
+  const persistent = overlay && !!document.documentElement.dataset.page;
+  const version = useRef(0);
+  const [ready, setReady] = useState(!persistent);
+  useEffect(() => {
+    if (!persistent) return;
+    const abort = new AbortController();
+    void fetch('/__history', { headers: contextHeaders, signal: abort.signal })
+      .then(async (response) => {
+        if (!response.ok) throw Error();
+        const saved = await response.json();
+        if (abort.signal.aborted) return;
+        version.current = saved.version;
+        conversation.current = saved.state;
+        set(saved.items);
+        setReady(true);
+      })
+      .catch(() => {
+        if (!abort.signal.aborted)
+          set([{ kind: 'notice', text: 'Unable to load history. Reload to retry.' }]);
+      });
+    return () => abort.abort();
+  }, [persistent]);
+  const busy = !!status || !ready;
   const add = (item: Item) => set((prev) => [...prev, item]);
   useEffect(() => {
     if (!overlay) return;
     const focus = (event: MessageEvent) => {
-      if (event.origin === location.origin && event.source === window.parent && event.data === 'wisp:focus-chat') {
+      if (
+        event.origin === location.origin &&
+        event.source === window.parent &&
+        event.data === 'wisp:focus-chat'
+      ) {
         field.current?.focus();
         if (thread.current) thread.current.scrollTop = thread.current.scrollHeight;
       }
@@ -310,20 +340,35 @@ function Chat() {
     return () => cancel.abort();
   }, [settings, open, attempt]);
   async function send() {
-    if (controller.current || !prompt.trim()) return;
+    if (!ready || controller.current || !prompt.trim()) return;
     if (!connected || !settings.model) return toggle(true);
     const active = (controller.current = new AbortController());
     const text = prompt.trim();
     type('');
+    const completed: Item[] = [...items, { kind: 'user', text }];
     add({ kind: 'user', text });
-    show('Reading Home');
+    show('Reading page');
     try {
       await run(conversation, text, mode, settings, model.current, active.signal, {
-        add,
+        add(item) {
+          completed.push(item);
+          add(item);
+        },
         status: show,
         usage: ({ input, output, cost }) =>
           total({ input: input ?? NaN, output: output ?? NaN, cost: cost ?? NaN }),
       });
+      if (persistent) {
+        const response = await fetch('/__history', {
+          method: 'POST',
+          headers: contextHeaders,
+          body: JSON.stringify({ items: completed, state: conversation.current, version: version.current }),
+        });
+        if (!response.ok) {
+          setReady(false);
+          add({ kind: 'notice', text: 'History could not be saved. Reload to get the latest conversation.' });
+        } else version.current++;
+      }
     } catch (error) {
       add({
         kind: 'notice',
@@ -351,8 +396,12 @@ function Chat() {
           {(connected && settings.model) || 'Connect model'} ⌄
         </Button>
         {overlay && (
-          <button type="button" className="minimize" aria-label="Minimize chat"
-            onClick={() => window.parent.postMessage('wisp:minimize-chat', location.origin)}>
+          <button
+            type="button"
+            className="minimize"
+            aria-label="Minimize chat"
+            onClick={() => window.parent.postMessage('wisp:minimize-chat', location.origin)}
+          >
             −
           </button>
         )}
@@ -367,7 +416,11 @@ function Chat() {
           <section className="welcome">
             <img src="/favicon.svg" alt="" />
             <h1>What shall we build?</h1>
-            <p>{connected ? 'Work on your Home page with Wisp.' : 'Connect your own provider and API key to start chatting.'}</p>
+            <p>
+              {connected
+                ? 'Work on your Home page with Wisp.'
+                : 'Connect your own provider and API key to start chatting.'}
+            </p>
             <div className="starters">
               {starters.map(([name, title, value]) => (
                 <button
@@ -431,7 +484,8 @@ function Chat() {
               ))}
             </select>
             <span>{mode === 'Build' ? 'Auto-apply · workspace' : 'Read only · workspace'}</span>
-            <Button type="primary"
+            <Button
+              type="primary"
               className="send"
               disabled={!busy && !prompt.trim()}
               aria-label={busy ? 'Stop' : 'Send'}
@@ -471,4 +525,8 @@ function Chat() {
     </>
   );
 }
-createRoot(document.getElementById('chat')!).render(<WispProvider><Chat /></WispProvider>);
+createRoot(document.getElementById('chat')!).render(
+  <WispProvider>
+    <Chat />
+  </WispProvider>,
+);

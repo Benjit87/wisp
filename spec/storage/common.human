@@ -4,10 +4,10 @@
 
 # Source providers
 - import storage/shared-contracts.human as @Contracts
-- expose @SourceProvider to the compiler for read-only source access
+- expose @ISourceProvider to the compiler for read-only source access
 - default to database-backed workspaces and allow filesystem access only for explicit checkout development
-@SourceProvider
-- export the TypeScript interface SourceProvider for workspace and immutable snapshot reads
+@ISourceProvider
+- export the TypeScript interface ISourceProvider for workspace and immutable snapshot reads
 - use workspace-relative paths and reject absolute paths and traversal outside the source root
 - %readFile
   - readFile(file: string): Promise<string>

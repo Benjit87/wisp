@@ -1,4 +1,5 @@
 $User
-- assign a system role of regular user or superuser independently of workspace ownership
+- assign the first account the superuser role and default subsequent accounts to the user role
+- the superuser role grants system administration independently of workspace ownership or permissions
 - identify each account by a stable unique ID
 - keep account identity independent of workspace membership and AI provider credentials

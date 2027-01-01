@@ -111,6 +111,11 @@ export async function run(
     tree.filter((path) => /\.mdx?$/i.test(path)),
     signal,
   );
+  if (contextHeaders['X-Wisp-Context']?.startsWith('overlay.')) {
+    const shared = await fetch('/__shared-components', { headers: contextHeaders, signal });
+    if (!shared.ok) throw Error('Shared components unavailable');
+    Object.assign(documentation, await shared.json());
+  }
   let request: object = {
     state: conversation.current,
     prompt,

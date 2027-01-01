@@ -104,11 +104,13 @@ const server = createServer(async (request, response) => {
   }
   response.setHeader('Link', '</llms.txt>; rel="describedby"; type="text/markdown"');
   let requestSecret = agentSecret;
+  let stateSecret:string|undefined;
   if (privateApp && url.pathname !== '/core.js' && !url.pathname.startsWith('/editor-assets/') && !url.pathname.startsWith('/__shared/')) {
     try {
       const key = await privateApp(request,response,url.pathname);
       if (!key) return;
-      requestSecret = key;
+      requestSecret = key.credential;
+      stateSecret = key.state;
     } catch {
       if (!response.headersSent) send(400,JSON.stringify({error:'Request rejected'}),'application/json');
       else response.end();
@@ -126,7 +128,7 @@ const server = createServer(async (request, response) => {
         body: request.method === 'POST' ? Readable.toWeb(request) as ReadableStream : undefined,
       };
       const origin = process.env.WISP_PUBLIC_ORIGIN || 'http://' + request.headers.host;
-      const result = await agentResponse(new Request(new URL(url.pathname, origin), init), providerFetch, requestSecret);
+      const result = await agentResponse(new Request(new URL(url.pathname, origin), init), providerFetch, requestSecret,stateSecret);
       response.writeHead(result.status, Object.fromEntries(result.headers));
       response.end(await result.text());
     } catch {
@@ -220,6 +222,8 @@ const server = createServer(async (request, response) => {
     return send(200, await readFile(output + '/module-worker.js', 'utf8'));
   }
   if (url.pathname.startsWith('/__workspace-') || url.pathname.startsWith('/__local-modules/') || url.pathname === '/wisp-module-worker.js') return send(404, 'Source mode unavailable');
+  if (url.pathname === '/core.js' || url.pathname.startsWith('/__shared/'))
+    response.setHeader('Access-Control-Allow-Origin','*');
   if (url.pathname === '/core.js') {
     return send(url.pathname + url.search === coreURL ? 200 : 404, url.pathname + url.search === coreURL ? coreCode : 'Unknown core revision', 'text/javascript', true);
   }

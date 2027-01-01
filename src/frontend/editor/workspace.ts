@@ -12,7 +12,7 @@ export function readWorkspaceFile(files: SourceSnapshot, file: string) {
   return files[file];
 }
 
-export interface EditorWorkspace {
+export interface IEditorWorkspace {
   initialize(): Promise<void>;
   snapshot(): Promise<SourceSnapshot>;
   applyChanges(changes: FileOperation[]): Promise<{changedPaths: string[]; sourceRevision: string}>;
@@ -24,7 +24,7 @@ export interface EditorWorkspace {
   renameFile(from: string, to: string): Promise<void>;
 }
 
-abstract class ServerWorkspace implements EditorWorkspace {
+abstract class BaseServerWorkspace implements IEditorWorkspace {
   protected abstract readonly prefix: string;
   private revision?: string;
   private files: SourceSnapshot = {};
@@ -102,7 +102,7 @@ abstract class ServerWorkspace implements EditorWorkspace {
   protected abstract connect(): void;
 }
 
-export class RemoteWorkspace extends ServerWorkspace {
+export class RemoteWorkspace extends BaseServerWorkspace {
   protected readonly prefix = '/__remote';
   protected connect() {
     const events = eventsForWorkspace();
@@ -116,7 +116,7 @@ export class RemoteWorkspace extends ServerWorkspace {
   }
 }
 
-export class FilesystemWorkspace extends ServerWorkspace {
+export class FilesystemWorkspace extends BaseServerWorkspace {
   protected readonly prefix = '/__filesystem';
   protected connect() {
     const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/__hmr`);

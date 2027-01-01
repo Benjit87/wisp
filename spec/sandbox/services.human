@@ -1,0 +1,14 @@
+# Sandbox runtime services
+- import runtime/frontend-services.human as @Services
+- import sandbox/routes.human as @Routes
+- import sandbox/workspace.human as @Workspace
+- use @SandboxServices for the anonymous browser entry point
+
+@SandboxServices
+- implement @Services.IRuntimeServices with @Routes.SandboxRoutes and @Workspace.SandboxWorkspace
+- attach Reset Home to the sandbox editor and refresh its view after a successful reset
+- prepare the module worker and load compiled pages from browser storage
+- report diagnostics for the active source revision and core version
+- refresh the page registry on local source changes and ignore stale module updates
+- unsubscribe from local events when the consumer disconnects
+- keep anonymous sessions independent of authenticated workspace APIs

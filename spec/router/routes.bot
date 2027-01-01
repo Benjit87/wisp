@@ -3,10 +3,11 @@
 - import backoffice/frontend-backoffice.human as @Panel
 - the default entry point supplies @SelfHostedRoutes to @Navigation.Router
 @SelfHostedRoutes [./src/frontend/router/routes.ts][1]
-- require a signed-in session before opening Home, the editor, chat or @Panel.FrontendBackoffice
+- require a signed-in session before opening any editable page, the editor, chat or @Panel.FrontendBackoffice
 - signed-out request for a protected route -> show /login before loading workspace data
 - %routes [./src/frontend/router/routes.ts][1]
   - /login -> public sign-in screen
+  - /backoffice/pages -> Backoffice page management
   - /backoffice -> Backoffice landing page
   - /design-system -> signed-in Wisp and Pages design reference
   - /admin -> check the system role on the server before showing account management
@@ -15,6 +16,13 @@
     - preserve existing workspace sources and provide the shared page menu through the shell
     - Verify neither starter Home renders inline Editor or Chat links. The shared menu supplies those actions.
     - Leave links in previously saved Home sources intact, including unmodified copies of the earlier starter.
+  - /page/<slug> -> open the matching page in the authorized workspace with its page-scoped Wisp overlay
+    - /page/home and / share the same Home page and identity
+    - unknown slug or nested page path -> HTTP 404 without redirect
+    - after rename or deletion return HTTP 404 without redirect until the slug is reused, then resolve it to its current page
+    - Invalidate stale route mappings. Check that bookmarks return 404 while unassigned and open the new page after reassignment, including after a restart.
+    - Resolve the slug in the signed-in workspace before loading any source. Never fall back to Home for a missing page.
+    - Keep rich app views within the page route. Following an ordinary page link switches to the destination scope.
   - /editor -> Source editor
   - /chat -> Agent chat
   - any other path -> Page not found
@@ -22,6 +30,6 @@
 - Allow sign-in without initializing a workspace. If the session expires, clear the private preview before showing login.
 - Authenticated users can open the editor and chat even when the Home entry is missing.
 - Verify that unknown paths stay on the requested URL and never open a workspace implicitly.
-- Resolve /backoffice, /design-system and /admin independently of editable page discovery. Neither route requires a working Home entry.
+- Resolve /backoffice, /backoffice/pages, /design-system and /admin independently of editable page discovery. No Backoffice route requires a working Home entry.
 - Check the session before the system role. Signed-out visitors to /admin see login once setup is complete. Signed-in regular users receive HTTP 403 at /admin.
 - Keep first-run setup outside the editable page router. Treat the retired /invite path as an unknown route for both GET and POST.

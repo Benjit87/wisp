@@ -1,0 +1,14 @@
+# Self-hosted workspace compilation
+- import storage/page-source-reader.human as @Reader
+- import hmr/hmr.human as @Compiler
+- use @LiveWorkspace to coordinate compilation for each authorized workspace and page
+@LiveWorkspace [./src/backend/backoffice/live.ts][16]
+- use @Reader.PageSourceReader to load the saved revision for the active page
+- supply that snapshot to @Compiler.ModuleServer for compilation
+- recompile after saved changes and publish results only to authorized subscribers for that workspace and page
+- Keep compiler state, diagnostics and subscribers separate for each workspace and permanent page ID. A slug change preserves the instance.
+- On first load compile the current saved snapshot. Concurrent requests for the same compilation share the pending result.
+- After a committed save notify listeners that sources changed, coalesce rapid saves and compile the latest revision.
+- Keep the last working preview on failure and report diagnostics for the failed revision. Ignore results superseded by a later save or deletion.
+- Recheck session and workspace access before publishing. Stop delivery on unsubscribe, access revocation or deletion.
+- Verify that editing one page never replaces another page's preview or diagnostics, even when both use the same relative file names.

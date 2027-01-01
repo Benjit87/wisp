@@ -1,5 +1,8 @@
+import { readFile } from 'node:fs/promises';
+import { managePage, pageRegistry } from './pages';
+import { signer } from '../agent/state';
 import { readThemes } from '../compiler/theme';
-import { DatabaseSourceProvider } from '../storage/database';
+import { PageSourceReader } from '../storage/database';
 import libraries from '../../../dist/libraries.json' with { type: 'json' };
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createHmac } from 'node:crypto';
@@ -11,7 +14,7 @@ import { addUser, empty, verifyUser } from '../users/user';
 import { grant, membership } from '../permissions/access';
 import { commitBatch, createWorkspace, openDatabase, snapshot, transaction } from '../database/store';
 import { routes, coreVersion, workspaceTemplate, html, editorHTML, chatHTML } from '../site';
-import { adminPage, deniedPage, backofficePage, designPage } from './backoffice';
+import { pagesPanel, adminPage, deniedPage, backofficePage, designPage } from './backoffice';
 import { LiveWorkspace } from './live';
 import { isAgentRoute } from '../api/agent';
 
@@ -27,7 +30,8 @@ async function body(req: IncomingMessage, limit = 8192) {
 }
 export async function hosted(secret: string, dev: ReturnType<typeof development>) {
   const { backoffice: landing, admin } = routes;
-  if (!landing || !admin || !routes.design) throw new Error('Missing backoffice routes. Run npm run build.');
+  if (!landing || !admin || !routes.design || !routes.pages)
+    throw new Error('Missing backoffice routes. Run npm run build.');
   const db = openDatabase();
   const setupToken = await setup(db, dev);
   const rooms = new Map<string, LiveWorkspace>();
@@ -47,7 +51,8 @@ export async function hosted(secret: string, dev: ReturnType<typeof development>
     const origin = process.env.WISP_PUBLIC_ORIGIN || 'http://' + req.headers.host;
     const post = req.method === 'POST';
     if (post && req.headers.origin !== origin) return json(403, { error: 'Invalid origin' });
-    if (!post && req.method !== 'GET' && req.method !== 'HEAD') return json(405, { error: 'Unsupported method' });
+    if (!post && req.method !== 'GET' && req.method !== 'HEAD')
+      return json(405, { error: 'Unsupported method' });
     const token = req.headers.cookie?.match(/(?:^|; *)wisp_session=([a-f0-9]{64})(?:;|$)/)?.[1] ?? '';
     const id = sessionKey(token);
     const cookie = (value: string) =>
@@ -68,14 +73,17 @@ export async function hosted(secret: string, dev: ReturnType<typeof development>
       res.setHeader('Referrer-Policy', 'no-referrer');
       res.setHeader('X-Frame-Options', 'DENY');
       const superuser = administrator(db, id);
-      if (path === landing) return post ? reply(405, 'Method not allowed') : reply(200, backofficePage(superuser));
+      if (path === landing)
+        return post ? reply(405, 'Method not allowed') : reply(200, backofficePage(superuser));
       if (!superuser) return reply(403, deniedPage());
       if (!post) return reply(200, adminPage());
       const fields = new URLSearchParams(await body(req));
       if (!administrator(db, id)) return reply(403, deniedPage());
       if (fields.has('action')) return reply(400, adminPage('Unknown action.'));
       try {
-        await addUser(db, fields.get('name') ?? '', fields.get('password') ?? '', () => administrator(db, id));
+        await addUser(db, fields.get('name') ?? '', fields.get('password') ?? '', () =>
+          administrator(db, id),
+        );
       } catch {
         if (!administrator(db, id)) return reply(403, deniedPage());
         return reply(400, adminPage('Could not create account. Check the username and password.'));
@@ -89,8 +97,7 @@ export async function hosted(secret: string, dev: ReturnType<typeof development>
       if (!post) return reply(200, setupPage());
       const fields = new URLSearchParams(await body(req));
       const submitted = fields.get('token') ?? '';
-      if (submitted !== setupToken)
-        return reply(403, setupPage('Check the token in the server terminal.'));
+      if (submitted !== setupToken) return reply(403, setupPage('Check the token in the server terminal.'));
       try {
         await addUser(db, fields.get('name') ?? '', fields.get('password') ?? '', () => empty(db));
       } catch {
@@ -109,7 +116,7 @@ export async function hosted(secret: string, dev: ReturnType<typeof development>
       if (!user)
         return reply(
           401,
-          loginHTML.replace('<button>', '<p role="alert">Invalid username or password</p><button>')
+          loginHTML.replace('<button>', '<p role="alert">Invalid username or password</p><button>'),
         );
       const next = login(db, user, await workspaceTemplate());
       db.prepare('DELETE FROM sessions WHERE id=?').run(id);
@@ -126,9 +133,20 @@ export async function hosted(secret: string, dev: ReturnType<typeof development>
       return;
     }
     const internal = path.startsWith('/__');
-    const page = [routes.home, routes.design, '/workspace-preview', '/workspace-preview/', routes.editor, routes.chat].includes(
-      path
-    );
+    const query = new URL(req.url!, origin).searchParams;
+    const management = path === routes.pages;
+    const slug = /^\/page\/([a-z0-9-]+)$/.exec(path)?.[1];
+    const page =
+      management ||
+      !!slug ||
+      [
+        routes.home,
+        routes.design,
+        '/workspace-preview',
+        '/workspace-preview/',
+        routes.editor,
+        routes.chat,
+      ].includes(path);
     if (!page && !internal) return reply(404, 'Page not found');
     if (!current) return internal ? json(401, { error: 'Login required' }) : redirect('/login');
     const { user, workspace } = current;
@@ -138,6 +156,8 @@ export async function hosted(secret: string, dev: ReturnType<typeof development>
       db.prepare('DELETE FROM sessions WHERE id=?').run(id);
       return internal ? json(403, { error: 'Access revoked' }) : redirect('/login');
     }
+    if (post && req.headers['x-wisp-context'] && ['/__select', '/__member', '/__create'].includes(path))
+      return json(403, { error: 'Workspace management outside page scope' });
     if (post && ['/__select', '/__create', '/__member'].includes(path)) {
       const fields = new URLSearchParams(await body(req));
       const name = fields.get('name')?.trim() ?? '';
@@ -158,54 +178,138 @@ export async function hosted(secret: string, dev: ReturnType<typeof development>
       validate();
       return;
     }
-    const context = createHmac('sha256', secret)
-      .update('document:' + id + workspace)
-      .digest('hex');
-    const supplied = req.headers['x-wisp-context'] ?? new URL(req.url!, origin).searchParams.get('context');
+    const registry = pageRegistry(db, workspace);
+    const supplied = req.headers['x-wisp-context'] ?? query.get('context');
+    const prefix = typeof supplied === 'string' ? supplied.split('.')[0] : '';
+    const overlay = path === routes.chat ? query.has('overlay') : internal && prefix === 'overlay';
+    const selected =
+      internal && typeof supplied === 'string'
+        ? supplied.split('.')[1]
+        : path === routes.editor || path === routes.chat || path.startsWith('/workspace-preview')
+          ? query.get('page')
+          : null;
+    const active = registry.find((p) => (slug ? p.slug === slug : p.id === (selected || workspace)));
+    if (!active) return internal ? json(409, { error: 'Page unavailable' }) : reply(404, 'Page not found');
+    const sourceId = active.id;
+    const valid = () =>
+      authorized() && db.prepare('SELECT 1 FROM pages WHERE workspace=? AND id=?').get(workspace, sourceId);
+    const scope = (overlay ? 'overlay' : 'page') + '.' + sourceId + '.';
+    const context =
+      scope +
+      createHmac('sha256', secret)
+        .update('document:' + id + workspace + scope)
+        .digest('hex');
     if (supplied && supplied !== context) return json(409, { error: 'Workspace changed' });
+    if (management) {
+      res.setHeader('X-Frame-Options', 'DENY');
+      if (!post) return reply(200, pagesPanel(registry, role !== 'read', context));
+      const form = new URLSearchParams(await body(req));
+      if (form.get('context') !== context) return reply(409, 'Workspace changed. Refresh Pages.');
+      const result = transaction(db, () => {
+        const permission = authorized();
+        if (!permission || permission === 'read') return;
+        return managePage(db, workspace, form);
+      });
+      if (!result) return reply(403, 'Write access required');
+      if (!result.location)
+        return reply(400, pagesPanel(pageRegistry(db, workspace), true, context, result.error, form));
+      if (result.deleted) {
+        rooms.get(result.deleted)?.dispose();
+        rooms.delete(result.deleted);
+      }
+      if (form.get('action') === 'rename') {
+        const renamed = pageRegistry(db, workspace).find((p) => p.id === form.get('id'));
+        if (renamed) rooms.get(renamed.id)?.registryChanged(renamed);
+      }
+      return redirect(result.location);
+    }
     if (path === routes.design) {
       res.setHeader('X-Frame-Options', 'DENY');
       return post ? reply(405, 'Method not allowed') : reply(200, designPage(context));
     }
     if (path === '/__design') {
-      const source = new DatabaseSourceProvider(db, workspace);
+      if (overlay || sourceId !== workspace)
+        return json(403, { error: 'Design reference outside page scope' });
+      const source = new PageSourceReader(db, workspace);
       const layers = await readThemes(source, 'home');
-      if (!authorized()) return json(403, {error:'Access revoked'});
-      return json(200, {layers, libraries:Object.keys(libraries)});
+      if (!authorized()) return json(403, { error: 'Access revoked' });
+      return json(200, { layers, libraries: Object.keys(libraries) });
     }
     if (page) {
       const document = path === routes.editor ? editorHTML : path === routes.chat ? chatHTML : html;
       return reply(
         200,
-        document
-          .replace(
-            '<html ',
-            '<html data-storage-scope="' +
-              user +
-              '.' +
-              workspace +
-              '" data-context="' +
-              context +
-              '" data-workspace="' +
-              workspace +
-              '" '
-          )
+        document.replace(
+          '<html ',
+          '<html data-page="' +
+            sourceId +
+            '" data-slug="' +
+            active.slug +
+            '" data-storage-scope="' +
+            user +
+            '.' +
+            sourceId +
+            '" data-context="' +
+            context +
+            '" data-workspace="' +
+            workspace +
+            '" ',
+        ),
       );
     }
+    const historySecret = createHmac('sha256', secret)
+      .update('history:' + user + workspace + sourceId)
+      .digest('hex');
+    if (path === '/__shared-components' && overlay && supplied) {
+      const button = await readFile(new URL('../../frontend/components/button.tsx', import.meta.url), 'utf8');
+      return valid() ? json(200, { 'shared/button.tsx': button }) : json(403, { error: 'Access revoked' });
+    }
+    if (path === '/__history') {
+      if (!overlay || !supplied) return json(403, { error: 'Overlay required' });
+      const history = () =>
+        db.prepare('SELECT version,value FROM page_chat_history WHERE page=? AND user=?').get(sourceId, user);
+      if (!post) {
+        const row = history();
+        if (!row) return json(200, { version: 0, items: [] });
+        const saved = JSON.parse(String(row.value));
+        // Re-sign verified completed history so rotating the server key does not strand a conversation.
+        const state = await (await signer(historySecret)).seal(saved.completed);
+        return valid()
+          ? json(200, { version: row.version, items: saved.items, state })
+          : json(403, { error: 'Access revoked' });
+      }
+      const { state, items, version } = JSON.parse(await body(req, 16 * 1024 * 1024));
+      const signed = await (await signer(historySecret)).open(state);
+      if (signed.run || !Array.isArray(items) || !valid()) return json(403, { error: 'Invalid history' });
+      const saved = transaction(db, () => {
+        if ((history()?.version ?? 0) !== version) return false;
+        db.prepare('INSERT OR REPLACE INTO page_chat_history VALUES(?,?,?,?)').run(
+          sourceId,
+          user,
+          version + 1,
+          JSON.stringify({ items, completed: signed }),
+        );
+        return true;
+      });
+      return json(saved ? 200 : 409, { version: version + 1 });
+    }
     if (isAgentRoute(path))
-      return createHmac('sha256', secret)
-        .update(id + workspace)
-        .digest('hex');
+      return {
+        credential: createHmac('sha256', secret)
+          .update(id + workspace)
+          .digest('hex'),
+        state: overlay ? historySecret : undefined,
+      };
     if (path === '/__source-mode') return json(200, { mode: 'database', coreVersion });
     if (path === '/__context') return json(200, { workspace });
-    let room = rooms.get(workspace);
+    let room = rooms.get(sourceId);
     if (!room) {
-      room = new LiveWorkspace(db, workspace, coreVersion);
-      rooms.set(workspace, room);
+      room = new LiveWorkspace(db, workspace, coreVersion, sourceId);
+      rooms.set(sourceId, room);
     }
-    if (path === '/__events') return room.subscribe(id, res, snapshot(db, workspace).files);
+    if (path === '/__events') return room.subscribe(id, res, active);
     if (path === '/__remote-files') {
-      const state = snapshot(db, workspace);
+      const state = snapshot(db, sourceId);
       res.setHeader('X-Revision', state.revision);
       return json(200, state.files);
     }
@@ -214,17 +318,38 @@ export async function hosted(secret: string, dev: ReturnType<typeof development>
       const saved = transaction(db, () => {
         const permission = authorized();
         if (!permission || permission === 'read') return false;
-        return commitBatch(db, workspace, input.revision, input.changes);
+        if (!valid()) return false;
+        if (
+          (overlay || sourceId !== workspace) &&
+          input.changes.some((op: Record<string, string>) =>
+            [op.path, op.from, op.to].includes('design/theme.ts'),
+          )
+        )
+          return false;
+        return commitBatch(db, sourceId, input.revision, input.changes);
       });
       if (saved === false) return json(403, { error: 'Write access required' });
       if (!saved)
-        return json(409, { code: 'CONFLICT', error: 'Workspace changed. Resolve the conflict before saving.' });
+        return json(409, {
+          code: 'CONFLICT',
+          error: 'Workspace changed. Resolve the conflict before saving.',
+        });
       room.changed(saved.sourceRevision);
+      if (saved.changedPaths.includes('design/theme.ts')) {
+        for (const other of rooms.values()) {
+          if (other.workspace === workspace && other !== room)
+            other.changed(snapshot(db, other.sourceId).revision);
+        }
+      }
       return json(200, saved);
+    }
+    if (path === '/__bundle') {
+      await room.ensure();
+      return valid() ? json(200, room.bundle()) : json(403, { error: 'Page unavailable' });
     }
     if (path === '/__page/home' || path === '/__remote-diagnostics') {
       await room.ensure();
-      if (!authorized()) return json(403, { error: 'Access revoked' });
+      if (!valid()) return json(403, { error: 'Access revoked' });
       return json(200, path === '/__page/home' ? room.entry() : room.status);
     }
     if (path.startsWith('/__modules/')) {

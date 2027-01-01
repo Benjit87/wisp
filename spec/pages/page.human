@@ -8,3 +8,20 @@
 - may contain local components, hooks, styles and utilities
 - may import only the shared APIs and libraries exposed by the shell and modules within the page
 - use the same React instance as the shell
+
+# Self-hosted page isolation
+- give every page including Home a permanent ID independent of its unique workspace slug
+- preserve existing Home files, data and history when assigning its ID
+- give each page its own source and asset folder with index.tsx as its entry
+- bind local resources, compilation and Wisp history to the workspace and page ID across slug changes
+- allow rich apps within a single route and ordinary URL links between pages
+- isolate app execution so one page cannot access another page’s files, data or Wisp session
+- enforce page scope on the server for Wisp operations
+- run each self-hosted app in a sandboxed frame with an opaque origin while the shell owns the URL and Wisp overlay
+  - expose only page-scoped APIs through the shell
+
+# Application data
+- each app chooses whether and how to persist its own data within the page isolation rules
+- Wisp provides no shared or private app data store and exposes no window.wisp.storage API or /__records endpoint
+- keep live app data separate from editable source files, assets and Wisp conversations
+- keep Home usable without Wisp storage, including its task list and theme controls

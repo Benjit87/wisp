@@ -2,16 +2,42 @@
 - import auth/auth.human as @Auth
 - import users/permissions.human as @Access
 - import storage/database.human as @Storage
-@Backoffice [./src/backend/backoffice/hosted.ts][25] [./src/backend/database/store.ts][32]
+@Backoffice [./src/backend/backoffice/hosted.ts][31] [./src/backend/database/store.ts][85]
 - resolve the signed-in user through @Auth.Authentication
 - create a private personal workspace from the starter Home on first use
 - allow users to create additional workspaces and select from those they can access
 - enforce @Access.WorkspacePermissions before reads, changes, compilation and subscriptions
-- persist changes through @Storage.Database and compile saved revisions through @Storage.DatabaseSourceProvider
+- persist changes through @Storage.Database
 - keep sources, previews and change notifications isolated by workspace
 - Initialize the personal workspace once, including when two first-login requests race. Never overwrite an existing Home.
 - Keep separate revision identifiers for identically named files in different workspaces.
 - On selection change drop old subscriptions, preview modules, pending tool calls and editor state before displaying the new workspace.
+
+# Page management [./src/backend/backoffice/pages.ts][14]
+- restrict page creation, duplication, rename and deletion to @Backoffice with server-side workspace permission checks
+- creation, duplication and rename -> accept only lowercase ASCII letters and digits with optional single hyphens between groups
+  - reject invalid input without rewriting it and reject slugs currently in use in the workspace without overwriting pages
+  - Accept my-shop and shop2. Reject empty input, My-Shop, my_shop, -shop, shop- and my--shop.
+- release the previous slug immediately after a successful rename or deletion for reuse by any page in the workspace
+  - Failed or cancelled operations leave the original mapping intact. Allow the original page to reclaim its previous slug if still available.
+  - Remove permanent reservation messaging from the Pages dialog and report conflicts only for active slugs.
+- reusing a slug never transfers the former page’s identity, files, Wisp history or active sessions
+  - Bind subscriptions and pending actions to the permanent page ID. Reject requests targeting a deleted ID even after another page takes its slug.
+  - Verify reuse through creation, duplication and rename. A duplicate copies only its explicitly selected source.
+- create a blank page with a completely empty canvas and Wisp overlay or duplicate any existing page including Home
+  - allocate a new permanent page ID and folder with fresh Wisp history
+  - duplication -> independently copy only app source files and local assets, excluding live app data and visitor state
+  - publish immediately at /page/<slug> once creation succeeds and never expose partial copies
+- reject rename and deletion of Home on the server
+- rename -> change only the slug and preserve the ID, files and Wisp history
+- confirmed deletion -> revoke active access and permanently remove the page, local files, assets and Wisp history without affecting other pages
+- leave retention and deletion of app-managed data to the individual app
+- Validate the decoded slug on the server and reject empty segments, dot paths, separators and ambiguous encodings
+- Enforce uniqueness within the workspace during concurrent creation, duplication and rename. Leave existing routes intact on failure.
+- Copy a consistent source revision and bind all local references to the destination folder
+- Never copy runtime credentials, pending calls or Wisp chat state. Do not contact app-managed data services during duplication or deletion.
+- Confirm deletion against the displayed ID and slug. Reject stale requests and reject stale operations on deleted pages.
+- Verify that deleting either copy leaves the other functional and that failed creation leaves no visible registry entry
 
 # Assumptions
 - The interface for selecting workspaces and handling unsaved edits during a switch remains open.

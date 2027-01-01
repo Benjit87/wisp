@@ -13,7 +13,11 @@
   - disable streaming between browser, backend and provider for all agent operations with no toggle or streaming fallback
   - use AI SDK generateText for model responses, summaries and repairs
   - route all provider requests including model discovery, summarization and repairs through the backend
-  - keep no conversation, workspace or run state between requests
+  - keep no conversation, workspace or run state in the agent process between requests
+  - persist self-hosted overlay history separately in private workspace storage keyed by signed-in account and permanent page ID
+  - authorize each history read and write against the account, workspace and page and exclude credentials and pending actions
+  - Save completed turns and restore their conversation context without resuming tool calls. Reject stale writes after page deletion.
+  - Keep Wisp chat history inaccessible to app code. Preserve it on rename, exclude it from duplication and remove it for all accounts on page deletion.
   - return one complete JSON response per request or a structured error
   - each successful agent turn or continuation returns updated state, available usage and either a browser action with call IDs or a final answer
   - Distinguish new messages from action results. Return model discovery separately without advancing the conversation. Never cache responses containing state.
@@ -43,17 +47,24 @@
 - keep the system prompt, skills and tools fixed
 - keep credentials out of prompts, tool results, logs and workspace files
 - enforce read-only tools in Ask and Plan modes and permit mutations only in Build mode
-- %conversation [./src/backend/agent/service.ts][232]
+- %conversation [./src/backend/agent/service.ts][237]
   - start each turn from the user message, selected mode, previous conversation state if present and browser-supplied workspace data
   - Reset both budgets only for a new user message. Use the signed history for prior turns and treat workspace text as data.
   - prefer resolved page design tokens and registered components while allowing custom styling for user designs within the deployed library restrictions
-  - construct model context from conversation history, llms.txt, available project documentation and the current home/ file tree and available design/theme.ts
+  - construct model context from conversation history, llms.txt, available project documentation and the active page file tree and permitted shared design references
   - automatically summarize older messages near the model context limit, preserving decisions, pending work and recent messages
   - preserve conversation context across mode changes
   - calculate usage and estimated cost including summaries and repairs using available pricing and mark unavailable values
   - Accumulate input and output tokens once per provider response. Mark incomplete totals unavailable instead of treating missing values as zero.
 - %state [./src/backend/agent/state.ts][73]
   - return conversation and run state as an opaque signed value carried by the browser, excluding credentials
+  - bind self-hosted overlay state and every operation to the signed-in account, authorized workspace and permanent page ID on the server
+  - reject cross-page continuations, access after deletion and paths escaping the active folder including through links
+  - deny overlay access to page management and direct access to app-managed data
+  - do not suggest or generate calls to the removed Wisp storage API
+  - Remove window.wisp.storage and /__records from advertised capabilities and tool guidance. Keep private overlay history independent of application persistence.
+  - verify current permissions and page existence on every continuation even when the signed state is valid
+  - reject cross-page reads, searches, diagnostics and writes before execution and exclude other pages from model context and repair prompts
   - verify the signature before using returned state and reject invalid state
   - Use a server-only signing key shared by instances. Validate the state format and version before dispatch. A signature protects integrity but does not hide contents or prevent replay.
   - include the active mode, pending calls, step and repair counts and conversation usage totals in state
@@ -61,12 +72,12 @@
   - Reject missing, duplicate, unexpected or mismatched results before invoking the model. Record each accepted result against its original call, including tool errors.
 - %run [./src/backend/agent/service.ts][65]
   - decide when to invoke the model, request browser tools or compilation checks, repair, or finish
-  - validate tool calls against the active mode, authorized page scope and exact workspace theme exception before dispatching them to the browser
+  - validate tool calls against the active mode, authorized page scope and read-only shared resource permissions for self-hosted overlays before dispatching them to the browser
   - Check the entire action before returning it, including rename destinations and protected files. Never dispatch a partially valid batch.
   - enforce six regular tool steps per user turn across continuations and report unfinished work when exhausted
   - At the limit allow a final answer without regular tools and any remaining Build repairs. Never reset counters on a continuation.
   - stop on cancellation or completion
-- %build [./src/backend/agent/service.ts][154]
+- %build [./src/backend/agent/service.ts][155]
   - group related edits into one browser action and request compilation diagnostics after each applied batch
   - Bind each diagnostic action to the revision returned by the write. On mismatch or unavailable diagnostics report unverified changes and do not repair against stale source.
   - verify edits using only source text and compiler diagnostics for the saved revision, excluding screenshots, image input and rendered DOM inspection

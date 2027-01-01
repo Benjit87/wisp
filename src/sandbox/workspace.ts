@@ -10,9 +10,9 @@ import {
   type FileOperation, type SourceSnapshot,
 } from '../shared/source-operations';
 
-import { readWorkspaceFile, type EditorWorkspace } from '../frontend/editor/workspace';
+import { readWorkspaceFile, type IEditorWorkspace } from '../frontend/editor/workspace';
 
-export class SandboxWorkspace implements EditorWorkspace {
+export class SandboxWorkspace implements IEditorWorkspace {
   private files: SourceSnapshot = {};
   private database!: IDBDatabase;
   private writes = Promise.resolve();

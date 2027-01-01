@@ -190,7 +190,7 @@ if (reference)
       <DesignReference />
     </WispProvider>,
   );
-for (const field of document.querySelectorAll<HTMLInputElement>('form label input')) {
+for (const field of document.querySelectorAll<HTMLInputElement>('form:not(dialog form) label input')) {
   const mount = document.createElement('span');
   const focused = field === document.activeElement;
   field.replaceWith(mount);
@@ -202,7 +202,7 @@ for (const field of document.querySelectorAll<HTMLInputElement>('form label inpu
     </WispProvider>
   );
 }
-for (const button of document.querySelectorAll('form button')) {
+for (const button of document.querySelectorAll('form:not(dialog form) button')) {
   const mount = document.createElement('span');
   button.replaceWith(mount);
   createRoot(mount).render(

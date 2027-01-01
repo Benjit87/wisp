@@ -4,6 +4,8 @@
 - Define which parts of the application may import each other.
 
 # Imports
+- import runtime/frontend-services.human as @Services
+- import sandbox/services.human as @DemoServices
 - import runtime/frontend-runtime.human as @Runtime
 - import runtime/shared-build.human as @Build
 - import runtime/shared-library.human as @Library
@@ -17,7 +19,9 @@
 - import agent/agent.human as @Agent
 - import auth/auth.human as @Auth
 - import backoffice/backoffice.human as @Office
+- import editor/workspace.human as @Live
 - import users/permissions.human as @Access
+- import storage/page-source-reader.human as @Reader
 - import storage/database.human as @Database
 - import storage/common.human as @Storage
 - import storage/file.human as @File
@@ -27,9 +31,19 @@
 - import hmr/hmr.human as @Compiler
 - import deployment/static-build.human as @Deployment
 
-# Frontend [./src/frontend/shell.tsx][17] [./src/frontend/router/router.tsx][13]
+# Service naming
+- prefix service interfaces with I and abstract service classes with Base
+- use descriptive names without a type prefix for concrete services
+- use the same service names in OnlyHuman and TypeScript and state which interface a service implements or which base class it extends
+- Keep import aliases stable when renaming a service. Resolve qualified references to the exported interface or concrete implementation.
+- Use ISourceProvider for compiler reads, IEditorWorkspace for editing and IRuntimeServices for runtime selection.
+- Verify that switching between the default and sandbox builds requires no changes in shared consumers.
+
+# Frontend [./src/frontend/router/isolated.tsx][48] [./src/frontend/router/router.tsx][13]
 - src/frontend/
-  - main.tsx starts self-hosted Wisp by default and supplies @Routes.SelfHostedRoutes and authenticated services to @Runtime.ApplicationShell
+  - main.tsx starts self-hosted Wisp by default and supplies @Routes.SelfHostedRoutes and @Services.SelfHostedServices to @Runtime.ApplicationShell
+  - service-types.ts defines @Services.IRuntimeServices
+  - services.ts implements @Services.SelfHostedServices
   - router/router.tsx implements @Navigation.Router
   - router/routes.ts defines @Routes.SelfHostedRoutes
   - auth/ handles login and logout
@@ -38,10 +52,10 @@
   - editor.ts starts @Editor.Editor
   - editor-api.ts exposes @Editor.EditorAPI
   - editor-tools.ts dispatches tool calls in the browser
-  - workspace.ts defines @Workspace.EditorWorkspace
+  - workspace.ts defines @Workspace.IEditorWorkspace and @Workspace.BaseServerWorkspace
   - workspace.ts implements @Workspace.RemoteWorkspace for self-hosted Wisp
   - workspace.ts implements the browser client @Workspace.FilesystemWorkspace
-  - Keep disk access behind the filesystem API. The browser retrieves snapshots and submits changes over HTTP. [./src/frontend/editor/workspace.ts][68]
+  - Keep disk access behind the filesystem API. The browser retrieves snapshots and submits changes over HTTP.
 - src/frontend/agent/
   - chat.tsx starts @Chat.AgentChat
   - session.ts manages conversations and tool calls
@@ -58,14 +72,15 @@
   - users/ manages user accounts
   - permissions/ implements @Access.WorkspacePermissions
   - backoffice/ implements @Office.Backoffice
+  - backoffice/live.ts implements @Live.LiveWorkspace
   - database/ implements @Database.Database and maintains migrations
   - site.ts and static.ts serve the assets produced by @Deployment.StaticBuild
 - src/backend/api/ handles HTTP requests for compilation and agent operations
 - src/backend/agent/ runs @Agent.Agent and connects to AI providers
 - src/backend/compiler/ implements compilation for @Compiler.ModuleServer
 - src/backend/storage/
-  - common.ts defines @Storage.SourceProvider
-  - database.ts implements @Database.DatabaseSourceProvider
+  - common.ts defines @Storage.ISourceProvider
+  - database.ts implements @Reader.PageSourceReader
   - file.ts implements @File.FileSystemSourceProvider
   - snapshot.ts implements @Snapshot.SnapshotSourceProvider
 
@@ -80,7 +95,7 @@
   - source-operations.ts defines @Contracts.$SourceChange
 - src/shared/agent/ contains agent messages and tool schemas
 
-# Editable pages [./src/pages/home/index.tsx][76]
+# Editable pages [./src/pages/home/index.tsx][77]
 - src/pages/ is the filesystem source root
 - src/pages/home/ maps to home/ in the workspace
 - src/pages/home/index.tsx is the required entry for @Pages.Page
@@ -92,11 +107,12 @@
   - emit @Build.ShellBundle as dist/core.js
   - write the library manifest to dist/libraries.json
 - scripts/build-libraries.mjs generates library mappings and editor declarations
-- Generate the editor declarations at dist/editor/library-types.json. [./scripts/build-libraries.mjs][56]
+- Generate the editor declarations at dist/editor/library-types.json.
 - scripts/build-static.ts packages @Deployment.StaticBuild in dist/static/
   - copy the shell bundle unchanged to dist/static/core.js
 
 # Sandbox
+- src/sandbox/services.ts implements @DemoServices.SandboxServices
 - isolate demo entry points and adapters in src/sandbox/ and their specifications in spec/sandbox/
 - allow sandbox to reuse frontend and shared services without importing backend code into browser bundles
 - frontend, backend and shared code must never import sandbox
@@ -108,6 +124,6 @@
 - Shared code must never import either runtime.
 - Keep editor tool execution in the browser and AI provider calls on the server.
 - Run scripts/check-boundaries.mjs during npm run check.
-- Resolve static imports, re-exports and literal dynamic imports. Fail the check when a source file crosses a forbidden boundary. [./scripts/check-boundaries.mjs][22]
+- Resolve static imports, re-exports and literal dynamic imports. Fail the check when a source file crosses a forbidden boundary.
 - Check transitive imports and build entry points. A clean self-hosted build must succeed with the demo directory omitted.
 - Keep session and workspace selection in the entry point. Reusable editor, agent and preview services consume the supplied interfaces.

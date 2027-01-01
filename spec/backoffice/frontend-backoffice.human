@@ -3,9 +3,9 @@
 - import users/admin.human as @Admin
 - use @FrontendBackoffice for managing the workspace outside editable pages
 @FrontendBackoffice
-- serve /backoffice, /design-system and /admin only in authenticated self-hosted mode and leave sandbox unchanged
-- keep all three pages application-owned and outside the editable page registry, page editor and coding agent's workspace files
-- share a header on all three pages with a Backoffice link to /backoffice and a Sign out action that ends the session and returns to /login
+- serve /backoffice, /backoffice/pages, /design-system and /admin only in authenticated self-hosted mode and leave sandbox unchanged
+- keep all Backoffice screens application-owned and outside the editable page registry, page editor and coding agent's workspace files
+- share a header on all Backoffice screens with a Backoffice link to /backoffice and a Sign out action that ends the session and returns to /login
 - allow users to open /backoffice from the shared editable page menu without restoring the old workspace controls
 - hide workspace creation, switching and sharing controls while retaining their backend operations
 - %backoffice
@@ -18,7 +18,14 @@
   - give each card a consistent size, icon, title and short description
   - open cards in the same tab and preserve existing workspace permissions
   - keep Editor and Chat as standalone pages with unchanged navigation
-  - defer page settings and additional cards
+  - show a Pages card linking to /backoffice/pages
+- %pages
+  - list every page in the authorized workspace including Home with its URL and Open action
+  - offer Create and Duplicate with direct slug entry and display validation failures without losing input
+  - offer Rename and Delete for every page except Home
+  - identify the page and explain permanent loss of files, data and history before confirming deletion
+  - cancel deletion without changes
+  - successful creation or duplication -> open the live page with the Wisp overlay ready
 - %admin
   - superuser -> provide only account creation through @Admin.Administration
   - signed-in regular user -> return HTTP 403 with an Access Denied page and a link back to /backoffice

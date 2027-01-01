@@ -1,20 +1,21 @@
-#Background [./src/frontend/shell.tsx][11] [./src/frontend/shell.tsx][17]
+#Background [./src/frontend/shell.tsx][29]
 - Load the browser shell once.
 - Share React and shell APIs across page updates.
 
-# Application shell [./src/frontend/shell.tsx][11] [./src/frontend/shell.tsx][17]
+# Application shell [./src/frontend/shell.tsx][29]
+- import runtime/frontend-services.human as @Services
 - import design/frontend-wisp.human as @Design
 - import agent/frontend-agent.human as @Chat
 - import runtime/frontend-menu.human as @Menu
 - load @ApplicationShell once and reuse across page navigation and updates
-@ApplicationShell [./src/frontend/shell.tsx][11] [./src/frontend/shell.tsx][17]
+@ApplicationShell [./src/frontend/shell.tsx][29]
 - style shell controls with @Design.WispDesign independently of editable page content
 - core.js contains the browser entry point for the application shell
-- accept the session, workspace, route table, module loader and registered features from the entry point
+- accept the session and registered features from the entry point and use @Services.IRuntimeServices for routes, workspace access, module loading, diagnostics and subscriptions
 - self-hosted startup -> require login before opening a workspace
 - Use the supplied route table for navigation and menu links. Never merge route tables across entry points.
 - mount the application router and register WebMCP when the shell starts
-- Mount the router at the root element. Obtain page code only after the router resolves the active revision. [./src/frontend/shell.tsx][17]
+- Mount the router at the root element. Obtain page code only after the router resolves the active revision.
 - expose Home and the editor through the application shell
 - mount one @Menu.PageMenu on the active registered editable page and connect it to the @Chat.AgentChat overlay
 - preserve the menu and chat state across page hot reloads
@@ -22,5 +23,5 @@
   - Keep the menu and overlay outside the revision-keyed page subtree. Render neither on /design-system or /workspace-preview/ even when examples or previews show Home.
 - frontend imports core.js via its URL and keeps the same module instance across page navigation and hot reloads
 - pages reuse the React instance, JSX runtimes, shared APIs and registered libraries exported by core.js
-- Expose React DOM, the JSX runtimes, editor API and tool dispatcher from the same browser module. [./src/frontend/shell.tsx][11]
+- Expose React DOM, the JSX runtimes, editor API and tool dispatcher from the same browser module.
 - load compiled page modules dynamically through the router

@@ -1,0 +1,8 @@
+# Self-hosted workspace compilation
+- import storage/page-source-reader.human as @Reader
+- import hmr/hmr.human as @Compiler
+- use @LiveWorkspace to coordinate compilation for each authorized workspace and page
+@LiveWorkspace
+- use @Reader.PageSourceReader to load the saved revision for the active page
+- supply that snapshot to @Compiler.ModuleServer for compilation
+- recompile after saved changes and publish results only to authorized subscribers for that workspace and page

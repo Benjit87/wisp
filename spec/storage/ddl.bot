@@ -1,0 +1,82 @@
+# Persistent database entities
+- import users/user.human as @Accounts
+- import auth/session.human as @Auth
+- import backoffice/membership.human as @Access
+- $Database describes the records Wisp keeps across restarts
+
+$Database [./src/backend/database/store.ts][12]
+- Use SQLite with foreign key enforcement enabled for the following six tables.
+- manage accounts through $User and $Session
+- organize access through $Workspace and $Membership
+- store page sources in $Page and private Wisp conversations in $PageChatHistory
+
+$User [./src/backend/database/store.ts][17]
+- CREATE TABLE IF NOT EXISTS users (
+  - id TEXT PRIMARY KEY,
+  - name TEXT UNIQUE NOT NULL,
+  - password TEXT NOT NULL,
+  - role TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('user','superuser'))
+- );
+- store a stable ID, unique username and password hash for each @Accounts.$User
+
+- Keep one system role per account in users.role. Reject null and unknown roles.
+- Keep users.role independent of memberships.role. A change in either role leaves the other unchanged.
+
+$Session [./src/backend/database/store.ts][21]
+- CREATE TABLE IF NOT EXISTS sessions (
+  - id TEXT PRIMARY KEY,
+  - user TEXT REFERENCES users,
+  - workspace TEXT REFERENCES workspaces,
+  - expires INTEGER NOT NULL
+- );
+- Store the session token digest as the ID and the expiry as milliseconds since the Unix epoch.
+- track the signed-in $User, selected $Workspace and expiry of each @Auth.$Session
+
+$Workspace [./src/backend/database/store.ts][18]
+- CREATE TABLE IF NOT EXISTS workspaces (
+  - id TEXT PRIMARY KEY,
+  - name TEXT NOT NULL,
+  - files TEXT NOT NULL,
+  - revision TEXT NOT NULL
+- );
+- Serialize the Home file map as JSON and change its revision on each committed batch.
+- identify each workspace by a stable ID and display name
+- retain the original Home source files and revision for its Home page
+
+$Membership [./src/backend/database/store.ts][19]
+- CREATE TABLE IF NOT EXISTS memberships (
+  - user TEXT REFERENCES users,
+  - workspace TEXT REFERENCES workspaces,
+  - role TEXT CHECK(role IN ('owner','read','write')),
+  - PRIMARY KEY(user,workspace)
+- );
+- record one @Access.$Membership per $User and $Workspace pair
+- grant owner, read or write access
+
+$Page [./src/backend/database/store.ts][13]
+- CREATE TABLE IF NOT EXISTS pages (
+  - workspace TEXT NOT NULL REFERENCES workspaces,
+  - id TEXT PRIMARY KEY,
+  - slug TEXT NOT NULL,
+  - files TEXT,
+  - revision TEXT,
+  - UNIQUE(workspace,slug)
+- );
+- Leave files and revision empty for Home. Other pages store their own JSON file map and revision.
+- belong to one $Workspace and have a permanent ID and a slug unique within that workspace
+- keep independent source files and a revision for each page
+- Home shares its workspace ID and uses the existing workspace sources
+- renaming preserves identity, files and Wisp history
+
+$PageChatHistory [./src/backend/database/store.ts][15]
+- CREATE TABLE IF NOT EXISTS page_chat_history (
+  - page TEXT REFERENCES pages ON DELETE CASCADE,
+  - user TEXT REFERENCES users,
+  - version INTEGER NOT NULL,
+  - value TEXT NOT NULL,
+  - PRIMARY KEY(page,user)
+- );
+- Save completed turns and display items as JSON. Compare the current version before replacing a conversation.
+- keep one private Wisp conversation per $User and $Page across devices
+- track its version to prevent stale saves from overwriting newer turns
+- remove the history when the page is deleted

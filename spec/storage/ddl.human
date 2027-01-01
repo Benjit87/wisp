@@ -1,0 +1,67 @@
+# Persistent database entities
+- import users/user.human as @Accounts
+- import auth/session.human as @Auth
+- import backoffice/membership.human as @Access
+- $Database describes the records Wisp keeps across restarts
+
+$Database
+- manage accounts through $User and $Session
+- organize access through $Workspace and $Membership
+- store page sources in $Page and private Wisp conversations in $PageChatHistory
+
+$User
+- users columns
+  - id TEXT
+  - name TEXT
+  - password TEXT
+  - role TEXT
+- store a stable ID, unique username and password hash for each @Accounts.$User
+- require exactly one system role per account, either user or superuser, with user as the default
+- keep users.role independent of memberships.role
+
+$Session
+- sessions columns
+  - id TEXT
+  - user TEXT
+  - workspace TEXT
+  - expires INTEGER
+- track the signed-in $User, selected $Workspace and expiry of each @Auth.$Session
+
+$Workspace
+- workspaces columns
+  - id TEXT
+  - name TEXT
+  - files TEXT
+  - revision TEXT
+- identify each workspace by a stable ID and display name
+- retain the original Home source files and revision for its Home page
+
+$Membership
+- memberships columns
+  - user TEXT
+  - workspace TEXT
+  - role TEXT
+- record one @Access.$Membership per $User and $Workspace pair
+- grant owner, read or write access
+
+$Page
+- pages columns
+  - workspace TEXT
+  - id TEXT
+  - slug TEXT
+  - files TEXT
+  - revision TEXT
+- belong to one $Workspace and have a permanent ID and a slug unique within that workspace
+- keep independent source files and a revision for each page
+- Home shares its workspace ID and uses the existing workspace sources
+- renaming preserves identity, files and Wisp history
+
+$PageChatHistory
+- page_chat_history columns
+  - page TEXT
+  - user TEXT
+  - version INTEGER
+  - value TEXT
+- keep one private Wisp conversation per $User and $Page across devices
+- track its version to prevent stale saves from overwriting newer turns
+- remove the history when the page is deleted

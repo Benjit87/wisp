@@ -2,7 +2,7 @@
 - import design/frontend-pages.human as @Design
 - import runtime/frontend-runtime.human as @Shell
 - @Shell.ApplicationShell supplies shared APIs and runtime dependencies to each @Page
-@Page [./src/pages/home/index.tsx][76]
+@Page [./src/pages/home/index.tsx][77]
 - inherit @Design.PageDesign through the shell, including in previews
 - use home/index.tsx as the required workspace entry for Home
 - may contain local components, hooks, styles and utilities
@@ -11,5 +11,30 @@
 - Keep page-local dependencies within the editable page directory and reuse shell exports for shared dependencies.
 - Validate that the loaded module has a renderable default export before replacing the preview.
 
+# Self-hosted page isolation [./src/frontend/router/isolated.tsx][48]
+- give every page including Home a permanent ID independent of its unique workspace slug
+- preserve existing Home files, data and history when assigning its ID
+- give each page its own source and asset folder with index.tsx as its entry
+- bind local resources, compilation and Wisp history to the workspace and page ID across slug changes
+- allow rich apps within a single route and ordinary URL links between pages
+- isolate app execution so one page cannot access another page’s files, data or Wisp session
+- enforce page scope on the server for Wisp operations
+- run each self-hosted app in a sandboxed frame with an opaque origin while the shell owns the URL and Wisp overlay
+  - expose only page-scoped APIs through the shell
+  - Keep the frame isolated from the parent DOM, session credentials, Wisp history and management APIs.
+  - Bind navigation messages to the active frame and page. Reject messages from unrelated frames and revoke the channel on navigation or logout.
+- Resolve page identity independently of the URL and use the same Home identity for both entry URLs.
+
+# Application data
+- each app chooses whether and how to persist its own data within the page isolation rules
+- Wisp provides no shared or private app data store and exposes no window.wisp.storage API or /__records endpoint
+- keep live app data separate from editable source files, assets and Wisp conversations
+- keep Home usable without Wisp storage, including its task list and theme controls
+- Remove the record message bridge and storage initialization requests. Loading or previewing a page must not require an application data service.
+- Preserve the opaque origin and existing isolation rules. Do not expose parent browser storage or use source files as a writable data store.
+- Verify that a blank app and existing Home sources render without storage access. Exercise task creation, editing and theme selection even when browser persistence is unavailable.
+- Do not silently rewrite saved app sources that depend on the removed API.
+
 # Assumptions
 - The entry exports a React component as its default export.
+- Home may keep tasks and preferences in memory for the current page session when persistent storage is unavailable.

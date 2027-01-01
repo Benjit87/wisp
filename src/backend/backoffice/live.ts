@@ -1,14 +1,17 @@
+import { parse } from 'es-module-lexer/js';
+import MagicString from 'magic-string';
 import type { ServerResponse } from 'node:http';
 import { ModuleCompiler } from '../compiler/compiler';
-import { DatabaseSourceProvider } from '../storage/database';
+import { PageSourceReader } from '../storage/database';
 import type { DB } from '../database/store';
 import { compiledStatus, compilationError, type CompilationStatus } from '../../shared/diagnostics';
-import { discoverPageRoutes } from '../../shared/pages/registry';
+import type { Page } from './pages';
 import { session } from '../auth/session';
 import { membership } from '../permissions/access';
 
 type Listener = { id: string; response: ServerResponse };
-const send = (response: ServerResponse, data: object) => response.write('data: ' + JSON.stringify(data) + '\n\n');
+const send = (response: ServerResponse, data: object) =>
+  response.write('data: ' + JSON.stringify(data) + '\n\n');
 
 export class LiveWorkspace {
   private listeners = new Set<Listener>();
@@ -22,11 +25,19 @@ export class LiveWorkspace {
   constructor(
     private db: DB,
     readonly workspace: string,
-    private version: string
+    private version: string,
+    readonly sourceId = workspace,
   ) {}
   private authorized(id: string) {
     const current = session(this.db, id);
-    return current?.workspace === this.workspace && membership(this.db, current.user, this.workspace);
+    return (
+      current?.workspace === this.workspace &&
+      (this.sourceId === this.workspace ||
+        this.db
+          .prepare('SELECT 1 FROM pages WHERE workspace=? AND id=?')
+          .get(this.workspace, this.sourceId)) &&
+      membership(this.db, current.user, this.workspace)
+    );
   }
   validate() {
     for (const listener of this.listeners) {
@@ -40,7 +51,13 @@ export class LiveWorkspace {
     this.validate();
     for (const { response } of this.listeners) send(response, data);
   }
-  subscribe(id: string, response: ServerResponse, files: Record<string, string>) {
+  registryChanged(page: Page) {
+    if (page.id === this.sourceId) this.publish(this.registryEvent(page));
+  }
+  private registryEvent(page: Page) {
+    return { type: 'page-registry', pages: [{ id: page.id, name: page.slug, entry: 'home/index.tsx' }] };
+  }
+  subscribe(id: string, response: ServerResponse, page: Page) {
     response.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-store',
@@ -56,7 +73,7 @@ export class LiveWorkspace {
       clearInterval(heartbeat);
       this.listeners.delete(listener);
     });
-    send(response, { type: 'page-registry', pages: discoverPageRoutes(Object.keys(files)) });
+    send(response, this.registryEvent(page));
     if (this.compiler) send(response, this.entry());
   }
   changed(revision: string) {
@@ -73,8 +90,30 @@ export class LiveWorkspace {
     return {
       page: 'home',
       url: this.compiler?.getEntry('home'),
-      error: this.status.status === 'failed' && !this.themeFallback ? this.status.diagnostics[0]?.message : undefined,
+      error:
+        this.status.status === 'failed' && !this.themeFallback
+          ? this.status.diagnostics[0]?.message
+          : undefined,
     };
+  }
+  bundle() {
+    // Data URLs have no base URL. Give each compiled dependency a bare import-map key.
+    const modules: Record<string, string> = {};
+    for (const [url, source] of Object.entries(this.compiler?.getCompiledOutputs() ?? {})) {
+      const code = new MagicString(source);
+      for (const item of parse(source)[0]) {
+        if (!item.n?.startsWith('/')) continue;
+        const key = 'wisp' + item.n;
+        code.overwrite(item.s, item.e, item.d >= 0 ? JSON.stringify(key) : key);
+      }
+      modules[url] = code.toString();
+    }
+    return { ...this.entry(), modules };
+  }
+  dispose() {
+    this.generation++;
+    clearTimeout(this.timer);
+    this.validate();
   }
   module(url: string) {
     return this.compiler?.getOutput(url);
@@ -86,14 +125,14 @@ export class LiveWorkspace {
     }
     if (this.status.status !== 'idle' && this.status.status !== 'pending') return this.task;
     const generation = this.generation;
-    const source = new DatabaseSourceProvider(this.db, this.workspace);
+    const source = new PageSourceReader(this.db, this.sourceId);
     const sourceRevision = source.revision;
     this.status = { status: 'compiling', sourceRevision, diagnostics: [] };
     const compiler = new ModuleCompiler(
       source,
-      '/__modules/' + this.workspace + '/',
-      this.workspace + '/',
-      this.version
+      '/__modules/' + this.sourceId + '/',
+      this.sourceId + '/',
+      this.version,
     );
     this.task = compiler
       .compile('home')

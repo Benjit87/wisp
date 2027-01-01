@@ -1,22 +1,25 @@
 # Workspace page discovery
 - import pages/page.human as @Pages
 - use @PageRegistry to discover editable entries independently of application URLs
-@PageRegistry [./src/shared/pages/registry.ts][11]
-- register Home as the only editable @Pages.Page when home/index.tsx exists
-- missing entry -> return an empty registry
+@PageRegistry [./src/shared/pages/registry.ts][11] [./src/backend/backoffice/pages.ts][8]
+- self-hosted -> register each @Pages.Page with its permanent ID, current slug and folder entry, including Home at home/index.tsx
+- other modes -> register only Home when home/index.tsx exists
+- missing entry -> omit that page without hiding other valid entries
 - self-hosted -> load entries from the authorized workspace
 - filesystem mode -> receive the page registry from the server
 - source initialization and changes -> update the registry through local or backend notifications
 - keep the registry scoped to the selected source workspace
 - use the same registry for the editor preview and routing
+- Use the authorized page records to map slugs to entries. Creating a folder alone cannot register a page.
+- Refresh the registry after create, duplicate, rename or delete. Ignore late updates for deleted IDs.
 - Ignore unrelated files and folders. Never derive application URLs from workspace paths.
 - On workspace changes discard old entries and ignore notifications from the previous workspace.
 
 # Filesystem page registry
 - import storage/file.human as @File
 - provide @FilesystemPageRegistry in filesystem mode
-@FilesystemPageRegistry [./src/backend/server.ts][82]
+@FilesystemPageRegistry [./src/backend/server.ts][84]
 - read source entries from @File.FileSystemSourceProvider on the backend
 - apply the same @PageRegistry discovery rules within the selected workspace
 - send the initial registry to connected clients and publish changes after source updates
-- Serve the initial filesystem registry at /__pages and publish page-registry messages over /__hmr after filesystem changes. [./src/backend/server.ts][261]
+- Serve the initial filesystem registry at /__pages and publish page-registry messages over /__hmr after filesystem changes.

@@ -7,5 +7,20 @@
 - create a private personal workspace from the starter Home on first use
 - allow users to create additional workspaces and select from those they can access
 - enforce @Access.WorkspacePermissions before reads, changes, compilation and subscriptions
-- persist changes through @Storage.Database and compile saved revisions through @Storage.DatabaseSourceProvider
+- persist changes through @Storage.Database
 - keep sources, previews and change notifications isolated by workspace
+
+# Page management
+- restrict page creation, duplication, rename and deletion to @Backoffice with server-side workspace permission checks
+- creation, duplication and rename -> accept only lowercase ASCII letters and digits with optional single hyphens between groups
+  - reject invalid input without rewriting it and reject slugs currently in use in the workspace without overwriting pages
+- release the previous slug immediately after a successful rename or deletion for reuse by any page in the workspace
+- reusing a slug never transfers the former page’s identity, files, Wisp history or active sessions
+- create a blank page with a completely empty canvas and Wisp overlay or duplicate any existing page including Home
+  - allocate a new permanent page ID and folder with fresh Wisp history
+  - duplication -> independently copy only app source files and local assets, excluding live app data and visitor state
+  - publish immediately at /page/<slug> once creation succeeds and never expose partial copies
+- reject rename and deletion of Home on the server
+- rename -> change only the slug and preserve the ID, files and Wisp history
+- confirmed deletion -> revoke active access and permanently remove the page, local files, assets and Wisp history without affecting other pages
+- leave retention and deletion of app-managed data to the individual app

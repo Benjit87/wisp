@@ -6,7 +6,7 @@ const credentials = '/__agent/credentials';
 export const isAgentRoute = (path: string) =>
   path === '/__agent' || path === '/__agent/models' || path === credentials;
 
-export async function agentResponse(request: Request, send: typeof fetch = fetch, secret?: string) {
+export async function agentResponse(request: Request, send: typeof fetch = fetch, secret?: string, stateSecret?:string) {
   const url = new URL(request.url);
   const secure = url.protocol === 'https:';
   if (request.method !== 'POST') return failure('POST required', 405);
@@ -56,5 +56,5 @@ export async function agentResponse(request: Request, send: typeof fetch = fetch
     }
     return response;
   };
-  return respond(body, baseURL, key, signal, safeFetch, url.pathname === '/__agent/models', secret);
+  return respond(body, baseURL, key, signal, safeFetch, url.pathname === '/__agent/models', stateSecret ?? secret, !!stateSecret);
 }

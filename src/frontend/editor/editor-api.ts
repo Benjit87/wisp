@@ -1,4 +1,4 @@
-import { type EditorWorkspace } from './workspace';
+import { type IEditorWorkspace } from './workspace';
 import { EditorOperationError, normalizeEditorPath, sourceExists, type FileOperation } from '../../shared/source-operations';
 import { services } from '../services';
 import type { CompilationStatus } from '../../shared/diagnostics';
@@ -8,8 +8,8 @@ export interface DirectoryEntry { name: string; path: string; type: 'file' | 'di
 export interface SearchMatch { path: string; line: number; text: string }
 export interface MutationResult { changedPaths: string[]; sourceRevision: string }
 
-let workspacePromise: Promise<EditorWorkspace> | undefined;
-export function bindEditorWorkspace(workspace: EditorWorkspace, initialized: Promise<void>) {
+let workspacePromise: Promise<IEditorWorkspace> | undefined;
+export function bindEditorWorkspace(workspace: IEditorWorkspace, initialized: Promise<void>) {
   workspacePromise = initialized.then(() => workspace);
 }
 
@@ -31,7 +31,7 @@ function failure(error: unknown): EditorResult<never> {
   };
 }
 
-async function run<T>(operation: (workspace: EditorWorkspace) => Promise<T>): Promise<EditorResult<T>> {
+async function run<T>(operation: (workspace: IEditorWorkspace) => Promise<T>): Promise<EditorResult<T>> {
   try { return {success:true, data:await operation(await getWorkspace())}; }
   catch (error) { return failure(error); }
 }

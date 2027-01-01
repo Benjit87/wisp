@@ -8,7 +8,7 @@
 - import storage/shared-contracts.human as @Contracts
 - use @SnapshotSourceProvider for browser compilation requests and static Home builds
 @SnapshotSourceProvider
-- implement @Storage.SourceProvider over an immutable in-memory copy of one page's @Contracts.$SourceSnapshot
+- implement @Storage.ISourceProvider over an immutable in-memory copy of one page's @Contracts.$SourceSnapshot
 - validate workspace-relative paths and string contents and reject files outside the requested page
 - serve reads, listings and existence checks exclusively from the snapshot without accessing the original storage
 - watch emits no events and returns a no-op unsubscribe function

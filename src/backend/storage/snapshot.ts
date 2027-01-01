@@ -1,9 +1,9 @@
 import { workspaceTheme } from '../../shared/design';
 import { HOME_PAGE } from '../../shared/pages/page';
 import type { SourceSnapshot } from '../../shared/source-operations';
-import { normalizeSourcePath, type SourceProvider } from './common';
+import { normalizeSourcePath, type ISourceProvider } from './common';
 
-export class SnapshotSourceProvider implements SourceProvider {
+export class SnapshotSourceProvider implements ISourceProvider {
   private readonly files = new Map<string, string>();
 
   constructor(files: SourceSnapshot, page = HOME_PAGE) {

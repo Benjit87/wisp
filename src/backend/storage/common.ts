@@ -1,6 +1,6 @@
 import type { SourceChange } from '../../shared/source-operations';
 
-export interface SourceProvider {
+export interface ISourceProvider {
   readFile(file: string): Promise<string>;
   listFiles(directory: string): Promise<string[]>;
   exists(file: string): Promise<boolean>;

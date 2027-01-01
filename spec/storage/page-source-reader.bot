@@ -1,0 +1,16 @@
+# Read page source files for compilation
+- import storage/snapshot.human as @Snapshot
+- import storage/common.human as @Storage
+- use @PageSourceReader for saved pages in self-hosted workspaces
+@PageSourceReader [./src/backend/storage/database.ts][4]
+- extend @Snapshot.SnapshotSourceProvider for immutable source reads
+- implement @Storage.ISourceProvider for one authorized page in the selected workspace
+- load the saved source files and revision for the permanent page ID
+- keep every read within one compilation on the same snapshot even if a newer revision is saved
+- expose only page-local files and the permitted shared workspace theme
+- keep change notifications scoped to the selected workspace and page
+- Resolve the authorized source by permanent ID. Home reads the workspace source and revision. Other pages read their own source and revision with the permitted shared theme.
+- Capture the file map and revision together before compilation. Read files, list directories and test existence against that immutable view.
+- Reject paths that escape the page root. Treat the shared theme as read-only and exclude application records, chat history and sibling sources.
+- A later save requires a new snapshot. The live workspace handles subscriptions and invalidation outside the reader.
+- Verify that the original reader still returns its starting revision after a save and that a new reader sees the committed changes.

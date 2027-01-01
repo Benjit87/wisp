@@ -185,6 +185,12 @@ document.getElementById('delete')!.onclick = async () => {
   try { unwrap(await editorAPI.deleteFile(file)); forget(file); }
   catch (error) { status.textContent = String(error); }
 };
+const pageSlug = document.documentElement.dataset.slug;
+if (pageSlug) {
+  const link = root.querySelector('header a') as HTMLAnchorElement;
+  link.href = '/page/'+pageSlug;
+  link.textContent = 'Open /page/'+pageSlug;
+}
 const workspaceReady = workspace.initialize();
 bindEditorWorkspace(workspace, workspaceReady);
 void registerWebMCP().catch(console.error);
@@ -196,9 +202,9 @@ workspaceReady.then(() => {
       conflicts.clear();
       for (const file of workspace.listFiles()) modelFor(file);
       open(HOME_ENTRY);
-      document.querySelector('iframe')!.src = '/workspace-preview/';
+      document.querySelector('iframe')!.src = '/workspace-preview/' + (document.documentElement.dataset.page ? '?page='+document.documentElement.dataset.page : '');
   });
-  document.querySelector('iframe')!.src = '/workspace-preview/';
+  document.querySelector('iframe')!.src = '/workspace-preview/' + (document.documentElement.dataset.page ? '?page='+document.documentElement.dataset.page : '');
   for (const file of workspace.listFiles()) modelFor(file);
   (document.getElementById('create') as HTMLButtonElement).disabled = false;
   const first = workspace.listFiles().includes(HOME_ENTRY) ? HOME_ENTRY : workspace.listFiles()[0];

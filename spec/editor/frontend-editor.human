@@ -6,16 +6,16 @@
 # Browser source editor
 - import hmr/frontend-hmr.human as @HMR
 - import editor/frontend-workspace.human as @Workspace
-- use @Editor to edit page source files in @Workspace.EditorWorkspace and preview changes through @HMR.HotReload
+- use @Editor to edit page source files in @Workspace.IEditorWorkspace and preview changes through @HMR.HotReload
 @Editor
 - use Monaco Editor for TypeScript, JSX, JavaScript and CSS source editing
 - use the workspace supplied by the application
 - use @EditorAPI for source file operations and compilation diagnostics
 - list workspace files and open selected files from the active source
-- list and edit files under home/ and the optional workspace file design/theme.ts
+- list and edit files under the active page folder and the optional workspace file design/theme.ts
 - allow creating, editing, renaming and deleting page-local dependency files
-- hide New Page and reject creation of any additional page
-- protect home/index.tsx from deletion or renaming while allowing source edits
+- keep page management exclusive to Backoffice
+- protect the active page entry from deletion or renaming while allowing source edits
 - support TypeScript syntax highlighting, autocomplete and diagnostics
 - load registered library types for autocomplete and diagnostics
 - save source changes automatically through the active workspace
@@ -24,8 +24,8 @@
 - provide a link to / to open the workspace Home page
 @EditorAPI
 - shared asynchronous source editing interface for the editor UI, application code and AI agents
-- use the active @Workspace.EditorWorkspace as the source of truth
-- restrict paths to home/ and design/theme.ts and protect home/index.tsx from deletion or renaming
+- use the active @Workspace.IEditorWorkspace as the source of truth
+- restrict paths to the active page folder and authorized design/theme.ts access with read-only shared resources for the self-hosted overlay and protect the active page entry from deletion or renaming
 - return structured success results or errors with actionable details
 - successful source changes -> persist + compile + HMR
 - %listDir(path)

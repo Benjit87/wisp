@@ -1,0 +1,35 @@
+# Browser runtime services
+- import editor/frontend-workspace.human as @Workspace
+- import router/routes.human as @Routes
+- supply the application shell with one implementation of @IRuntimeServices
+- use @SelfHostedServices for the default browser entry point
+
+@IRuntimeServices [./src/frontend/service-types.ts][7]
+- export the TypeScript interface IRuntimeServices for the shell, editor and agent tools
+- expose the route table for the active runtime
+- %workspace [./src/frontend/service-types.ts][9]
+  - return an @Workspace.IEditorWorkspace with callbacks for status and source changes
+  - Forward status messages and the previous and current source snapshots to the supplied callbacks.
+- %editor [./src/frontend/service-types.ts][13]
+  - optionally attach runtime-specific editor controls using the active workspace and a refresh callback
+  - When the hook is absent, continue with the shared editor. When present, pass the same workspace instance and refresh callback used by the editor.
+- %diagnostics [./src/frontend/service-types.ts][14]
+  - return compilation status and diagnostics for the active source revision
+  - Return compilation status, revision when available and diagnostics. Do not report a failed request as a successful compilation.
+- %load [./src/frontend/service-types.ts][15]
+  - load the requested page and return its module URL, compilation error or availability status
+- %prepare [./src/frontend/service-types.ts][16]
+  - optionally prepare the runtime before applying a compiled module update
+  - Await preparation when provided before loading the updated module.
+- %subscribe [./src/frontend/service-types.ts][17]
+  - deliver page updates, registry changes and errors through callbacks
+  - return a function that stops delivery and releases the subscription
+
+@SelfHostedServices [./src/frontend/services.ts][8]
+- implement @IRuntimeServices with @Routes.SelfHostedRoutes
+- authenticated workspace -> use @Workspace.RemoteWorkspace and keep requests and event subscriptions scoped to the active workspace and page
+- explicit filesystem development -> use @Workspace.FilesystemWorkspace and receive updates over the development WebSocket
+- load compiled pages and diagnostics through the corresponding backend APIs
+- Use /__remote-diagnostics and authenticated server-sent events in database mode. Use /__filesystem-diagnostics and /__hmr in filesystem mode.
+- Dispatch registry messages separately from page updates and surface load failures to the caller.
+- Verify that disconnecting closes the active transport and that optional sandbox hooks are unnecessary in the self-hosted build.

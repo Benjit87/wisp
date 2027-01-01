@@ -2,10 +2,10 @@ import { contextHeaders, eventsForWorkspace } from './context';
 import { FilesystemWorkspace, RemoteWorkspace } from './editor/workspace';
 import { selfHostedRoutes } from './router/routes';
 import { connectHMR } from './runtime/hmr-client';
-import type { Services } from './service-types';
+import type { IRuntimeServices } from './service-types';
 
 const disk = () => document.documentElement.dataset.sourceMode === 'filesystem';
-export const services: Services = {
+const SelfHostedServices: IRuntimeServices = {
   routes: selfHostedRoutes,
   workspace: (status, change) =>
     disk() ? new FilesystemWorkspace(status, change) : new RemoteWorkspace(status, change),
@@ -33,3 +33,5 @@ export const services: Services = {
     return () => events.close();
   },
 };
+
+export { SelfHostedServices as services };
