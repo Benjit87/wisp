@@ -1,12 +1,6 @@
 # Persistent storage
 - import storage/ddl.human as @Entities
-- import storage/common.human as @Storage
 - import storage/shared-contracts.human as @Contracts
-@DatabaseSourceProvider [./src/backend/storage/database.ts][4]
-- implement @Storage.SourceProvider for one authorized workspace revision
-- read a consistent revision during compilation and scope change notifications to the workspace
-- Keep every read in one compilation on the same revision even if a newer batch commits during the build.
-- Unsubscribing stops delivery of future changes.
 @Database [./src/backend/database/store.ts][50] [./src/backend/database/store.ts][109]
 - open the existing SQLite database at application startup and verify that every table in @Entities.$Database exists without creating tables
 - missing database or required tables -> abort startup and prompt to run npm run db:init

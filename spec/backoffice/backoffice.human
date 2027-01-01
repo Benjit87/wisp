@@ -7,7 +7,7 @@
 - create a private personal workspace from the starter Home on first use
 - allow users to create additional workspaces and select from those they can access
 - enforce @Access.WorkspacePermissions before reads, changes, compilation and subscriptions
-- persist changes through @Storage.Database and compile saved revisions through @Storage.DatabaseSourceProvider
+- persist changes through @Storage.Database
 - keep sources, previews and change notifications isolated by workspace
 
 # Page management

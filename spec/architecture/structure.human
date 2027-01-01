@@ -17,7 +17,9 @@
 - import agent/agent.human as @Agent
 - import auth/auth.human as @Auth
 - import backoffice/backoffice.human as @Office
+- import editor/workspace.human as @Live
 - import users/permissions.human as @Access
+- import storage/page-source-reader.human as @Reader
 - import storage/database.human as @Database
 - import storage/common.human as @Storage
 - import storage/file.human as @File
@@ -57,6 +59,7 @@
   - users/ manages user accounts
   - permissions/ implements @Access.WorkspacePermissions
   - backoffice/ implements @Office.Backoffice
+  - backoffice/live.ts implements @Live.LiveWorkspace
   - database/ implements @Database.Database and maintains migrations
   - site.ts and static.ts serve the assets produced by @Deployment.StaticBuild
 - src/backend/api/ handles HTTP requests for compilation and agent operations
@@ -64,7 +67,7 @@
 - src/backend/compiler/ implements compilation for @Compiler.ModuleServer
 - src/backend/storage/
   - common.ts defines @Storage.SourceProvider
-  - database.ts implements @Database.DatabaseSourceProvider
+  - database.ts implements @Reader.PageSourceReader
   - file.ts implements @File.FileSystemSourceProvider
   - snapshot.ts implements @Snapshot.SnapshotSourceProvider
 

@@ -2,7 +2,7 @@ import { parse } from 'es-module-lexer/js';
 import MagicString from 'magic-string';
 import type { ServerResponse } from 'node:http';
 import { ModuleCompiler } from '../compiler/compiler';
-import { DatabaseSourceProvider } from '../storage/database';
+import { PageSourceReader } from '../storage/database';
 import type { DB } from '../database/store';
 import { compiledStatus, compilationError, type CompilationStatus } from '../../shared/diagnostics';
 import type { Page } from './pages';
@@ -125,7 +125,7 @@ export class LiveWorkspace {
     }
     if (this.status.status !== 'idle' && this.status.status !== 'pending') return this.task;
     const generation = this.generation;
-    const source = new DatabaseSourceProvider(this.db, this.sourceId);
+    const source = new PageSourceReader(this.db, this.sourceId);
     const sourceRevision = source.revision;
     this.status = { status: 'compiling', sourceRevision, diagnostics: [] };
     const compiler = new ModuleCompiler(

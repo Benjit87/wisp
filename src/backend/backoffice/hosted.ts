@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { managePage, pageRegistry } from './pages';
 import { signer } from '../agent/state';
 import { readThemes } from '../compiler/theme';
-import { DatabaseSourceProvider } from '../storage/database';
+import { PageSourceReader } from '../storage/database';
 import libraries from '../../../dist/libraries.json' with { type: 'json' };
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createHmac } from 'node:crypto';
@@ -230,7 +230,7 @@ export async function hosted(secret: string, dev: ReturnType<typeof development>
     if (path === '/__design') {
       if (overlay || sourceId !== workspace)
         return json(403, { error: 'Design reference outside page scope' });
-      const source = new DatabaseSourceProvider(db, workspace);
+      const source = new PageSourceReader(db, workspace);
       const layers = await readThemes(source, 'home');
       if (!authorized()) return json(403, { error: 'Access revoked' });
       return json(200, { layers, libraries: Object.keys(libraries) });

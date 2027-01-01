@@ -4,6 +4,7 @@
 - Resolve conflicts with files on disk.
 
 # Editor workspace [./src/frontend/editor/workspace.ts][15]
+- import editor/workspace.human as @Live
 - import storage/shared-contracts.human as @Contracts
 - expose one active @EditorWorkspace to the editor and programmatic callers
 - self-hosted startup -> use @RemoteWorkspace
@@ -59,11 +60,15 @@
 - successful compilation -> update the preview
 @RemoteWorkspace [./src/frontend/editor/workspace.ts][105]
 - implement @EditorWorkspace through the authenticated workspace API
-- load the selected workspace and subscribe to its saved revisions
+- load the active page in the selected workspace and subscribe to saved revision notifications from @Live.LiveWorkspace through the authenticated workspace API
+- after a successful save, @Live.LiveWorkspace coordinates recompilation and publishes updates for that page
+- Read the source snapshot and revision from /__remote-files. Submit ordered batches to /__remote-batch with the expected revision.
+- Use the same authenticated page context for /__events and the source requests. Refresh the saved view on source changes and reconnect.
+- Treat persistence and compilation as separate outcomes. A compilation error after a successful save leaves the committed revision intact.
 - submit each batch with its expected revision and refresh on conflicts without discarding unsaved edits
-- on workspace switch or logout unsubscribe and discard stale responses and cached views
+- on page switch, workspace switch or logout unsubscribe and discard stale responses and cached views
 - On a rejected batch keep local edits separate from the last committed view and require reconciliation before retrying a stale write.
-- Ignore a late save response from a previous workspace even if both workspaces have the same file paths and revision.
+- Ignore a late save response from a previous page or workspace even if both sources have the same file paths and revision.
 @FilesystemWorkspace [./src/frontend/editor/workspace.ts][119]
 - implement @EditorWorkspace through the Node backend with edits limited to home/ and design/theme.ts
 - request disk reads through the filesystem API and listen for external change notifications

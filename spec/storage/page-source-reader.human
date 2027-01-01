@@ -1,0 +1,9 @@
+# Read page source files for compilation
+- import storage/common.human as @Storage
+- use @PageSourceReader for saved pages in self-hosted workspaces
+@PageSourceReader
+- implement @Storage.SourceProvider for one authorized page in the selected workspace
+- load the saved source files and revision for the permanent page ID
+- keep every read within one compilation on the same snapshot even if a newer revision is saved
+- expose only page-local files and the permitted shared workspace theme
+- keep change notifications scoped to the selected workspace and page

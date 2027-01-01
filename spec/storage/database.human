@@ -1,10 +1,6 @@
 # Persistent storage
 - import storage/ddl.human as @Entities
-- import storage/common.human as @Storage
 - import storage/shared-contracts.human as @Contracts
-@DatabaseSourceProvider
-- implement @Storage.SourceProvider for one authorized workspace revision
-- read a consistent revision during compilation and scope change notifications to the workspace
 @Database
 - open the existing SQLite database at application startup and check that all tables required by @Entities.$Database exist without creating tables
 - missing database or required tables -> abort startup and prompt to run npm run db:init

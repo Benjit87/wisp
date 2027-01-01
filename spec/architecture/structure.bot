@@ -17,7 +17,9 @@
 - import agent/agent.human as @Agent
 - import auth/auth.human as @Auth
 - import backoffice/backoffice.human as @Office
+- import editor/workspace.human as @Live
 - import users/permissions.human as @Access
+- import storage/page-source-reader.human as @Reader
 - import storage/database.human as @Database
 - import storage/common.human as @Storage
 - import storage/file.human as @File
@@ -27,7 +29,7 @@
 - import hmr/hmr.human as @Compiler
 - import deployment/static-build.human as @Deployment
 
-# Frontend [./src/frontend/shell.tsx][17] [./src/frontend/router/router.tsx][13]
+# Frontend [./src/frontend/router/isolated.tsx][76] [./src/frontend/router/router.tsx][13]
 - src/frontend/
   - main.tsx starts self-hosted Wisp by default and supplies @Routes.SelfHostedRoutes and authenticated services to @Runtime.ApplicationShell
   - router/router.tsx implements @Navigation.Router
@@ -41,7 +43,7 @@
   - workspace.ts defines @Workspace.EditorWorkspace
   - workspace.ts implements @Workspace.RemoteWorkspace for self-hosted Wisp
   - workspace.ts implements the browser client @Workspace.FilesystemWorkspace
-  - Keep disk access behind the filesystem API. The browser retrieves snapshots and submits changes over HTTP. [./src/frontend/editor/workspace.ts][68]
+  - Keep disk access behind the filesystem API. The browser retrieves snapshots and submits changes over HTTP.
 - src/frontend/agent/
   - chat.tsx starts @Chat.AgentChat
   - session.ts manages conversations and tool calls
@@ -58,6 +60,7 @@
   - users/ manages user accounts
   - permissions/ implements @Access.WorkspacePermissions
   - backoffice/ implements @Office.Backoffice
+  - backoffice/live.ts implements @Live.LiveWorkspace
   - database/ implements @Database.Database and maintains migrations
   - site.ts and static.ts serve the assets produced by @Deployment.StaticBuild
 - src/backend/api/ handles HTTP requests for compilation and agent operations
@@ -65,7 +68,7 @@
 - src/backend/compiler/ implements compilation for @Compiler.ModuleServer
 - src/backend/storage/
   - common.ts defines @Storage.SourceProvider
-  - database.ts implements @Database.DatabaseSourceProvider
+  - database.ts implements @Reader.PageSourceReader
   - file.ts implements @File.FileSystemSourceProvider
   - snapshot.ts implements @Snapshot.SnapshotSourceProvider
 
@@ -92,7 +95,7 @@
   - emit @Build.ShellBundle as dist/core.js
   - write the library manifest to dist/libraries.json
 - scripts/build-libraries.mjs generates library mappings and editor declarations
-- Generate the editor declarations at dist/editor/library-types.json. [./scripts/build-libraries.mjs][56]
+- Generate the editor declarations at dist/editor/library-types.json.
 - scripts/build-static.ts packages @Deployment.StaticBuild in dist/static/
   - copy the shell bundle unchanged to dist/static/core.js
 
@@ -108,6 +111,6 @@
 - Shared code must never import either runtime.
 - Keep editor tool execution in the browser and AI provider calls on the server.
 - Run scripts/check-boundaries.mjs during npm run check.
-- Resolve static imports, re-exports and literal dynamic imports. Fail the check when a source file crosses a forbidden boundary. [./scripts/check-boundaries.mjs][22]
+- Resolve static imports, re-exports and literal dynamic imports. Fail the check when a source file crosses a forbidden boundary.
 - Check transitive imports and build entry points. A clean self-hosted build must succeed with the demo directory omitted.
 - Keep session and workspace selection in the entry point. Reusable editor, agent and preview services consume the supplied interfaces.
