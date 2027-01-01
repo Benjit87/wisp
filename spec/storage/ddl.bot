@@ -5,12 +5,12 @@
 - $Database describes the records Wisp keeps across restarts
 
 $Database [./src/backend/database/store.ts][12]
-- Use SQLite with foreign key enforcement enabled for the following eight tables.
+- Use SQLite with foreign key enforcement enabled for the following seven tables.
 - manage accounts through $User and $Session
 - organize access through $Workspace and $Membership
-- keep each $Page independent through $RetiredSlug, $PageRecord and $PageHistory
+- keep each $Page independent through $PageRecord and $PageHistory
 
-$User [./src/backend/database/store.ts][20]
+$User [./src/backend/database/store.ts][19]
 - CREATE TABLE IF NOT EXISTS users (
   - id TEXT PRIMARY KEY,
   - name TEXT UNIQUE NOT NULL,
@@ -22,7 +22,7 @@ $User [./src/backend/database/store.ts][20]
 - Keep one system role per account in users.role. Reject null and unknown roles.
 - Keep users.role independent of memberships.role. A change in either role leaves the other unchanged.
 
-$Session [./src/backend/database/store.ts][24]
+$Session [./src/backend/database/store.ts][23]
 - CREATE TABLE IF NOT EXISTS sessions (
   - id TEXT PRIMARY KEY,
   - user TEXT REFERENCES users,
@@ -32,7 +32,7 @@ $Session [./src/backend/database/store.ts][24]
 - Store the session token digest as the ID and the expiry as milliseconds since the Unix epoch.
 - track the signed-in $User, selected $Workspace and expiry of each @Auth.$Session
 
-$Workspace [./src/backend/database/store.ts][21]
+$Workspace [./src/backend/database/store.ts][20]
 - CREATE TABLE IF NOT EXISTS workspaces (
   - id TEXT PRIMARY KEY,
   - name TEXT NOT NULL,
@@ -43,7 +43,7 @@ $Workspace [./src/backend/database/store.ts][21]
 - identify each workspace by a stable ID and display name
 - retain the original Home source files and revision for its Home page
 
-$Membership [./src/backend/database/store.ts][22]
+$Membership [./src/backend/database/store.ts][21]
 - CREATE TABLE IF NOT EXISTS memberships (
   - user TEXT REFERENCES users,
   - workspace TEXT REFERENCES workspaces,
@@ -68,16 +68,7 @@ $Page [./src/backend/database/store.ts][13]
 - Home shares its workspace ID and uses the existing workspace sources
 - renaming preserves identity, files, records and history
 
-$RetiredSlug [./src/backend/database/store.ts][15]
-- CREATE TABLE IF NOT EXISTS retired_slugs (
-  - workspace TEXT REFERENCES workspaces,
-  - slug TEXT,
-  - PRIMARY KEY(workspace,slug)
-- );
-- Keep reservations independent of the deleted page. Check both active and retired slugs in the same transaction.
-- permanently reserve a former slug within its $Workspace after a page is renamed or deleted
-
-$PageRecord [./src/backend/database/store.ts][16]
+$PageRecord [./src/backend/database/store.ts][15]
 - CREATE TABLE IF NOT EXISTS page_records (
   - page TEXT REFERENCES pages ON DELETE CASCADE,
   - owner TEXT NOT NULL,
@@ -90,7 +81,7 @@ $PageRecord [./src/backend/database/store.ts][16]
 - keep keys unique within each page and ownership scope
 - remove the records when the page is deleted
 
-$PageHistory [./src/backend/database/store.ts][18]
+$PageHistory [./src/backend/database/store.ts][17]
 - CREATE TABLE IF NOT EXISTS page_history (
   - page TEXT REFERENCES pages ON DELETE CASCADE,
   - user TEXT REFERENCES users,

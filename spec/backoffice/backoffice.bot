@@ -15,12 +15,15 @@
 
 # Page management [./src/backend/backoffice/pages.ts][14]
 - restrict page creation, duplication, rename and deletion to @Backoffice with server-side workspace permission checks
-- creation and rename -> accept only lowercase ASCII letters and digits with optional single hyphens between groups
-  - reject invalid input without rewriting it and reject active or retired workspace slugs without overwriting pages
+- creation, duplication and rename -> accept only lowercase ASCII letters and digits with optional single hyphens between groups
+  - reject invalid input without rewriting it and reject slugs currently in use in the workspace without overwriting pages
   - Accept my-shop and shop2. Reject empty input, My-Shop, my_shop, -shop, shop- and my--shop.
-- permanently reserve the previous slug within the workspace on rename or deletion, even against reuse by the original page
-  - Commit retirement and the route change atomically. Failed or cancelled operations leave the existing slug active.
-  - Retain only the workspace slug reservation after deletion. Check it during creation, duplication and rename.
+- release the previous slug immediately after a successful rename or deletion for reuse by any page in the workspace
+  - Failed or cancelled operations leave the original mapping intact. Allow the original page to reclaim its previous slug if still available.
+  - Remove permanent reservation messaging from the Pages dialog and report conflicts only for active slugs.
+- reusing a slug never transfers the former page’s identity, files, records, Wisp history or active sessions
+  - Bind subscriptions and pending actions to the permanent page ID. Reject requests targeting a deleted ID even after another page takes its slug.
+  - Verify reuse through creation, duplication and rename. A duplicate copies only its explicitly selected source.
 - create a blank page with a completely empty canvas and Wisp overlay or duplicate any existing page including Home
   - allocate a new permanent page ID and folder with empty storage and fresh Wisp history
   - duplication -> independently copy app files, local assets and storage definitions without live records or visitor state
@@ -29,7 +32,7 @@
 - rename -> change only the slug and preserve the ID, files, storage and Wisp history
 - confirmed deletion -> revoke active access and permanently remove the page, local files, assets, storage and Wisp history without affecting other pages
 - Validate the decoded slug on the server and reject empty segments, dot paths, separators and ambiguous encodings
-- Enforce uniqueness within the workspace during concurrent creation and rename. Leave existing routes intact on failure.
+- Enforce uniqueness within the workspace during concurrent creation, duplication and rename. Leave existing routes intact on failure.
 - Copy a consistent source revision and bind all local references to the destination folder and data namespace
 - Never execute a duplicate with access to source records or carry over source credentials, pending calls or chat state
 - Confirm deletion against the displayed ID and slug. Reject stale requests and reject stale operations on deleted pages.

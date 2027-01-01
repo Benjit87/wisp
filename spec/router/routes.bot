@@ -19,8 +19,8 @@
   - /page/<slug> -> open the matching page in the authorized workspace with its page-scoped Wisp overlay
     - /page/home and / share the same Home page and identity
     - unknown slug or nested page path -> HTTP 404 without redirect
-    - retired slug after rename or deletion -> permanently return HTTP 404 without redirect in that workspace
-    - Invalidate stale route mappings and verify old bookmarks return 404 after refresh and server restart.
+    - after rename or deletion return HTTP 404 without redirect until the slug is reused, then resolve it to its current page
+    - Invalidate stale route mappings. Check that bookmarks return 404 while unassigned and open the new page after reassignment, including after a restart.
     - Resolve the slug in the signed-in workspace before loading any source. Never fall back to Home for a missing page.
     - Keep rich app views within the page route. Following an ordinary page link switches to the destination scope.
   - /editor -> Source editor

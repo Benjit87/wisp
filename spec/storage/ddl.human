@@ -7,7 +7,7 @@
 $Database
 - manage accounts through $User and $Session
 - organize access through $Workspace and $Membership
-- keep each $Page independent through $RetiredSlug, $PageRecord and $PageHistory
+- keep each $Page independent through $PageRecord and $PageHistory
 
 $User
 - users columns
@@ -55,12 +55,6 @@ $Page
 - keep independent source files and a revision for each page
 - Home shares its workspace ID and uses the existing workspace sources
 - renaming preserves identity, files, records and history
-
-$RetiredSlug
-- retired_slugs columns
-  - workspace TEXT
-  - slug TEXT
-- permanently reserve a former slug within its $Workspace after a page is renamed or deleted
 
 $PageRecord
 - page_records columns

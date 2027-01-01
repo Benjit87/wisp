@@ -12,9 +12,10 @@
 
 # Page management
 - restrict page creation, duplication, rename and deletion to @Backoffice with server-side workspace permission checks
-- creation and rename -> accept only lowercase ASCII letters and digits with optional single hyphens between groups
-  - reject invalid input without rewriting it and reject active or retired workspace slugs without overwriting pages
-- permanently reserve the previous slug within the workspace on rename or deletion, even against reuse by the original page
+- creation, duplication and rename -> accept only lowercase ASCII letters and digits with optional single hyphens between groups
+  - reject invalid input without rewriting it and reject slugs currently in use in the workspace without overwriting pages
+- release the previous slug immediately after a successful rename or deletion for reuse by any page in the workspace
+- reusing a slug never transfers the former page’s identity, files, records, Wisp history or active sessions
 - create a blank page with a completely empty canvas and Wisp overlay or duplicate any existing page including Home
   - allocate a new permanent page ID and folder with empty storage and fresh Wisp history
   - duplication -> independently copy app files, local assets and storage definitions without live records or visitor state

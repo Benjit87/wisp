@@ -128,3 +128,29 @@ test('coexisting role sources must agree before removing legacy grants', t => {
   assert.equal(migrated.prepare("SELECT 1 FROM sqlite_schema WHERE name='superusers'").get(), undefined);
   migrated.close();
 });
+
+test('initialization releases legacy slugs without changing active pages or their data', t => {
+  const { file, db } = roleFixture(t);
+  const retired = "SELECT 1 FROM sqlite_schema WHERE name='retired_slugs'";
+  assert.equal(db.prepare(retired).get(), undefined);
+  db.exec(`
+    INSERT INTO workspaces VALUES('w','demo','{}','r1');
+    INSERT INTO pages VALUES('w','p','shop','{"home/index.tsx":"original"}','r2');
+    INSERT INTO page_records VALUES('p','1','key','42');
+    INSERT INTO page_history VALUES('p','1',1,'history');
+    CREATE TABLE retired_slugs(workspace TEXT REFERENCES workspaces, slug TEXT, PRIMARY KEY(workspace,slug));
+    INSERT INTO retired_slugs VALUES('w','former');
+  `);
+  const contents = 'SELECT * FROM pages JOIN page_records ON pages.id=page_records.page ' +
+    'JOIN page_history ON pages.id=page_history.page';
+  const before = db.prepare(contents).all();
+  db.close();
+  initializeDatabase(file);
+  initializeDatabase(file);
+  const migrated = openDatabase(file);
+  assert.equal(migrated.prepare(retired).get(), undefined);
+  assert.deepEqual(migrated.prepare(contents).all(), before);
+  migrated.exec("INSERT INTO pages VALUES('w','other','former','{}','r3')");
+  assert.throws(() => migrated.exec("UPDATE pages SET slug='shop' WHERE id='other'"), /UNIQUE/);
+  migrated.close();
+});

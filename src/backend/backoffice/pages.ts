@@ -25,11 +25,7 @@ export function managePage(db: DB, workspace: string, form: URLSearchParams) {
   if (action !== 'delete') {
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug))
       return { error: 'Use lowercase letters, digits and single hyphens between words.' };
-    if (
-      pages.some((p) => p.slug === slug) ||
-      db.prepare('SELECT 1 FROM retired_slugs WHERE workspace=? AND slug=?').get(workspace, slug)
-    )
-      return { error: 'That address is in use or permanently retired.' };
+    if (pages.some((p) => p.slug === slug)) return { error: 'That address is already in use.' };
   }
   if (action === 'create' || action === 'duplicate') {
     const files =
@@ -48,7 +44,6 @@ export function managePage(db: DB, workspace: string, form: URLSearchParams) {
     return { location: '/page/' + slug };
   }
   if (!source || (action !== 'rename' && action !== 'delete')) return { error: 'Unknown action.' };
-  db.prepare('INSERT INTO retired_slugs VALUES(?,?)').run(workspace, source.slug);
   if (action === 'rename') db.prepare('UPDATE pages SET slug=? WHERE id=?').run(slug, source.id);
   else db.prepare('DELETE FROM pages WHERE id=?').run(source.id);
   return { location: '/backoffice/pages', deleted: action === 'delete' ? source.id : undefined };

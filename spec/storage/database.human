@@ -15,4 +15,5 @@
 - migrate existing accounts in one transaction when upgrading from the legacy superusers table
   - set users.role to superuser for accounts with a legacy grant and user for all other accounts
   - verify the migrated roles before removing the legacy table and roll back the entire migration on failure
+- remove the legacy retired_slugs table if present during initialization and release all former reservations
 - preserve all other tables and data and keep existing roles unchanged on subsequent runs

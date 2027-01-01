@@ -12,7 +12,6 @@ const systemRole = "role TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('user','sup
 const tables = {
   pages: `workspace TEXT NOT NULL REFERENCES workspaces, id TEXT PRIMARY KEY, slug TEXT NOT NULL,
     files TEXT, revision TEXT, UNIQUE(workspace,slug)`,
-  retired_slugs: `workspace TEXT REFERENCES workspaces, slug TEXT, PRIMARY KEY(workspace,slug)`,
   page_records: `page TEXT REFERENCES pages ON DELETE CASCADE, owner TEXT NOT NULL, key TEXT NOT NULL,
     value TEXT NOT NULL, PRIMARY KEY(page,owner,key)`,
   page_history: `page TEXT REFERENCES pages ON DELETE CASCADE, user TEXT REFERENCES users,
@@ -42,6 +41,7 @@ export function initializeDatabase(file = databaseFile()) {
         db.exec(`CREATE TABLE IF NOT EXISTS ${name}(${columns})`);
       }
       migrateSystemRoles(db);
+      db.exec('DROP TABLE IF EXISTS retired_slugs');
       db.exec("INSERT OR IGNORE INTO pages(workspace,id,slug) SELECT id,id,'home' FROM workspaces");
     });
   } finally {

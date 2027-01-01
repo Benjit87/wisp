@@ -17,7 +17,7 @@
   - /page/<slug> -> open the matching page in the authorized workspace with its page-scoped Wisp overlay
     - /page/home and / share the same Home page and identity
     - unknown slug or nested page path -> HTTP 404 without redirect
-    - retired slug after rename or deletion -> permanently return HTTP 404 without redirect in that workspace
+    - after rename or deletion return HTTP 404 without redirect until the slug is reused, then resolve it to its current page
   - /editor -> Source editor
   - /chat -> Agent chat
   - any other path -> Page not found

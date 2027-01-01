@@ -128,7 +128,7 @@ export function pagesPanel(
       input.name=deleting?'confirm':'slug';
       if(!restore) {input.value=action==='rename'?slug:'';modal.querySelector('[role=alert]').textContent=''}
       modal.querySelector('h2').textContent=label+' '+(slug||'page');
-      modal.querySelector('#hint').textContent=deleting?'Permanently erase this page, files, data and Wisp history. Type '+slug+' to confirm.':'Use lowercase letters, digits and single hyphens. Old addresses cannot be reused.';
+      modal.querySelector('#hint').textContent=deleting?'Permanently erase this page, files, data and Wisp history. Type '+slug+' to confirm.':'Use lowercase letters, digits and single hyphens.';
       const submit=modal.querySelector('[type=submit]');
       submit.textContent=label;submit.dataset.delete=String(deleting);
       modal.showModal();
