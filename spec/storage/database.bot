@@ -1,4 +1,5 @@
 # Persistent storage
+- import storage/ddl.human as @Entities
 - import storage/common.human as @Storage
 - import storage/shared-contracts.human as @Contracts
 @DatabaseSourceProvider [./src/backend/storage/database.ts][4]
@@ -6,8 +7,8 @@
 - read a consistent revision during compilation and scope change notifications to the workspace
 - Keep every read in one compilation on the same revision even if a newer batch commits during the build.
 - Unsubscribing stops delivery of future changes.
-@Database [./src/backend/database/store.ts][38] [./src/backend/database/store.ts][84]
-- open the existing database at application startup without creating tables
+@Database [./src/backend/database/store.ts][50] [./src/backend/database/store.ts][109]
+- open the existing SQLite database at application startup and verify that every table in @Entities.$Database exists without creating tables
 - missing database or required tables -> abort startup and prompt to run npm run db:init
 - Check for all required tables before serving requests. A failed startup must leave a missing database absent and an incomplete schema unchanged.
 - persist users, workspaces, memberships and workspace sources across restarts
@@ -17,13 +18,14 @@
 - Compare the expected revision inside the storage transaction. If two conflicting batches target one revision, only one can commit.
 - Return the committed revision and changed paths. A failed batch produces neither a partial write nor a change notification.
 - Test reopening the database after restart and reading the same paths under different workspace IDs.
-@DatabaseInitialization [./src/backend/database/store.ts][25]
+@DatabaseInitialization [./src/backend/database/store.ts][36]
 - provide a standalone npm run db:init command that runs independently of the application server
 - use the same database configuration as @Database
-- create the database and any required tables that are missing
+- create the SQLite database and any missing tables in @Entities.$Database
+- In the same transaction register Home for existing workspaces using their workspace IDs. Leave existing page rows and workspace sources intact.
 - preserve existing tables and data on every run
 - Use the same list of required tables for initialization and startup checks.
 - Verify that initialization works with the server stopped on a fresh database and on a partially initialized database. Run it again with existing records and confirm the schema and records remain unchanged.
 
 # Assumptions
-- Database engine, schema migration tooling and retention policy remain open.
+- The migration process for changing existing table definitions remains open. Initialization only creates missing tables and registers Home.
