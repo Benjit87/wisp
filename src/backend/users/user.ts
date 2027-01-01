@@ -16,7 +16,7 @@ export function empty(db: DB) {
 }
 
 export function isSuperuser(db: DB, user: string) {
-  return !!db.prepare('SELECT 1 FROM superusers WHERE user=?').get(user);
+  return !!db.prepare("SELECT 1 FROM users WHERE id=? AND role='superuser'").get(user);
 }
 
 // Hash before acquiring the write lock. Recheck authorization inside the transaction.
@@ -26,8 +26,8 @@ export async function addUser(db: DB, name: string, password: string, allowed = 
     if (!allowed()) throw new Error('Registration unavailable');
     const first = empty(db);
     const id = randomUUID();
-    db.prepare('INSERT INTO users VALUES(?,?,?)').run(id, name, hash);
-    if (first) db.prepare('INSERT INTO superusers VALUES(?)').run(id);
+    db.prepare('INSERT INTO users(id,name,password,role) VALUES(?,?,?,?)')
+      .run(id, name, hash, first ? 'superuser' : 'user');
     return id;
   });
 }
@@ -38,7 +38,7 @@ export async function recover(db: DB, name: string, password?: string) {
     const row = db.prepare('SELECT id FROM users WHERE name=?').get(name);
     if (!row) throw new Error('Unknown account');
     if (hash) db.prepare('UPDATE users SET password=? WHERE id=?').run(hash, row.id);
-    else db.prepare('INSERT OR IGNORE INTO superusers VALUES(?)').run(row.id);
+    else db.prepare("UPDATE users SET role='superuser' WHERE id=?").run(row.id);
     db.prepare('DELETE FROM sessions WHERE user=?').run(row.id);
   });
 }

@@ -5,7 +5,7 @@
 - $Database describes the records Wisp keeps across restarts
 
 $Database
-- manage accounts through $User, $Superuser and $Session
+- manage accounts through $User and $Session
 - organize access through $Workspace and $Membership
 - keep each $Page independent through $RetiredSlug, $PageRecord and $PageHistory
 
@@ -14,13 +14,10 @@ $User
   - id TEXT
   - name TEXT
   - password TEXT
+  - role TEXT
 - store a stable ID, unique username and password hash for each @Accounts.$User
-
-$Superuser
-- superusers columns
-  - user TEXT
-- grant system administration to a $User independently of workspace permissions
-- remove the grant when the account is deleted
+- require exactly one system role per account, either user or superuser, with user as the default
+- keep users.role independent of memberships.role
 
 $Session
 - sessions columns

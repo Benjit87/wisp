@@ -7,6 +7,8 @@ import {
   type SourceSnapshot,
 } from '../../shared/source-operations';
 
+const systemRole = "role TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('user','superuser'))";
+
 const tables = {
   pages: `workspace TEXT NOT NULL REFERENCES workspaces, id TEXT PRIMARY KEY, slug TEXT NOT NULL,
     files TEXT, revision TEXT, UNIQUE(workspace,slug)`,
@@ -15,8 +17,7 @@ const tables = {
     value TEXT NOT NULL, PRIMARY KEY(page,owner,key)`,
   page_history: `page TEXT REFERENCES pages ON DELETE CASCADE, user TEXT REFERENCES users,
     version INTEGER NOT NULL, value TEXT NOT NULL, PRIMARY KEY(page,user)`,
-  users: `id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, password TEXT NOT NULL`,
-  superusers: `user TEXT PRIMARY KEY REFERENCES users ON DELETE CASCADE`,
+  users: `id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, password TEXT NOT NULL, ${systemRole}`,
   workspaces: `id TEXT PRIMARY KEY, name TEXT NOT NULL, files TEXT NOT NULL, revision TEXT NOT NULL`,
   memberships: `user TEXT REFERENCES users, workspace TEXT REFERENCES workspaces,
       role TEXT CHECK(role IN ('owner','read','write')), PRIMARY KEY(user,workspace)`,
@@ -40,6 +41,7 @@ export function initializeDatabase(file = databaseFile()) {
       for (const [name, columns] of Object.entries(tables)) {
         db.exec(`CREATE TABLE IF NOT EXISTS ${name}(${columns})`);
       }
+      migrateSystemRoles(db);
       db.exec("INSERT OR IGNORE INTO pages(workspace,id,slug) SELECT id,id,'home' FROM workspaces");
     });
   } finally {
@@ -61,6 +63,7 @@ export function openDatabase(file = databaseFile()) {
     if (missing.length) {
       throw new Error(`Missing tables in ${file}: ${missing.join(', ')}. Run npm run db:init.`);
     }
+    if (!hasSystemRole(db)) throw new Error(`Missing users.role in ${file}. Run npm run db:init.`);
     return db;
   } catch (error) {
     db.close();
@@ -120,4 +123,36 @@ export function commitBatch(db: DB, workspace: string, expected: string, changes
     workspace,
   );
   return { ...result, sourceRevision };
+}
+
+function hasSystemRole(db: DB) {
+  return !!db.prepare("SELECT 1 FROM pragma_table_info('users') WHERE name='role'").get();
+}
+
+// Called inside the initialization transaction, including the schema changes.
+function migrateSystemRoles(db: DB) {
+  const legacy = db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='superusers'").get();
+  const hadRole = hasSystemRole(db);
+  if (hadRole && !legacy) return;
+
+  const count = db.prepare('SELECT COUNT(*) AS total FROM users');
+  const before = count.get()!.total;
+  if (!hadRole) {
+    db.exec(`ALTER TABLE users ADD COLUMN ${systemRole}`);
+    if (legacy) db.exec("UPDATE users SET role='superuser' WHERE id IN (SELECT user FROM superusers)");
+  }
+  if (count.get()!.total !== before) throw new Error('Account count changed during role migration');
+  if (!legacy) return;
+
+  // A partially migrated database must agree in both directions before dropping grants.
+  const mismatch = db.prepare(`
+    SELECT 1 FROM users u
+    WHERE u.role IS NOT CASE WHEN EXISTS (SELECT 1 FROM superusers s WHERE s.user=u.id)
+      THEN 'superuser' ELSE 'user' END
+    UNION ALL
+    SELECT 1 FROM superusers s WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.id=s.user)
+    LIMIT 1
+  `).get();
+  if (mismatch) throw new Error('Role migration conflict between users.role and legacy superusers');
+  db.exec('DROP TABLE superusers');
 }

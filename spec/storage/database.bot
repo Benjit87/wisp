@@ -1,10 +1,10 @@
 # Persistent storage
 - import storage/ddl.human as @Entities
 - import storage/shared-contracts.human as @Contracts
-@Database [./src/backend/database/store.ts][50] [./src/backend/database/store.ts][109]
+@Database [./src/backend/database/store.ts][52] [./src/backend/database/store.ts][112]
 - open the existing SQLite database at application startup and verify that every table in @Entities.$Database exists without creating tables
-- missing database or required tables -> abort startup and prompt to run npm run db:init
-- Check for all required tables before serving requests. A failed startup must leave a missing database absent and an incomplete schema unchanged.
+- missing database, required tables or users.role -> abort startup and prompt to run npm run db:init
+- Check the eight required tables and inspect the users columns before serving requests. The legacy superusers table is no longer required. A failed startup must leave a missing database absent and an incomplete schema unchanged.
 - persist users, workspaces, memberships and workspace sources across restarts
 - commit each ordered batch of @Contracts.$FileOperation values and its new revision atomically
 - reject stale revisions or invalid operations without changing saved data
@@ -12,14 +12,21 @@
 - Compare the expected revision inside the storage transaction. If two conflicting batches target one revision, only one can commit.
 - Return the committed revision and changed paths. A failed batch produces neither a partial write nor a change notification.
 - Test reopening the database after restart and reading the same paths under different workspace IDs.
-@DatabaseInitialization [./src/backend/database/store.ts][36]
+@DatabaseInitialization [./src/backend/database/store.ts][37] [./src/backend/database/store.ts][133]
 - provide a standalone npm run db:init command that runs independently of the application server
 - use the same database configuration as @Database
 - create the SQLite database and any missing tables in @Entities.$Database
 - In the same transaction register Home for existing workspaces using their workspace IDs. Leave existing page rows and workspace sources intact.
-- preserve existing tables and data on every run
+- Migrate legacy accounts in the initialization transaction before committing any schema changes.
+  - Inspect the existing schema. If users.role is missing, add it with the same default and constraints as the users definition in @Entities.$Database.
+  - When migrating from superusers, assign superuser to every account with a matching grant and user to all remaining accounts. Preserve account IDs, password hashes, memberships, sessions and page data.
+  - Compare the full set of superuser account IDs against the legacy grants in both directions. Check that account counts are unchanged and every remaining account has role user.
+  - Remove the legacy table only after successful verification. Roll back the entire transaction on any failure, including unmatched grants.
+- Preserve all other tables and data. Repeated initialization must leave migrated roles and later CLI promotions unchanged.
+- Test fresh creation, multiple legacy grants, zero grants, a failed migration and a second initialization after promotion.
 - Use the same list of required tables for initialization and startup checks.
 - Verify that initialization works with the server stopped on a fresh database and on a partially initialized database. Run it again with existing records and confirm the schema and records remain unchanged.
 
 # Assumptions
-- The migration process for changing existing table definitions remains open. Initialization only creates missing tables and registers Home.
+- If a legacy database lacks both users.role and the superusers table, default existing accounts to user and rely on CLI recovery.
+- If both role sources exist and disagree, abort initialization without changing either source and report the conflict.

@@ -2,7 +2,7 @@
 - import auth/auth.human as @Auth
 - import users/permissions.human as @Access
 - import storage/database.human as @Storage
-@Backoffice [./src/backend/backoffice/hosted.ts][31] [./src/backend/database/store.ts][84]
+@Backoffice [./src/backend/backoffice/hosted.ts][31] [./src/backend/database/store.ts][87]
 - resolve the signed-in user through @Auth.Authentication
 - create a private personal workspace from the starter Home on first use
 - allow users to create additional workspaces and select from those they can access

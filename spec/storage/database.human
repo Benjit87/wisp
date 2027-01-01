@@ -3,7 +3,7 @@
 - import storage/shared-contracts.human as @Contracts
 @Database
 - open the existing SQLite database at application startup and check that all tables required by @Entities.$Database exist without creating tables
-- missing database or required tables -> abort startup and prompt to run npm run db:init
+- missing database, required tables or users.role -> abort startup and prompt to run npm run db:init
 - persist users, workspaces, memberships and workspace sources across restarts
 - commit each ordered batch of @Contracts.$FileOperation values and its new revision atomically
 - reject stale revisions or invalid operations without changing saved data
@@ -12,4 +12,7 @@
 - provide a standalone npm run db:init command that runs independently of the application server
 - use the same database configuration as @Database
 - create the SQLite database and any missing tables required by @Entities.$Database
-- preserve existing tables and data on every run
+- migrate existing accounts in one transaction when upgrading from the legacy superusers table
+  - set users.role to superuser for accounts with a legacy grant and user for all other accounts
+  - verify the migrated roles before removing the legacy table and roll back the entire migration on failure
+- preserve all other tables and data and keep existing roles unchanged on subsequent runs
