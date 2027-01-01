@@ -1,6 +1,6 @@
 import { parseSync, type types as t } from '@babel/core';
 import { defaults, pageTheme, workspaceTheme, type Layers, type PageTheme } from '../../shared/design';
-import type { SourceProvider } from '../storage/common';
+import type { ISourceProvider } from '../storage/common';
 
 const schema = defaults(false);
 
@@ -103,7 +103,7 @@ export function parseTheme(source: string): PageTheme {
   return result as PageTheme;
 }
 
-export async function readThemes(provider: SourceProvider, page: string): Promise<Layers> {
+export async function readThemes(provider: ISourceProvider, page: string): Promise<Layers> {
   const layers: Layers = {};
   for (const [key, file] of [
     ['workspace', workspaceTheme],

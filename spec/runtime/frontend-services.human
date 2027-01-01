@@ -1,0 +1,28 @@
+# Browser runtime services
+- import editor/frontend-workspace.human as @Workspace
+- import router/routes.human as @Routes
+- supply the application shell with one implementation of @IRuntimeServices
+- use @SelfHostedServices for the default browser entry point
+
+@IRuntimeServices
+- export the TypeScript interface IRuntimeServices for the shell, editor and agent tools
+- expose the route table for the active runtime
+- %workspace
+  - return an @Workspace.IEditorWorkspace with callbacks for status and source changes
+- %editor
+  - optionally attach runtime-specific editor controls using the active workspace and a refresh callback
+- %diagnostics
+  - return compilation status and diagnostics for the active source revision
+- %load
+  - load the requested page and return its module URL, compilation error or availability status
+- %prepare
+  - optionally prepare the runtime before applying a compiled module update
+- %subscribe
+  - deliver page updates, registry changes and errors through callbacks
+  - return a function that stops delivery and releases the subscription
+
+@SelfHostedServices
+- implement @IRuntimeServices with @Routes.SelfHostedRoutes
+- authenticated workspace -> use @Workspace.RemoteWorkspace and keep requests and event subscriptions scoped to the active workspace and page
+- explicit filesystem development -> use @Workspace.FilesystemWorkspace and receive updates over the development WebSocket
+- load compiled pages and diagnostics through the corresponding backend APIs

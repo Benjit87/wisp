@@ -7,7 +7,7 @@
 - import storage/common.human as @Storage
 - use @FileSystemSourceProvider for disk access in filesystem mode
 @FileSystemSourceProvider
-- implement @Storage.SourceProvider on the Node backend using the workspace source root
+- implement @Storage.ISourceProvider on the Node backend using the workspace source root
 - read files from disk and use chokidar to report creation, update and deletion until unsubscribed
 - keep write operations outside the compiler read interface
 - validate paths on the server and allow only paths inside home/ or the exact workspace file design/theme.ts after resolving the path

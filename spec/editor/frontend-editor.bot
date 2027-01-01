@@ -6,7 +6,7 @@
 # Browser source editor [./src/frontend/editor/editor.ts][74]
 - import hmr/frontend-hmr.human as @HMR
 - import editor/frontend-workspace.human as @Workspace
-- use @Editor to edit page source files in @Workspace.EditorWorkspace and preview changes through @HMR.HotReload
+- use @Editor to edit page source files in @Workspace.IEditorWorkspace and preview changes through @HMR.HotReload
 @Editor [./src/frontend/editor/editor.ts][74]
 - use Monaco Editor for TypeScript, JSX, JavaScript and CSS source editing
 - use the workspace supplied by the application
@@ -26,7 +26,7 @@
 - provide a link to / to open the workspace Home page
 @EditorAPI [./src/frontend/editor/editor-api.ts][43]
 - shared asynchronous source editing interface for the editor UI, application code and AI agents
-- use the active @Workspace.EditorWorkspace as the source of truth
+- use the active @Workspace.IEditorWorkspace as the source of truth
 - restrict paths to the active page folder and authorized design/theme.ts access with read-only shared resources for the self-hosted overlay and protect the active page entry from deletion or renaming
 - Apply the same scope to direct calls, browser tools, diagnostics and batch operations. Check both sides of a rename.
 - Reject page lifecycle changes through file operations, including attempts to replace an entry by renaming a dependency.

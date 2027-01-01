@@ -1,6 +1,6 @@
 import { readThemes } from './theme';
 import { pageTheme } from '../../shared/design';
-import type { SourceProvider } from '../storage/common';
+import type { ISourceProvider } from '../storage/common';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { transformScript } from './transform';
@@ -41,7 +41,7 @@ function diagnostic(file: string, cause: unknown) {
   return new Error(`${file}${location}: ${error.message ?? String(cause)}`);
 }
 
-async function resolveLocal(provider: SourceProvider, owner: string, importer: string, specifier: string) {
+async function resolveLocal(provider: ISourceProvider, owner: string, importer: string, specifier: string) {
   const candidate = path.posix.normalize(path.posix.join(path.posix.dirname(importer), specifier));
   if (!candidate.startsWith(owner + '/')) throw new Error('Page imports must remain inside their owning page');
   for (const file of [candidate, ...extensions.map(ext => candidate + ext), ...extensions.map(ext => path.posix.join(candidate, 'index' + ext))]) {
@@ -55,7 +55,7 @@ async function resolveLocal(provider: SourceProvider, owner: string, importer: s
 
 export class ModuleCompiler {
   constructor(
-    private readonly provider: SourceProvider,
+    private readonly provider: ISourceProvider,
     private readonly prefix = '/__modules/',
     private readonly identity = '',
     private readonly contentVersion?: string,

@@ -3,14 +3,14 @@
 - import sandbox/indexeddb.human as @DB
 - import hmr/frontend-hmr.human as @Reload
 @SandboxWorkspace [./src/sandbox/workspace.ts][15]
-- implement @Editor.EditorWorkspace using @DB.IndexedDBStorage without modifying the server checkout
+- implement @Editor.IEditorWorkspace using @DB.IndexedDBStorage without modifying the server checkout
 - initialize the workspace from saved sources and discover available pages from local entries
 - refresh the file view and page registry on local or cross-tab source changes
 - changed page or missing compatible compiled revision -> submit the complete page snapshot to the stateless compilation API
 - user selects Retry -> retry compilation once for affected pages using the latest saved sources
 - successful compilation -> trigger local hot reload after the current revision is persisted
 - page deletion -> remove its route and request removal of cached revisions
-- Wait for pending writes before reloading changed sources and notifying editor models. [./src/sandbox/workspace.ts][30]
+- Wait for pending writes before reloading changed sources and notifying editor models.
 - %resetHome [./src/sandbox/workspace.ts][63]
   - after confirmation request a Home reset from storage and refresh the workspace on success
 - %editor [./src/sandbox/services.ts][66]
@@ -24,5 +24,5 @@
   - reuse compatible compiled revisions from browser storage
   - serve compiled modules from IndexedDB through browser-local versioned module URLs using a Service Worker
   - trigger hot reload from successful local compiled module revisions
-  - Match the active shell version and current source revision before using a stored entry URL. [./src/sandbox/local-compiler.ts][57]
+  - Match the active shell version and current source revision before using a stored entry URL.
   - Ignore a response for a page reset or removed during compilation. Discard results for superseded source revisions. Restoring connectivity alone must not resubmit failed requests.

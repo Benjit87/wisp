@@ -6,11 +6,11 @@
 # Editor workspace
 - import editor/workspace.human as @Live
 - import storage/shared-contracts.human as @Contracts
-- expose one active @EditorWorkspace to the editor and programmatic callers
+- expose one active @IEditorWorkspace to the editor and programmatic callers
 - self-hosted startup -> use @RemoteWorkspace
 - explicit local checkout development only -> use @FilesystemWorkspace
-@EditorWorkspace
-- export the TypeScript interface EditorWorkspace for all workspace implementations
+@IEditorWorkspace
+- export the TypeScript interface IEditorWorkspace for all workspace implementations
 - listFiles and readFile use the current in-memory view synchronously after initialization
 - asynchronous mutations resolve after persistence and reject on failure
 - keep the interface and file operation rules independent of browser and server APIs
@@ -52,14 +52,19 @@
 - saved changes -> notify subscribers and request compilation of affected sources
 - compilation failure -> preserve saved edits and the last working preview and report diagnostics
 - successful compilation -> update the preview
+@BaseServerWorkspace
+- implement @IEditorWorkspace as the abstract base for server-backed workspaces
+- load the initial source view before subscribing to changes
+- serialize saves and refreshes, track the saved revision and preserve unresolved conflicts
+- let each concrete workspace select its API endpoints and change subscription
 @RemoteWorkspace
-- implement @EditorWorkspace through the authenticated workspace API
+- extend @BaseServerWorkspace through the authenticated workspace API
 - load the active page in the selected workspace and subscribe to saved revision notifications from @Live.LiveWorkspace through the authenticated workspace API
 - after a successful save, @Live.LiveWorkspace coordinates recompilation and publishes updates for that page
 - submit each batch with its expected revision and refresh on conflicts without discarding unsaved edits
 - on page switch, workspace switch or logout unsubscribe and discard stale responses and cached views
 @FilesystemWorkspace
-- implement @EditorWorkspace through the Node backend with edits limited to home/ and design/theme.ts
+- extend @BaseServerWorkspace through the Node backend with edits limited to home/ and design/theme.ts
 - request disk reads through the filesystem API and listen for external change notifications
 - fetch the current workspace from /__filesystem-files and submit ordered changes with the expected snapshot to /__filesystem-batch
 - conflict -> report affected paths and block further saves to those files until resolved

@@ -10,7 +10,7 @@
 - use @ModuleServer to compile pages against the shared core.js module defined by @Build.ShellBundle
 @ModuleServer
 - static Home build -> compile the build template through @Snapshot.SnapshotSourceProvider regardless of runtime storage mode
-- use @Storage.SourceProvider for source reads, directory listings and existence checks during import resolution
+- use @Storage.ISourceProvider for source reads, directory listings and existence checks during import resolution
 - resolve shared imports through the exports of core.js without bundling another copy into a page
 - use the same compilation and hot reload pipeline for all source providers
 - share the prebuilt shell across workspaces

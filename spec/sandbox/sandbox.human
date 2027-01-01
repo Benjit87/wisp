@@ -1,11 +1,12 @@
 # Public demo
+- import sandbox/services.human as @Services
 - import runtime/frontend-runtime.human as @Runtime
 - import editor/frontend-editor.human as @Editor
 - import agent/frontend-agent.human as @Chat
 - import sandbox/workspace.human as @Workspace
 - import sandbox/routes.human as @Routes
 @Sandbox
-- start @Runtime.ApplicationShell from src/sandbox/main.tsx with an anonymous session and @Workspace.SandboxWorkspace
+- start @Runtime.ApplicationShell from src/sandbox/main.tsx with an anonymous session and @Services.SandboxServices supplying @Workspace.SandboxWorkspace
 - src/sandbox/routes.ts defines the demo route table
 - supply @Routes.SandboxRoutes to the shell and reuse @Editor.Editor and the shared preview
 - always register @Chat.AgentChat and mount its overlay on Home without requiring login or a connected provider

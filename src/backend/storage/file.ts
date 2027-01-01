@@ -4,13 +4,13 @@ import path from 'node:path';
 import chokidar from 'chokidar';
 import { applySourceOperations, workingSources, EditorOperationError, type FileOperation, type SourceChange, type SourceSnapshot } from '../../shared/source-operations';
 import { assertHomeFile } from '../../shared/pages/page';
-import { normalizeSourcePath, type SourceProvider } from './common';
+import { normalizeSourcePath, type ISourceProvider } from './common';
 
 function conflict(file: string) {
   return new EditorOperationError('CONFLICT', 'Source changed on disk: ' + file, file);
 }
 
-export class FileSystemSourceProvider implements SourceProvider {
+export class FileSystemSourceProvider implements ISourceProvider {
   constructor(private readonly root = path.resolve('src/pages')) {}
   private async resolve(file: string) {
     const resolved = await realpath(path.join(this.root, normalizeSourcePath(file)));

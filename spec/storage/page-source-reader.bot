@@ -1,8 +1,10 @@
 # Read page source files for compilation
+- import storage/snapshot.human as @Snapshot
 - import storage/common.human as @Storage
 - use @PageSourceReader for saved pages in self-hosted workspaces
 @PageSourceReader [./src/backend/storage/database.ts][4]
-- implement @Storage.SourceProvider for one authorized page in the selected workspace
+- extend @Snapshot.SnapshotSourceProvider for immutable source reads
+- implement @Storage.ISourceProvider for one authorized page in the selected workspace
 - load the saved source files and revision for the permanent page ID
 - keep every read within one compilation on the same snapshot even if a newer revision is saved
 - expose only page-local files and the permitted shared workspace theme

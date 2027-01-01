@@ -1,0 +1,18 @@
+# Sandbox runtime services
+- import runtime/frontend-services.human as @Services
+- import sandbox/routes.human as @Routes
+- import sandbox/workspace.human as @Workspace
+- use @SandboxServices for the anonymous browser entry point
+
+@SandboxServices [./src/sandbox/services.ts][9]
+- implement @Services.IRuntimeServices with @Routes.SandboxRoutes and @Workspace.SandboxWorkspace
+- attach Reset Home to the sandbox editor and refresh its view after a successful reset
+- prepare the module worker and load compiled pages from browser storage
+- report diagnostics for the active source revision and core version
+- refresh the page registry on local source changes and ignore stale module updates
+- unsubscribe from local events when the consumer disconnects
+- keep anonymous sessions independent of authenticated workspace APIs
+- On a confirmed reset refresh the editor after restoring Home. Keep existing edits when the user cancels.
+- Compare the current source revision with the stored compilation status for the loaded core. If no matching status exists, report success only for a matching compiled revision and pending otherwise.
+- On subscription load the initial registry and ignore superseded asynchronous reads. Apply an update only while the page entry exists and its core and source revisions match.
+- Verify that switching to the sandbox build supplies the sandbox route table and local workspace without importing authenticated backend code.

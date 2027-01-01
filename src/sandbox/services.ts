@@ -3,10 +3,10 @@ import { ensureModuleWorker, loadLocalPage } from './local-compiler';
 
 import { SandboxWorkspace } from './workspace';
 import { sandboxRoutes } from './routes';
-import type { Services } from '../frontend/service-types';
+import type { IRuntimeServices } from '../frontend/service-types';
 import { readCompilationStatus, readRevision } from './local-storage';
 
-export const services: Services = {
+const SandboxServices: IRuntimeServices = {
   routes: sandboxRoutes,
   workspace: (status, change) => new SandboxWorkspace(status, undefined, change),
   editor(workspace, refresh) {
@@ -99,3 +99,5 @@ function addResetHome(browser: SandboxWorkspace, refresh: () => void) {
     }
   };
 }
+
+export { SandboxServices as services };

@@ -4,6 +4,8 @@
 - Define which parts of the application may import each other.
 
 # Imports
+- import runtime/frontend-services.human as @Services
+- import sandbox/services.human as @DemoServices
 - import runtime/frontend-runtime.human as @Runtime
 - import runtime/shared-build.human as @Build
 - import runtime/shared-library.human as @Library
@@ -29,9 +31,19 @@
 - import hmr/hmr.human as @Compiler
 - import deployment/static-build.human as @Deployment
 
+# Service naming
+- prefix service interfaces with I and abstract service classes with Base
+- use descriptive names without a type prefix for concrete services
+- use the same service names in OnlyHuman and TypeScript and state which interface a service implements or which base class it extends
+- Keep import aliases stable when renaming a service. Resolve qualified references to the exported interface or concrete implementation.
+- Use ISourceProvider for compiler reads, IEditorWorkspace for editing and IRuntimeServices for runtime selection.
+- Verify that switching between the default and sandbox builds requires no changes in shared consumers.
+
 # Frontend [./src/frontend/router/isolated.tsx][76] [./src/frontend/router/router.tsx][13]
 - src/frontend/
-  - main.tsx starts self-hosted Wisp by default and supplies @Routes.SelfHostedRoutes and authenticated services to @Runtime.ApplicationShell
+  - main.tsx starts self-hosted Wisp by default and supplies @Routes.SelfHostedRoutes and @Services.SelfHostedServices to @Runtime.ApplicationShell
+  - service-types.ts defines @Services.IRuntimeServices
+  - services.ts implements @Services.SelfHostedServices
   - router/router.tsx implements @Navigation.Router
   - router/routes.ts defines @Routes.SelfHostedRoutes
   - auth/ handles login and logout
@@ -40,7 +52,7 @@
   - editor.ts starts @Editor.Editor
   - editor-api.ts exposes @Editor.EditorAPI
   - editor-tools.ts dispatches tool calls in the browser
-  - workspace.ts defines @Workspace.EditorWorkspace
+  - workspace.ts defines @Workspace.IEditorWorkspace and @Workspace.BaseServerWorkspace
   - workspace.ts implements @Workspace.RemoteWorkspace for self-hosted Wisp
   - workspace.ts implements the browser client @Workspace.FilesystemWorkspace
   - Keep disk access behind the filesystem API. The browser retrieves snapshots and submits changes over HTTP.
@@ -67,7 +79,7 @@
 - src/backend/agent/ runs @Agent.Agent and connects to AI providers
 - src/backend/compiler/ implements compilation for @Compiler.ModuleServer
 - src/backend/storage/
-  - common.ts defines @Storage.SourceProvider
+  - common.ts defines @Storage.ISourceProvider
   - database.ts implements @Reader.PageSourceReader
   - file.ts implements @File.FileSystemSourceProvider
   - snapshot.ts implements @Snapshot.SnapshotSourceProvider
@@ -100,6 +112,7 @@
   - copy the shell bundle unchanged to dist/static/core.js
 
 # Sandbox
+- src/sandbox/services.ts implements @DemoServices.SandboxServices
 - isolate demo entry points and adapters in src/sandbox/ and their specifications in spec/sandbox/
 - allow sandbox to reuse frontend and shared services without importing backend code into browser bundles
 - frontend, backend and shared code must never import sandbox

@@ -3,6 +3,7 @@
 - Share React and shell APIs across page updates.
 
 # Application shell
+- import runtime/frontend-services.human as @Services
 - import design/frontend-wisp.human as @Design
 - import agent/frontend-agent.human as @Chat
 - import runtime/frontend-menu.human as @Menu
@@ -10,7 +11,7 @@
 @ApplicationShell
 - style shell controls with @Design.WispDesign independently of editable page content
 - core.js contains the browser entry point for the application shell
-- accept the session, workspace, route table, module loader and registered features from the entry point
+- accept the session and registered features from the entry point and use @Services.IRuntimeServices for routes, workspace access, module loading, diagnostics and subscriptions
 - self-hosted startup -> require login before opening a workspace
 - mount the application router and register WebMCP when the shell starts
 - expose Home and the editor through the application shell

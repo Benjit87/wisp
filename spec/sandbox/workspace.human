@@ -3,7 +3,7 @@
 - import sandbox/indexeddb.human as @DB
 - import hmr/frontend-hmr.human as @Reload
 @SandboxWorkspace
-- implement @Editor.EditorWorkspace using @DB.IndexedDBStorage without modifying the server checkout
+- implement @Editor.IEditorWorkspace using @DB.IndexedDBStorage without modifying the server checkout
 - initialize the workspace from saved sources and discover available pages from local entries
 - refresh the file view and page registry on local or cross-tab source changes
 - changed page or missing compatible compiled revision -> submit the complete page snapshot to the stateless compilation API
