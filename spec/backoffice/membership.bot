@@ -1,6 +1,6 @@
 # Workspace access
 - import users/user.human as @Users
-$Membership [./src/backend/database/store.ts][21]
+$Membership [./src/backend/database/store.ts][19]
 - associate one @Users.$User with one workspace and its granted permissions
 - grant the creator ownership at creation
 - only the owner can grant or revoke access for other users

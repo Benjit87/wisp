@@ -1,13 +1,13 @@
-#Background [./src/frontend/editor/editor.ts][74]
+#Background [./src/frontend/editor/editor.ts][66]
 - Edit and preview Home in the browser.
 - Show compilation errors alongside the source.
 - Share editing tools with applications and agents.
 
-# Browser source editor [./src/frontend/editor/editor.ts][74]
+# Browser source editor [./src/frontend/editor/editor.ts][66]
 - import hmr/frontend-hmr.human as @HMR
 - import editor/frontend-workspace.human as @Workspace
 - use @Editor to edit page source files in @Workspace.IEditorWorkspace and preview changes through @HMR.HotReload
-@Editor [./src/frontend/editor/editor.ts][74]
+@Editor [./src/frontend/editor/editor.ts][66]
 - use Monaco Editor for TypeScript, JSX, JavaScript and CSS source editing
 - use the workspace supplied by the application
 - use @EditorAPI for source file operations and compilation diagnostics

@@ -12,9 +12,7 @@ const systemRole = "role TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('user','sup
 const tables = {
   pages: `workspace TEXT NOT NULL REFERENCES workspaces, id TEXT PRIMARY KEY, slug TEXT NOT NULL,
     files TEXT, revision TEXT, UNIQUE(workspace,slug)`,
-  page_records: `page TEXT REFERENCES pages ON DELETE CASCADE, owner TEXT NOT NULL, key TEXT NOT NULL,
-    value TEXT NOT NULL, PRIMARY KEY(page,owner,key)`,
-  page_history: `page TEXT REFERENCES pages ON DELETE CASCADE, user TEXT REFERENCES users,
+  page_chat_history: `page TEXT REFERENCES pages ON DELETE CASCADE, user TEXT REFERENCES users,
     version INTEGER NOT NULL, value TEXT NOT NULL, PRIMARY KEY(page,user)`,
   users: `id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, password TEXT NOT NULL, ${systemRole}`,
   workspaces: `id TEXT PRIMARY KEY, name TEXT NOT NULL, files TEXT NOT NULL, revision TEXT NOT NULL`,

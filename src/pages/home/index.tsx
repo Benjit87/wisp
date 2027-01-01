@@ -4,28 +4,29 @@ import { usePageTheme } from '@core';
 import './style.css';
 
 const scope = document.documentElement.dataset.storageScope;
-const homeKey = scope ? 'wisp.home.' + scope : 'wisp.home';
+const homeKey = 'wisp.home';
 const accents = { Red: '#b71c1c', Blue: '#1856b4', Green: '#087452' };
 type Theme = 'Default' | keyof typeof accents;
 type Task = { id: string; title: string; done: boolean };
 
 function TodoList() {
-  const [tasks, setTasks] = useState<Task[]>(() => JSON.parse(localStorage.getItem(homeKey + '.tasks') ?? '[]'));
+  const [tasks, setTasks] = useState<Task[]>(() => scope ? [] : JSON.parse(localStorage.getItem(homeKey + '.tasks') ?? '[]'));
   const [title, setTitle] = useState('');
   useEffect(() => {
-    localStorage.setItem(homeKey + '.tasks', JSON.stringify(tasks));
+    if (!scope) localStorage.setItem(homeKey + '.tasks', JSON.stringify(tasks));
   }, [tasks]);
 
+  function addTask() {
+    if (!title.trim()) return;
+    setTasks([...tasks, { id: crypto.randomUUID(), title: title.trim(), done: false }]);
+    setTitle('');
+  }
+
   return <Card title="To-do list" extra={<span className="home-muted">{tasks.filter(task => !task.done).length} left</span>}>
-    <form className="task-form" onSubmit={event => {
-      event.preventDefault();
-      if (!title.trim()) return;
-      setTasks([...tasks, { id: crypto.randomUUID(), title: title.trim(), done: false }]);
-      setTitle('');
-    }}>
-      <Input aria-label="New task" placeholder="Add a task" value={title} onChange={event => setTitle(event.target.value)} />
-      <Button type="primary" htmlType="submit" disabled={!title.trim()}>Add</Button>
-    </form>
+    <div className="task-form">
+      <Input aria-label="New task" placeholder="Add a task" value={title} onPressEnter={addTask} onChange={event => setTitle(event.target.value)} />
+      <Button type="primary" onClick={addTask} disabled={!title.trim()}>Add</Button>
+    </div>
     {tasks.length === 0 && <p className="empty-tasks">No tasks yet</p>}
     {tasks.map(task => <div className="task-row" key={task.id}>
       <Checkbox checked={task.done} onChange={() => setTasks(tasks.map(item => item.id === task.id ? {...item, done: !item.done} : item))}>
@@ -76,7 +77,7 @@ function SalesChart({ color }: { color: string }) {
 export default function Home() {
   const colors = { Default: usePageTheme().colors.primary, ...accents };
   const [theme, setTheme] = useState<Theme>(() => {
-    const saved = localStorage.getItem(homeKey + '.theme');
+    const saved = !scope && localStorage.getItem(homeKey + '.theme');
     return saved === 'Blue' || saved === 'Green' || saved === 'Red' ? saved : 'Default';
   });
   return <ConfigProvider theme={{ token: { colorPrimary: colors[theme] } }}>
@@ -85,13 +86,13 @@ export default function Home() {
         {(Object.keys(colors) as Theme[]).map(name => <button key={name} type="button" aria-label={name} title={name}
           aria-pressed={name === theme} style={{backgroundColor: colors[name]}} onClick={() => {
             setTheme(name);
-            localStorage.setItem(homeKey + '.theme', name);
+            if (!scope) localStorage.setItem(homeKey + '.theme', name);
           }} />)}
       </div>
       <header>
         <Typography.Title>{scope ? 'Wisp Home' : 'Wisp Personal Sandbox'}</Typography.Title>
         <Typography.Paragraph>
-          {scope ? 'Edits to this page are saved in your workspace. Widget settings are private to your account.' : 'Each browser stores your data locally.'} Use the Editor to customize this page or build your own widgets.
+          {scope ? 'Edits to this page are saved in your workspace. Tasks and theme selections reset when the page reloads.' : 'Each browser stores your data locally.'} Use the Editor to customize this page or build your own widgets.
         </Typography.Paragraph>
       </header>
       <div className="home-cards">

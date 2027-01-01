@@ -1,10 +1,10 @@
 # Persistent storage
 - import storage/ddl.human as @Entities
 - import storage/shared-contracts.human as @Contracts
-@Database [./src/backend/database/store.ts][52] [./src/backend/database/store.ts][112]
+@Database [./src/backend/database/store.ts][50] [./src/backend/database/store.ts][110]
 - open the existing SQLite database at application startup and verify that every table in @Entities.$Database exists without creating tables
 - missing database, required tables or users.role -> abort startup and prompt to run npm run db:init
-- Check the seven required tables and inspect the users columns before serving requests. The legacy superusers table is no longer required. A failed startup must leave a missing database absent and an incomplete schema unchanged.
+- Check the six required tables and inspect the users columns before serving requests. Require page_chat_history and never require page_records. If only page_history exists, direct the operator to run npm run db:init. A failed startup must leave a missing database absent and an incomplete schema unchanged.
 - persist users, workspaces, memberships and workspace sources across restarts
 - commit each ordered batch of @Contracts.$FileOperation values and its new revision atomically
 - reject stale revisions or invalid operations without changing saved data
@@ -12,10 +12,10 @@
 - Compare the expected revision inside the storage transaction. If two conflicting batches target one revision, only one can commit.
 - Return the committed revision and changed paths. A failed batch produces neither a partial write nor a change notification.
 - Test reopening the database after restart and reading the same paths under different workspace IDs.
-@DatabaseInitialization [./src/backend/database/store.ts][36] [./src/backend/database/store.ts][133]
+@DatabaseInitialization [./src/backend/database/store.ts][34] [./src/backend/database/store.ts][131]
 - provide a standalone npm run db:init command that runs independently of the application server
 - use the same database configuration as @Database
-- create the SQLite database and any missing tables in @Entities.$Database
+- Create the database if missing and create any missing tables in @Entities.$Database. Start page_chat_history empty when first created. Leave existing page_history and page_records tables untouched.
 - In the same transaction register Home for existing workspaces using their workspace IDs. Leave existing page rows and workspace sources intact.
 - Migrate legacy accounts in the initialization transaction before committing any schema changes.
   - Inspect the existing schema. If users.role is missing, add it with the same default and constraints as the users definition in @Entities.$Database.
@@ -24,7 +24,7 @@
   - Remove the legacy table only after successful verification. Roll back the entire transaction on any failure, including unmatched grants.
 - Remove legacy slug reservations inside the initialization transaction with DROP TABLE IF EXISTS retired_slugs.
   - Run this step independently of the account role migration. Fresh databases and repeated initialization must never create a reservation table.
-  - Verify that existing page IDs, active slugs, files, records and history remain unchanged and that previously reserved slugs are available unless currently in use.
+  - Verify that existing page IDs, active slugs, files and Wisp history remain unchanged and that previously reserved slugs are available unless currently in use.
 - Preserve all other tables and data. Repeated initialization must leave migrated roles and later CLI promotions unchanged.
 - Test fresh creation, multiple legacy grants, zero grants, a failed migration and a second initialization after promotion.
 - Use the same list of required tables for initialization and startup checks.
@@ -33,3 +33,4 @@
 # Assumptions
 - If a legacy database lacks both users.role and the superusers table, default existing accounts to user and rely on CLI recovery.
 - If both role sources exist and disagree, abort initialization without changing either source and report the conflict.
+- If both chat history table names exist, abort without overwriting either table and report the conflict for review.

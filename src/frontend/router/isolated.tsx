@@ -11,39 +11,13 @@ function frameDocument(bundle: Bundle) {
   for (const [url, code] of Object.entries(bundle.modules))
     imports['wisp' + url] = 'data:text/javascript;charset=utf-8,' + encodeURIComponent(code);
   const encode = (value: unknown) => JSON.stringify(value).replaceAll('<', '\\u003c');
-  // Import only this account's legacy starter widget values, never shell preferences.
-  const scope = document.documentElement.dataset.storageScope!;
-  const legacy: Record<string, string> = {};
-  if (document.documentElement.dataset.slug === 'home') {
-    for (const suffix of ['tasks', 'theme']) {
-      const key = 'wisp.home.' + scope + '.' + suffix;
-      try {
-        const value = localStorage.getItem(key);
-        if (value !== null) legacy[key] = value;
-      } catch {}
-    }
-  }
-  return `<!doctype html><html data-frame="true" data-storage-scope="${scope}"><head>
+  return `<!doctype html><html data-frame="true" data-storage-scope="isolated"><head>
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data: ${location.origin}/core.js ${location.origin}/__shared/; style-src 'unsafe-inline'; img-src https: data: blob:; font-src data:; base-uri 'none'; form-action 'none'">
     <style>body{margin:0}</style>
     <script type="importmap">${encode({ imports })}</script></head><body><div id="root"></div>
     <script type="module">
       const channel = new MessageChannel();
       parent.postMessage('wisp:ready',${encode(location.origin)},[channel.port2]);
-      const request = (action,scope,key,value) => new Promise((resolve,reject)=>{
-        const reply = new MessageChannel();
-        reply.port1.onmessage = ({data})=>{
-          reply.port1.close();
-          if(data.error) reject(new Error(data.error)); else resolve(data.value);
-        };
-        channel.port1.postMessage({action,scope,key,value},[reply.port2]);
-      });
-      const records = scope => ({
-        get:key=>request('get',scope,key),
-        set:(key,value)=>request('set',scope,key,value),
-        delete:key=>request('delete',scope,key)
-      });
-      window.wisp = {storage:{private:records('private'),shared:records('shared')}};
       document.addEventListener('click',event=>{
         const link = event.target.closest?.('a[href]');
         if (!link || event.defaultPrevented) return;
@@ -54,18 +28,16 @@ function frameDocument(bundle: Bundle) {
         }
       });
       try {
-        // Existing Home sources expect a synchronous localStorage interface.
-        const storage=window.wisp.storage.private;
-        const values=new Map(Object.entries(await storage.get('wisp.localStorage') ?? ${encode(legacy)}));
-        let pending=Promise.resolve();
-        const save=()=>{pending=pending.then(()=>storage.set('wisp.localStorage',Object.fromEntries(values))).catch(console.error)};
+        // Older saved Home modules use localStorage synchronously. Keep their
+        // fallback inside this opaque document and discard it on navigation.
+        const values=new Map();
         Object.defineProperty(window,'localStorage',{value:{
           get length(){return values.size},
           key:i=>Array.from(values.keys())[i]??null,
           getItem:key=>values.get(String(key))??null,
-          setItem(key,value){values.set(String(key),String(value)); save()},
-          removeItem(key){values.delete(String(key)); save()},
-          clear(){values.clear(); save()}
+          setItem(key,value){values.set(String(key),String(value))},
+          removeItem(key){values.delete(String(key))},
+          clear(){values.clear()}
         }});
         const core=await import(${encode(location.origin + '/core.js?v=' + document.documentElement.dataset.coreVersion)});
         await core.renderIsolated(await import(${encode('wisp' + bundle.url)}));
@@ -112,29 +84,13 @@ export function IsolatedPage() {
       )
         return;
       port = event.ports[0];
-      port.onmessage = async ({ data, ports }) => {
+      port.onmessage = ({ data }) => {
         if (
           data?.action === 'navigate' &&
           typeof data.path === 'string' &&
           (data.path === '/' || /^\/page\/[a-z0-9-]+$/.test(data.path))
         ) {
           location.assign(data.path);
-          return;
-        }
-        const reply = ports[0];
-        if (!reply) return;
-        try {
-          const response = await fetch('/__records', {
-            ...options,
-            method: 'POST',
-            body: JSON.stringify(data),
-          });
-          if (!response.ok) throw Error('Storage operation denied');
-          reply.postMessage({ value: await response.json() });
-        } catch (e) {
-          reply.postMessage({ error: String(e) });
-        } finally {
-          reply.close();
         }
       };
     }

@@ -16,14 +16,6 @@ import { FilesystemWorkspace, RemoteWorkspace } from './workspace';
 
 const defaults = monaco.languages.typescript.typescriptDefaults;
 defaults.addExtraLib(themeTypes(), 'file:///page-theme.d.ts');
-if (document.documentElement.dataset.page) defaults.addExtraLib(`
-  interface PageRecords {
-    get<T = unknown>(key: string): Promise<T | null>;
-    set(key: string, value: unknown): Promise<void>;
-    delete(key: string): Promise<void>;
-  }
-  interface Window { wisp: { storage: { private: PageRecords; shared: PageRecords } } }
-`, 'file:///page-storage.d.ts');
 defaults.setCompilerOptions({
   target: monaco.languages.typescript.ScriptTarget.ESNext,
   module: monaco.languages.typescript.ModuleKind.ESNext,

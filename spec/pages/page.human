@@ -13,11 +13,15 @@
 - give every page including Home a permanent ID independent of its unique workspace slug
 - preserve existing Home files, data and history when assigning its ID
 - give each page its own source and asset folder with index.tsx as its entry
-- bind local resources, compilation, Wisp history and storage to the workspace and page ID across slug changes
+- bind local resources, compilation and Wisp history to the workspace and page ID across slug changes
 - allow rich apps within a single route and ordinary URL links between pages
-- isolate app execution and storage so one page cannot access another page's files, records or Wisp session
-- support both app data shared within the page and private data accessible only to the corresponding visitor within that page
-- bind private records to the signed-in account, workspace and permanent page ID across browsers and devices
-- enforce page scope and private visitor access on the server
+- isolate app execution so one page cannot access another page’s files, data or Wisp session
+- enforce page scope on the server for Wisp operations
 - run each self-hosted app in a sandboxed frame with an opaque origin while the shell owns the URL and Wisp overlay
-  - expose only page-scoped APIs through the shell and use Wisp APIs for shared and private storage without additional domains
+  - expose only page-scoped APIs through the shell
+
+# Application data
+- each app chooses whether and how to persist its own data within the page isolation rules
+- Wisp provides no shared or private app data store and exposes no window.wisp.storage API or /__records endpoint
+- keep live app data separate from editable source files, assets and Wisp conversations
+- keep Home usable without Wisp storage, including its task list and theme controls

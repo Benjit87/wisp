@@ -267,7 +267,7 @@ export async function hosted(secret: string, dev: ReturnType<typeof development>
     if (path === '/__history') {
       if (!overlay || !supplied) return json(403, { error: 'Overlay required' });
       const history = () =>
-        db.prepare('SELECT version,value FROM page_history WHERE page=? AND user=?').get(sourceId, user);
+        db.prepare('SELECT version,value FROM page_chat_history WHERE page=? AND user=?').get(sourceId, user);
       if (!post) {
         const row = history();
         if (!row) return json(200, { version: 0, items: [] });
@@ -283,7 +283,7 @@ export async function hosted(secret: string, dev: ReturnType<typeof development>
       if (signed.run || !Array.isArray(items) || !valid()) return json(403, { error: 'Invalid history' });
       const saved = transaction(db, () => {
         if ((history()?.version ?? 0) !== version) return false;
-        db.prepare('INSERT OR REPLACE INTO page_history VALUES(?,?,?,?)').run(
+        db.prepare('INSERT OR REPLACE INTO page_chat_history VALUES(?,?,?,?)').run(
           sourceId,
           user,
           version + 1,
@@ -292,26 +292,6 @@ export async function hosted(secret: string, dev: ReturnType<typeof development>
         return true;
       });
       return json(saved ? 200 : 409, { version: version + 1 });
-    }
-    if (path === '/__records') {
-      if (!post || !supplied || overlay) return json(403, { error: 'App scope required' });
-      const { scope, key, action, value } = JSON.parse(await body(req, 1024 * 1024));
-      if (!valid() || !['private', 'shared'].includes(scope) || typeof key !== 'string' || !key)
-        return json(400, { error: 'Invalid record' });
-      const args = [sourceId, scope === 'private' ? user : '', key];
-      if (action === 'get') {
-        const row = db
-          .prepare('SELECT value FROM page_records WHERE page=? AND owner=? AND key=?')
-          .get(...args);
-        return json(200, row ? JSON.parse(String(row.value)) : null);
-      }
-      if (scope === 'shared' && authorized() === 'read') return json(403, { error: 'Write access required' });
-      if (action === 'set' && value !== undefined)
-        db.prepare('INSERT OR REPLACE INTO page_records VALUES(?,?,?,?)').run(...args, JSON.stringify(value));
-      else if (action === 'delete')
-        db.prepare('DELETE FROM page_records WHERE page=? AND owner=? AND key=?').run(...args);
-      else return json(400, { error: 'Invalid operation' });
-      return json(200, null);
     }
     if (isAgentRoute(path))
       return {

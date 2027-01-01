@@ -11,9 +11,11 @@
 @DatabaseInitialization
 - provide a standalone npm run db:init command that runs independently of the application server
 - use the same database configuration as @Database
-- create the SQLite database and any missing tables required by @Entities.$Database
+- create the SQLite database if missing
+- create any missing tables required by @Entities.$Database
 - migrate existing accounts in one transaction when upgrading from the legacy superusers table
   - set users.role to superuser for accounts with a legacy grant and user for all other accounts
   - verify the migrated roles before removing the legacy table and roll back the entire migration on failure
 - remove the legacy retired_slugs table if present during initialization and release all former reservations
+  - preserve page sources, assets and Wisp chat history
 - preserve all other tables and data and keep existing roles unchanged on subsequent runs

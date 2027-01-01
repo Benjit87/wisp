@@ -17,7 +17,7 @@
   - persist self-hosted overlay history separately in private workspace storage keyed by signed-in account and permanent page ID
   - authorize each history read and write against the account, workspace and page and exclude credentials and pending actions
   - Save completed turns and restore their conversation context without resuming tool calls. Reject stale writes after page deletion.
-  - Keep history outside app-visible records. Preserve it on rename, exclude it from duplication and remove it for all accounts on page deletion.
+  - Keep Wisp chat history inaccessible to app code. Preserve it on rename, exclude it from duplication and remove it for all accounts on page deletion.
   - return one complete JSON response per request or a structured error
   - each successful agent turn or continuation returns updated state, available usage and either a browser action with call IDs or a final answer
   - Distinguish new messages from action results. Return model discovery separately without advancing the conversation. Never cache responses containing state.
@@ -60,7 +60,9 @@
   - return conversation and run state as an opaque signed value carried by the browser, excluding credentials
   - bind self-hosted overlay state and every operation to the signed-in account, authorized workspace and permanent page ID on the server
   - reject cross-page continuations, access after deletion and paths escaping the active folder including through links
-  - deny overlay access to page management and direct access to live records
+  - deny overlay access to page management and direct access to app-managed data
+  - do not suggest or generate calls to the removed Wisp storage API
+  - Remove window.wisp.storage and /__records from advertised capabilities and tool guidance. Keep private overlay history independent of application persistence.
   - verify current permissions and page existence on every continuation even when the signed state is valid
   - reject cross-page reads, searches, diagnostics and writes before execution and exclude other pages from model context and repair prompts
   - verify the signature before using returned state and reject invalid state

@@ -39,7 +39,7 @@
 - Use ISourceProvider for compiler reads, IEditorWorkspace for editing and IRuntimeServices for runtime selection.
 - Verify that switching between the default and sandbox builds requires no changes in shared consumers.
 
-# Frontend [./src/frontend/router/isolated.tsx][76] [./src/frontend/router/router.tsx][13]
+# Frontend [./src/frontend/router/isolated.tsx][48] [./src/frontend/router/router.tsx][13]
 - src/frontend/
   - main.tsx starts self-hosted Wisp by default and supplies @Routes.SelfHostedRoutes and @Services.SelfHostedServices to @Runtime.ApplicationShell
   - service-types.ts defines @Services.IRuntimeServices
@@ -95,7 +95,7 @@
   - source-operations.ts defines @Contracts.$SourceChange
 - src/shared/agent/ contains agent messages and tool schemas
 
-# Editable pages [./src/pages/home/index.tsx][76]
+# Editable pages [./src/pages/home/index.tsx][77]
 - src/pages/ is the filesystem source root
 - src/pages/home/ maps to home/ in the workspace
 - src/pages/home/index.tsx is the required entry for @Pages.Page

@@ -20,6 +20,8 @@ test('only db:init creates missing tables and repeated runs preserve data', t =>
   assert.equal(existsSync(file), false);
   init();
   const db = openDatabase(file);
+  assert.deepEqual(db.prepare("SELECT name FROM sqlite_schema WHERE type='table' ORDER BY name").all().map(row => row.name),
+    ['memberships', 'page_chat_history', 'pages', 'sessions', 'users', 'workspaces']);
   db.exec("INSERT INTO users(id,name,password) VALUES ('1', 'alice', 'hash'); DROP TABLE sessions");
   db.close();
 
@@ -66,7 +68,7 @@ test('role migration retains grants, references, promotions and password reset r
     INSERT INTO memberships VALUES('2','w','owner');
     INSERT INTO sessions VALUES('s','1','w',123);
     INSERT INTO pages VALUES('w','p','shop','{}','rev');
-    INSERT INTO page_records VALUES('p','1','key','42');`);
+    INSERT INTO page_chat_history VALUES('p','1',1,'history');`);
   db.close();
   assert.throws(() => openDatabase(file), /users.role.*db:init/);
   initializeDatabase(file);
@@ -76,7 +78,7 @@ test('role migration retains grants, references, promotions and password reset r
   assert.equal(migrated.prepare("SELECT count(*) AS n FROM users WHERE password='hash'").get()?.n, 3);
   assert.equal(migrated.prepare('SELECT role FROM memberships').get()?.role, 'owner');
   assert.equal(migrated.prepare('SELECT user FROM sessions').get()?.user, '1');
-  assert.equal(migrated.prepare('SELECT value FROM page_records').get()?.value, '42');
+  assert.equal(migrated.prepare('SELECT value FROM page_chat_history').get()?.value, 'history');
   assert.deepEqual(migrated.prepare('PRAGMA foreign_key_check').all(), []);
   await recover(migrated, 'b');
   await recover(migrated, 'b', 'a-new-password');
@@ -136,13 +138,11 @@ test('initialization releases legacy slugs without changing active pages or thei
   db.exec(`
     INSERT INTO workspaces VALUES('w','demo','{}','r1');
     INSERT INTO pages VALUES('w','p','shop','{"home/index.tsx":"original"}','r2');
-    INSERT INTO page_records VALUES('p','1','key','42');
-    INSERT INTO page_history VALUES('p','1',1,'history');
+    INSERT INTO page_chat_history VALUES('p','1',1,'history');
     CREATE TABLE retired_slugs(workspace TEXT REFERENCES workspaces, slug TEXT, PRIMARY KEY(workspace,slug));
     INSERT INTO retired_slugs VALUES('w','former');
   `);
-  const contents = 'SELECT * FROM pages JOIN page_records ON pages.id=page_records.page ' +
-    'JOIN page_history ON pages.id=page_history.page';
+  const contents = 'SELECT * FROM pages JOIN page_chat_history ON pages.id=page_chat_history.page';
   const before = db.prepare(contents).all();
   db.close();
   initializeDatabase(file);

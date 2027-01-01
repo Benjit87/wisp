@@ -46,7 +46,8 @@
   - return conversation and run state as an opaque signed value carried by the browser, excluding credentials
   - bind self-hosted overlay state and every operation to the signed-in account, authorized workspace and permanent page ID on the server
   - reject cross-page continuations, access after deletion and paths escaping the active folder including through links
-  - deny overlay access to page management and direct access to live records
+  - deny overlay access to page management and direct access to app-managed data
+  - do not suggest or generate calls to the removed Wisp storage API
   - verify the signature before using returned state and reject invalid state
   - include the active mode, pending calls, step and repair counts and conversation usage totals in state
   - resume only with results matching the pending call IDs and expected action

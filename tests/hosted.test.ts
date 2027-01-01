@@ -278,7 +278,7 @@ test('development seeding, local automatic login and production guards', async t
   assert.equal((await changed('/')).headers.get('location'), '/login');
 });
 
-test('Backoffice page lifecycle, scoped editing, records and private overlay history', async (t) => {
+test('Backoffice page lifecycle, scoped editing and private overlay history', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'wisp-pages-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const file = join(dir, 'pages.sqlite');
@@ -334,16 +334,7 @@ test('Backoffice page lifecycle, scoped editing, records and private overlay his
     (await request('/__remote-files', amy, undefined, chat.context.replace(shop.id, home.id))).status,
     409,
   );
-  const record = (scope: string, context: string, cookie = amy, value?: number) =>
-    request(
-      '/__records',
-      cookie,
-      JSON.stringify({ scope, key: 'count', action: value === undefined ? 'get' : 'set', value }),
-      context,
-    );
-  assert.equal((await record('private', chat.context)).status, 403);
-  for (const scope of ['private', 'shared'])
-    assert.equal((await record(scope, shop.context, amy, 7)).status, 200);
+  assert.equal((await request('/__records', amy, '{}', shop.context)).status, 404);
   const user = db.prepare("SELECT id FROM users WHERE name='amy'").get()!.id;
   const secret = createHmac('sha256', 'test-history')
     .update('history:' + user + home.id + shop.id)
@@ -362,15 +353,12 @@ test('Backoffice page lifecycle, scoped editing, records and private overlay his
   assert.equal((await save()).status, 409);
   await request('/__member', amy, 'workspace=' + home.id + '&name=ben&role=read');
   await request('/__select', ben, 'workspace=' + home.id);
-  const visitor = await document('/page/shop-1', ben);
-  assert.equal(await (await record('private', visitor.context, ben)).json(), null);
-  assert.equal(await (await record('shared', visitor.context, ben)).json(), 7);
+  assert.equal((await document('/page/shop-1', ben)).id, shop.id);
   const other = await document('/chat?overlay&page=' + shop.id, ben);
   assert.deepEqual((await (await request('/__history', ben, undefined, other.context)).json()).items, []);
   const target = '&id=' + shop.id + '&original=shop-1';
   assert.equal((await manage('action=duplicate&slug=copy' + target)).status, 303);
   const copy = await document('/page/copy');
-  assert.equal(await (await record('shared', copy.context)).json(), null);
   assert.equal((await manage('action=rename&slug=new' + target)).status, 303);
   assert.equal((await request('/page/shop-1', amy)).status, 404);
   assert.equal((await manage('action=rename&original=new&id=' + shop.id + '&slug=shop-1')).status, 303);
@@ -379,13 +367,11 @@ test('Backoffice page lifecycle, scoped editing, records and private overlay his
   assert.equal((await manage('action=create&slug=shop-1')).status, 303);
   const fresh = await document('/page/shop-1');
   assert.notEqual(fresh.id, shop.id);
-  assert.equal(await (await record('private', fresh.context)).json(), null);
   assert.equal((await manage('action=create&slug=shop-1')).status, 400);
   assert.equal((await manage('action=rename&slug=shop-1&original=new&id=' + shop.id)).status, 400);
   const again = await login('amy');
   const renamed = await document('/page/new', again);
   assert.equal(renamed.id, shop.id);
-  assert.equal(await (await record('private', renamed.context, again)).json(), 7);
   const restored = await document('/chat?overlay&page=' + shop.id, again);
   assert.equal(
     (await (await request('/__history', again, undefined, restored.context)).json()).items[0].text,
@@ -399,17 +385,13 @@ test('Backoffice page lifecycle, scoped editing, records and private overlay his
   const replacement = await document('/page/new');
   assert.notEqual(replacement.id, shop.id);
   assert.notEqual(replacement.id, fresh.id);
-  assert.equal(await (await record('shared', replacement.context)).json(), null);
   const overlay = await document('/chat?overlay&page=' + replacement.id);
   assert.deepEqual((await (await request('/__history', amy, undefined, overlay.context)).json()).items, []);
   assert.equal((await save()).status, 409);
-  assert.equal((await record('private', shop.context, amy, 99)).status, 409);
-  assert.equal(await (await record('private', replacement.context)).json(), null);
   assert.equal((await manage(del + '&confirm=new')).status, 400);
   assert.equal((await document('/page/new')).id, replacement.id);
   assert.equal((await request('/__remote-files', amy, undefined, chat.context)).status, 409);
-  for (const table of ['page_records', 'page_history'])
-    assert.equal(db.prepare('SELECT 1 FROM ' + table + ' WHERE page=?').get(shop.id), undefined);
+  assert.equal(db.prepare('SELECT 1 FROM page_chat_history WHERE page=?').get(shop.id), undefined);
   assert.match(
     (await (await request('/__remote-files', amy, undefined, copy.context)).json())['home/index.tsx'],
     /Only shop/,
